@@ -138,6 +138,7 @@ void Crimson8Editor::resized()
     headerR   = { 0, 0, W, 96 };
     playChordR = { W - 372 - 112, 18, 104, 29 };
     playSeqR   = { W - 372 - 112, 51, 104, 29 };
+    lampR = { W - 372 + 12, 26, 92, 46 };
     {
         const int px = (int) std::ceil (headerTextX());
         const int pw = playChordR.getX() - 12 - px;
@@ -408,14 +409,31 @@ void Crimson8Editor::drawHeader (juce::Graphics& g)
 
     auto c1 = st.reduced (12.f, 8.f);
     auto lamp = c1.removeFromLeft (92.f);
-    g.setColour (playing ? kRed : kGreyDim);
-    g.fillRect (lamp.removeFromTop (24.f));
-    g.setColour (playing ? kBg : kGrey);
-    g.setFont (latin (16.f).withExtraKerningFactor (0.15f));
-    g.drawText (internal ? "PREVIEW" : (playing ? "PLAY" : "STOP"), lamp.withY (c1.getY()).withHeight (24.f), juce::Justification::centred);
-    g.setFont (jp (11.f));
-    g.setColour (playing ? kRed : kGrey);
-    g.drawText (juce::String::fromUTF8 (internal ? "試聴中" : (playing ? "再生中" : "停止")), lamp.withTrimmedTop (4.f), juce::Justification::centred);
+    const bool printed = proc.isPrinted() && ! internal;
+    if (printed)
+    {
+        // PRINTED: the region on the timeline is playing; click the lamp to make the plugin live again
+        const bool hovL = hover.kind == HitKind::Lamp;
+        g.setColour (hovL ? kRedHot : kInk);
+        g.fillRect (lamp.removeFromTop (24.f));
+        g.setColour (kBg);
+        g.setFont (latin (15.f).withExtraKerningFactor (0.12f));
+        g.drawText ("PRINTED", lamp.withY (c1.getY()).withHeight (24.f), juce::Justification::centred);
+        g.setFont (mono (8.5f));
+        g.setColour (hovL ? kRedHot : kRed);
+        g.drawText ("CLICK TO GO LIVE", lamp.withTrimmedTop (4.f), juce::Justification::centred);
+    }
+    else
+    {
+        g.setColour (playing ? kRed : kGreyDim);
+        g.fillRect (lamp.removeFromTop (24.f));
+        g.setColour (playing ? kBg : kGrey);
+        g.setFont (latin (16.f).withExtraKerningFactor (0.15f));
+        g.drawText (internal ? "PREVIEW" : (playing ? "PLAY" : "STOP"), lamp.withY (c1.getY()).withHeight (24.f), juce::Justification::centred);
+        g.setFont (jp (11.f));
+        g.setColour (playing ? kRed : kGrey);
+        g.drawText (juce::String::fromUTF8 (internal ? "試聴中" : (playing ? "再生中" : "停止")), lamp.withTrimmedTop (4.f), juce::Justification::centred);
+    }
 
     c1.removeFromLeft (14.f);
     auto col = [&] (juce::Rectangle<float> rr, const juce::String& big, const juce::String& small)
@@ -722,6 +740,7 @@ Crimson8Editor::Hit Crimson8Editor::hitTest (juce::Point<int> p) const
 {
     if (playChordR.contains (p)) return { HitKind::PlayChord, 0, 0 };
     if (playSeqR.contains (p))   return { HitKind::PlaySeq, 0, 0 };
+    if (lampR.contains (p) && proc.isPrinted()) return { HitKind::Lamp, 0, 0 };
     if (presetPrevR.contains (p)) return { HitKind::PresetPrev, 0, 0 };
     if (presetNextR.contains (p)) return { HitKind::PresetNext, 0, 0 };
     if (presetNameR.contains (p)) return { HitKind::PresetMenu, 0, 0 };
@@ -806,6 +825,7 @@ void Crimson8Editor::mouseDown (const juce::MouseEvent& e)
         }
         case HitKind::Step: step (steppers[(size_t) h.a].param, h.b); break;
         case HitKind::ScMenu: showSidechainMenu(); break;
+        case HitKind::Lamp: proc.setPrinted (false); say ("LIVE AGAIN  //  NEO // REDLINE IS PLAYING THE SEQUENCE"); break;
         case HitKind::PresetPrev: stepPreset (-1); break;
         case HitKind::PresetNext: stepPreset (1); break;
         case HitKind::PresetMenu: showPresetMenu(); break;
@@ -821,6 +841,7 @@ void Crimson8Editor::mouseDown (const juce::MouseEvent& e)
             dragFile.getParentDirectory().createDirectory();
             dragArmed = proc.exportMidi (dragFile);
             if (! dragArmed) say ("COULD NOT WRITE THE MIDI FILE");
+            else say ("DRAG ONTO A TRACK IN THE TIMELINE");
             break;
         }
         case HitKind::ScStep:
@@ -840,7 +861,9 @@ void Crimson8Editor::mouseDrag (const juce::MouseEvent& e)
 {
     if (! dragArmed || e.getDistanceFromDragStart() < 5) return;
     dragArmed = false;
-    say ("DROP IT ON A TRACK IN THE TIMELINE");
+    // the region will play the chords from now on: stop generating so they don't double or loop on
+    proc.setPrinted (true);
+    say ("DROPPED  //  PLUGIN IS NOW PRINTED - CLICK THE LAMP TO GO LIVE");
     juce::DragAndDropContainer::performExternalDragDropOfFiles ({ dragFile.getFullPathName() }, false, this);
 }
 
@@ -1350,7 +1373,7 @@ void Crimson8Editor::drawSequenceTools (juce::Graphics& g)
             g.fillRect (dr.getX() + 7.f + j * 4.f, dr.getY() + 6.f + k * 4.f, 2.f, 2.f);
     g.setColour (kBg);
     g.setFont (latin (12.f).withExtraKerningFactor (0.1f));
-    g.drawText ("DRAG MIDI", dr.withTrimmedLeft (18.f).withTrimmedRight (18.f), juce::Justification::centred);
+    g.drawText ("DROP MIDI", dr.withTrimmedLeft (18.f).withTrimmedRight (18.f), juce::Justification::centred);
     juce::Path arrow;
     const float ax = dr.getRight() - 13.f, ay = dr.getCentreY();
     arrow.addTriangle (ax - 4.f, ay - 5.f, ax - 4.f, ay + 5.f, ax + 4.f, ay);

@@ -12,12 +12,13 @@ All notable changes to NEO // REDLINE. The format follows [Keep a Changelog](htt
   - All sidechain settings are automatable and saved with the project.
 - **Preset bar** in the top middle of the header: ◀ ▶ step through presets, and clicking the name opens a menu with the demo sequences, your saved sequences (`~/Music/NEO REDLINE/Sequences`), *Save As…* and *Load from file…*. The current preset's name is saved with the project.
 - **SAVE / LOAD** sequences as `.nrseq` files (default folder `~/Music/NEO REDLINE/Sequences`).
-- **DRAG MIDI** handle: drag the sequence onto a track in the timeline. **EXPORT .MID** saves it as a file. The export uses the playback engine, so gate rhythms and pump CC curves are included.
+- **DROP MIDI** handle: drag the sequence onto a track in the timeline. **EXPORT .MID** saves it as a file. The export uses the playback engine, so gate rhythms and pump CC curves are included.
 - **Two demo sequences** built into the plugin for every user:
   - **Demo 1 - Test Sequence:** A 7sus2 → F maj9 → C maj → G maj, with keyboard edits.
   - **Demo 2 - Rhythm Variation:** the same progression with split bars (quarters, halves, quarters, halves).
 
   Pick them from **LOAD → DEMO SEQUENCES**, or from Logic's plug-in settings menu. They also ship as `.nrseq` files in `presets/`.
+- **PRINTED state:** using DROP MIDI switches the plugin to standby while Logic plays, so the dropped region isn't doubled and the loop doesn't run on past it. Click the PRINTED lamp in the status block to go live again. It's an automatable parameter and is saved with the project.
 - 25 new engine tests (122 in total).
 
 ### Changed

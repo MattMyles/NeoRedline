@@ -39,6 +39,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout Crimson8Processor::createLay
     l.add (std::make_unique<AudioParameterInt> (ParameterID { "scGate", 2 }, "Gate Length %", 5, 100, 50));
     l.add (std::make_unique<AudioParameterInt> (ParameterID { "scDepth", 2 }, "Pump Depth %", 0, 100, 80));
     l.add (std::make_unique<AudioParameterInt> (ParameterID { "scRelease", 2 }, "Pump Release %", 5, 100, 60));
+
+    // "printed": the sequence has been dropped onto the timeline, so stop generating while the host plays
+    l.add (std::make_unique<AudioParameterBool> (ParameterID { "printed", 2 }, "Printed (standby)", false));
     return l;
 }
 
@@ -127,6 +130,10 @@ void Crimson8Processor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
             if (m.isNoteOn()) triggers.push_back ({ meta.samplePosition, true, m.getNoteNumber(), (int) m.getVelocity() });
             else if (m.isNoteOff()) triggers.push_back ({ meta.samplePosition, false, m.getNoteNumber(), 0 });
         }
+
+    // PRINTED: the region on the timeline plays the chords now, so stay quiet while the host plays
+    // (previews while stopped, and the plugin's own sequence preview, still work)
+    if (isPrinted() && t.playing && ! runInternal) t.playing = false;
 
     engine.process (getPattern(), settings, t, triggers, events);
 

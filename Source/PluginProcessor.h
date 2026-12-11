@@ -61,6 +61,18 @@ public:
     void stopSequencePreview() { internalPlay.store (false); }
     bool isSequencePreviewing() const { return internalPlay.load(); }
 
+    // PRINTED / standby
+    bool isPrinted() const { return params.getRawParameterValue ("printed")->load() > 0.5f; }
+    void setPrinted (bool b)
+    {
+        if (auto* prm = params.getParameter ("printed"))
+        {
+            prm->beginChangeGesture();
+            prm->setValueNotifyingHost (b ? 1.f : 0.f);
+            prm->endChangeGesture();
+        }
+    }
+
     // sequence files (.nrseq) and MIDI export
     bool saveSequence (const juce::File&);
     bool loadSequence (const juce::File&);

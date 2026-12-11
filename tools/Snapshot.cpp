@@ -75,5 +75,9 @@ int main (int argc, char** argv)
         e->selectCell (8);
         save (*e, out + "/redline_testseq.png");
     }
+    proc.uiInternal.store (false);
+    proc.setPrinted (true);
+    save (*e, out + "/redline_printed.png");
+    proc.setPrinted (false);
     return 0;
 }

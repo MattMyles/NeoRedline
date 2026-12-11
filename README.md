@@ -23,7 +23,7 @@ A MIDI FX plugin that writes chord progressions for whatever instrument is alrea
   - **Trigger** plays the chord only when notes come in on the track: draw a kick pattern in the region, or play keys.
 - **Preset bar** (top middle): ◀ ▶ to step through presets, or click the name for demos, your saved sequences, Save As and Load.
 - **Save / load sequences** as `.nrseq` files to reuse them in any project. **LOAD** also lists the two built-in demo sequences.
-- **Put the sequence on the timeline:** drag the **DRAG MIDI** handle onto a track at bar 1 and it becomes a normal MIDI region. Or use **EXPORT .MID**. The MIDI includes gate rhythms and pump CC curves. After dropping it on the same track, bypass NEO // REDLINE there so the chords don't double.
+- **Put the sequence on the timeline:** drag the **DROP MIDI** handle onto a track at bar 1 and it becomes a normal MIDI region. Or use **EXPORT .MID**. The MIDI includes gate rhythms and pump CC curves. Dropping it switches the plugin to **PRINTED**: it stops generating while Logic plays, so the region plays once with no doubling or looping. Click the PRINTED lamp to make the plugin live again.
 - **MIDI pass-through:** notes you play still reach the instrument.
 - Everything is saved with your project.
 

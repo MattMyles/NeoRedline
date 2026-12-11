@@ -24,7 +24,7 @@ public:
 private:
     void timerCallback() override;
 
-    enum class HitKind { None, Root, Chord, Cell, Division, Button, Step, Key, SlotOct, PlayChord, PlaySeq, ScMenu, ScStep, SeqFile, DragMidi, PresetPrev, PresetNext, PresetMenu };
+    enum class HitKind { None, Root, Chord, Cell, Division, Button, Step, Key, SlotOct, PlayChord, PlaySeq, ScMenu, ScStep, SeqFile, DragMidi, PresetPrev, PresetNext, PresetMenu, Lamp };
     struct Hit { HitKind kind = HitKind::None; int a = 0; int b = 0; };
     Hit hitTest (juce::Point<int>) const;
 
@@ -78,7 +78,7 @@ private:
     juce::String sequenceTitle() const;
 
     // preset bar (top middle of the header)
-    juce::Rectangle<int> presetPrevR, presetNameR, presetNextR;
+    juce::Rectangle<int> presetPrevR, presetNameR, presetNextR, lampR;
     struct PresetEntry { juce::String name; int factory = -1; juce::File file; };
     std::vector<PresetEntry> presetList() const;
     void showPresetMenu();
