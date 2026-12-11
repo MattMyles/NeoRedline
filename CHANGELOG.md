@@ -17,7 +17,7 @@ All notable changes to NEO // REDLINE. The format follows [Keep a Changelog](htt
 
 ### Changed
 - **Space** now stops the sequence while it plays. When the sequence isn't playing, Space still holds the current chord.
-- **⌘/⇧ Space** always plays the sequence from the top of the loop, restarting it if it's already playing.
+- **⌃ Control-Space** (or ⇧ Space) always plays the sequence from the top of the loop, restarting it if it's already playing. It replaces ⌘ Space, which macOS gives to Spotlight.
 - The chord grid panel is shorter, to make room for the sidechain strip.
 
 ## [1.0.0] - 2026-12-11

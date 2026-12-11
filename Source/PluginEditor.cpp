@@ -445,7 +445,7 @@ void Crimson8Editor::drawHeader (juce::Graphics& g)
         g.drawText (k == 0 ? "CHORD" : "SEQUENCE", br.withTrimmedLeft (24.f).withTrimmedBottom (11.f), juce::Justification::centredLeft);
         g.setFont (mono (8.5f));
         g.setColour (active ? kBg : kGrey);
-        g.drawText (k == 0 ? "SPACE" : juce::String::fromUTF8 ("\u21e7/\u2318 SPACE"), br.withTrimmedLeft (24.f).withTrimmedTop (16.f), juce::Justification::centredLeft);
+        g.drawText (k == 0 ? "SPACE" : juce::String::fromUTF8 ("\u2303 SPACE"), br.withTrimmedLeft (24.f).withTrimmedTop (16.f), juce::Justification::centredLeft);
     }
 }
 
@@ -1061,9 +1061,10 @@ bool Crimson8Editor::keyPressed (const juce::KeyPress& k)
     if (k.getKeyCode() != juce::KeyPress::spaceKey) return false;
     const auto mods = k.getModifiers();
     if (seqKeyDown) return true;   // ignore auto-repeat until the key comes back up
-    if (mods.isCommandDown() || mods.isShiftDown())
+    if (mods.isCtrlDown() || mods.isShiftDown())
     {
-        // cmd/shift + space: play the sequence from the top of the loop (restarts if already playing)
+        // control + space (shift + space also works): play the sequence from the top of the loop,
+        // restarting it if it's already playing
         seqKeyDown = true;
         if (chordHeld) stopChordHeld();
         proc.restartSequencePreview();

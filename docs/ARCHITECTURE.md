@@ -41,7 +41,7 @@ Crimson8Editor ──writes──► SharedPattern ──reads──► Crimson8
 
 When the transport stops, all notes are released. While stopped, `runPreview()` plays auditions: a timed preview after a click, or a held one for the Space bar, released by `releasePreview()`.
 
-The processor runs its own ppq clock when ⇧/⌘ Space is on and the host is stopped. It feeds that clock to the engine as if the host were playing.
+The processor runs its own ppq clock when the sequence preview (⌃ Space) is on and the host is stopped. It feeds that clock to the engine as if the host were playing.
 
 ## Parameters
 

@@ -11,7 +11,7 @@ Logic gives MIDI FX plugins no audio sidechain input, so the sidechain works on 
 | **Pump** | Classic sidechain duck and swell, sent as MIDI CC (CC11 Expression by default, or CC7 Volume). Works with any instrument that responds to that CC. | Rate, depth, release |
 | **Trigger** | Chords sound only when MIDI notes come in, for example a kick pattern routed to the track, or keys you play. The current slot's chord fires on each incoming note. | Hold (until note-off, or a fixed gate) |
 
-Also in v1.1.0: SAVE / LOAD of `.nrseq` sequence files, DRAG MIDI / EXPORT .MID to put the sequence on the timeline, and Space / ⌘ Space transport changes.
+Also in v1.1.0: SAVE / LOAD of `.nrseq` sequence files, DRAG MIDI / EXPORT .MID to put the sequence on the timeline, and Space / ⌃ Space transport changes.
 
 ## Next
 
