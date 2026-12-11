@@ -1,0 +1,91 @@
+name: build
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS
+            os: macos-14
+            formats: "AU VST3"
+          - name: Windows
+            os: windows-latest
+            formats: "VST3"
+          - name: Linux
+            os: ubuntu-22.04
+            formats: "VST3"
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libx11-dev libxrandr-dev libxinerama-dev \
+            libxcursor-dev libxext-dev libfreetype-dev libfontconfig1-dev
+
+      - name: Configure
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DNR_COPY_AFTER_BUILD=OFF
+
+      - name: Build
+        run: cmake --build build --config Release --parallel 4
+
+      - name: Engine tests
+        shell: bash
+        run: |
+          if [ -f build/Release/NeoRedlineTests.exe ]; then build/Release/NeoRedlineTests.exe; else build/NeoRedlineTests; fi
+
+      - name: Validate Audio Unit (auval)
+        if: runner.os == 'macOS'
+        run: |
+          mkdir -p ~/Library/Audio/Plug-Ins/Components
+          cp -R "build/NeoRedline_artefacts/Release/AU/NEO REDLINE.component" ~/Library/Audio/Plug-Ins/Components/
+          killall -9 AudioComponentRegistrar || true
+          auval -v aumi Nrdl Mtts | tee auval.log
+          grep -q "AU VALIDATION SUCCEEDED" auval.log
+
+      - name: Package
+        shell: bash
+        run: |
+          mkdir -p dist
+          cd build/NeoRedline_artefacts/Release
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            ditto -c -k --keepParent "AU/NEO REDLINE.component" "$GITHUB_WORKSPACE/dist/NEO-REDLINE-macOS-AU.zip"
+            ditto -c -k --keepParent "VST3/NEO REDLINE.vst3" "$GITHUB_WORKSPACE/dist/NEO-REDLINE-macOS-VST3.zip"
+          elif [ "$RUNNER_OS" = "Windows" ]; then
+            7z a "$GITHUB_WORKSPACE/dist/NEO-REDLINE-Windows-VST3.zip" "VST3/NEO REDLINE.vst3"
+          else
+            cd VST3 && zip -r "$GITHUB_WORKSPACE/dist/NEO-REDLINE-Linux-VST3.zip" "NEO REDLINE.vst3"
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NEO-REDLINE-${{ matrix.name }}
+          path: dist/*.zip
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.zip

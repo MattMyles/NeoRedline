@@ -1,0 +1,56 @@
+// Renders the NEO // REDLINE editor to PNG files for visual checks (no host needed).
+#include <juce_audio_utils/juce_audio_utils.h>
+#include "../Source/PluginProcessor.h"
+#include "../Source/PluginEditor.h"
+
+static uint64_t bit (const char* n)
+{
+    const auto& t = c8::chordTypes();
+    for (int i = 0; i < (int) t.size(); ++i) if (juce::String (t[(size_t) i].name) == n) return uint64_t (1) << i;
+    return 0;
+}
+
+static void save (juce::Component& c, const juce::String& path)
+{
+    auto img = c.createComponentSnapshot (c.getLocalBounds(), true, 1.0f);
+    juce::File f (path); f.deleteFile();
+    juce::FileOutputStream os (f);
+    juce::PNGImageFormat().writeImageToStream (img, os);
+    std::printf ("wrote %s (%dx%d)\n", path.toRawUTF8(), img.getWidth(), img.getHeight());
+}
+
+int main (int argc, char** argv)
+{
+    juce::ScopedJuceInitialiser_GUI init;
+    const juce::String out = argc > 1 ? argv[1] : "/tmp";
+    Crimson8Processor proc;
+
+    // demo pattern: splits, stacked chords, keyboard edits, slot octave
+    c8::Pattern p;
+    p.numMeasures = 6;
+    p.division[1] = 2; p.division[3] = 4;
+    p.cells[0]  = { 9, bit ("m9") };
+    p.cells[4]  = { 5, bit ("maj7") | bit ("add#11") };
+    p.cells[6]  = { 5, bit ("6/9") };
+    p.cells[8]  = { 0, bit ("maj") | bit ("sus4"), c8::offsetBit (14), c8::offsetBit (7) };
+    p.cells[12] = { 7, bit ("7sus4") };
+    p.cells[13] = { 7, bit ("7") };
+    p.cells[14] = {};
+    p.cells[15] = { 11, bit ("m7b5") }; p.cells[15].octShift = -1;
+    p.cells[16] = { 2, 0, c8::offsetBit (0) | c8::offsetBit (5) | c8::offsetBit (10) | c8::offsetBit (15) };
+    p.cells[20] = { 4, bit ("7alt") };
+    proc.setPattern (p);
+    if (auto* prm = proc.params.getParameter ("length")) prm->setValueNotifyingHost (prm->convertTo0to1 (6.f));
+
+    std::unique_ptr<juce::AudioProcessorEditor> ed (proc.createEditor());
+    auto* e = dynamic_cast<Crimson8Editor*> (ed.get());
+    e->selectCell (8);
+    save (*e, out + "/redline_main.png");
+
+    // playing state
+    proc.uiPlaying.store (true); proc.uiPpq.store (13.4); proc.uiBpm.store (174.0); proc.uiPlayingCell.store (13);
+    e->selectCell (15);
+    e->setStackMode (true);
+    save (*e, out + "/redline_playing.png");
+    return 0;
+}

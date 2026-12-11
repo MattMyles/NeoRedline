@@ -1,0 +1,70 @@
+#pragma once
+#include <juce_audio_processors/juce_audio_processors.h>
+#include "SeqEngine.h"
+
+class Crimson8Processor : public juce::AudioProcessor
+{
+public:
+    Crimson8Processor();
+    ~Crimson8Processor() override = default;
+
+    void prepareToPlay (double sampleRate, int samplesPerBlock) override;
+    void releaseResources() override {}
+    bool isBusesLayoutSupported (const BusesLayout&) const override { return true; }
+    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    using AudioProcessor::processBlock;
+
+    juce::AudioProcessorEditor* createEditor() override;
+    bool hasEditor() const override { return true; }
+
+    const juce::String getName() const override { return "NEO // REDLINE"; }
+    bool acceptsMidi() const override { return true; }
+    bool producesMidi() const override { return true; }
+    bool isMidiEffect() const override { return true; }
+    double getTailLengthSeconds() const override { return 0.0; }
+
+    int getNumPrograms() override { return 1; }
+    int getCurrentProgram() override { return 0; }
+    void setCurrentProgram (int) override {}
+    const juce::String getProgramName (int) override { return "Default"; }
+    void changeProgramName (int, const juce::String&) override {}
+
+    void getStateInformation (juce::MemoryBlock& destData) override;
+    void setStateInformation (const void* data, int sizeInBytes) override;
+
+    // --- shared with the editor
+    juce::AudioProcessorValueTreeState params;
+    c8::SharedPattern shared;
+
+    c8::Pattern getPattern() const { auto p = shared.read(); p.numMeasures = getLength(); return p; }
+    void setPattern (const c8::Pattern& p) { shared.write (p); }
+    int getLength() const { return (int) params.getRawParameterValue ("length")->load(); }
+    c8::Settings currentSettings() const;
+
+    void previewChord (const c8::Cell& c)
+    {
+        previewRoot.store (c.root); previewMask.store (c.mask);
+        previewAdd.store (c.addMask); previewRem.store (c.remMask); previewOct.store (c.octShift);
+        previewCounter.fetch_add (1);
+    }
+
+    std::atomic<int> uiPlayingCell { -1 };
+    std::atomic<double> uiPpq { 0.0 }, uiBpm { 120.0 };
+    std::atomic<bool> uiPlaying { false };
+    std::atomic<int> uiTsNum { 4 }, uiTsDen { 4 };
+
+private:
+    static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
+
+    c8::Engine engine;
+    std::vector<c8::NoteEvent> events;
+    double sr = 44100.0;
+
+    std::atomic<int> previewRoot { -1 };
+    std::atomic<uint64_t> previewMask { 0 }, previewAdd { 0 }, previewRem { 0 };
+    std::atomic<int> previewCounter { 0 };
+    std::atomic<int> previewOct { 0 };
+    int previewSeen = 0;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Crimson8Processor)
+};

@@ -1,0 +1,71 @@
+# NEO // REDLINE
+
+**ネオ・レッドライン — MIDI chord sequencer**
+
+A MIDI FX plugin that writes chord progressions for whatever instrument is already on your track. It doesn't make sound itself: it sends chords to the synth, sampler or piano that follows it.
+
+![NEO // REDLINE](docs/screenshot.png)
+
+## What it does
+
+- **12 roots × 52 chord types**: triads, sixths, sevenths, added-tone, ninths, elevenths, thirteenths and altered chords.
+- **Stack chords on one root.** Shift-click (or turn on STACK) to merge types, e.g. `C maj + sus4`.
+- **Edit notes on the keyboard.** The keyboard shows every note of the current chord. Click a key to add a note, or click a lit key to remove it. Edits move with the root. You can also build a chord from scratch on the keyboard.
+- **Up to 8 bars.** Each bar can be one chord, two halves or four quarters. Click a slot, then pick a root and a chord.
+- **Octaves:** a global octave, plus a −3…+3 octave shift per slot.
+- **Voicing** (close / spread / bass+), **inversion** (0–3), **velocity** and **MIDI channel**.
+- **Follows your DAW's transport.** It locks to the host tempo, time signature and playhead, loops the sequence, and retriggers cleanly when the cycle jumps or you edit the playing slot.
+- **Preview:** clicking chords while the transport is stopped auditions them through your instrument.
+- **MIDI pass-through:** notes you play still reach the instrument.
+- Everything is saved with your project.
+
+## Install
+
+### Logic Pro (macOS): Audio Unit MIDI FX
+
+**Option A: build it yourself.** You need Xcode. Double-click `build.command`. It installs CMake if needed, builds the Audio Unit, copies it to `~/Library/Audio/Plug-Ins/Components`, and runs Apple's `auval` validator.
+
+**Option B: download a build.** Get `NEO-REDLINE-macOS-AU.zip` from the latest GitHub Actions run or release and unzip it into `~/Library/Audio/Plug-Ins/Components/`. The build is unsigned, so clear the download quarantine once:
+
+```bash
+xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/Components/"NEO REDLINE.component"
+```
+
+**Then, in Logic:** on a software-instrument track, click the **MIDI FX** slot → **Audio Units → Matt → NEO // REDLINE**. If it's missing, open **Logic Pro → Settings → Plug-in Manager** and click **Reset & Rescan Selection**.
+
+### Windows / Linux / other macOS DAWs: VST3
+
+Download the VST3 zip for your platform and unzip `NEO REDLINE.vst3` into your VST3 folder:
+
+| OS | Folder |
+|---|---|
+| Windows | `C:\Program Files\Common Files\VST3\` |
+| Linux | `~/.vst3/` |
+| macOS | `~/Library/Audio/Plug-Ins/VST3/` |
+
+Place it on an instrument track before the instrument, or route its MIDI output to an instrument. Exactly how depends on the DAW. Reaper, Bitwig, Cubase, Studio One and FL Studio handle MIDI-out VST3s well. Ableton Live has limited support for VST3 MIDI effects.
+
+## Build from source (any OS)
+
+```bash
+cmake -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --config Release
+./build/NeoRedlineTests        # engine unit tests
+```
+
+JUCE 8 is downloaded automatically. On Linux, first install `libasound2-dev libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxext-dev libfreetype-dev libfontconfig1-dev`.
+
+## Code layout
+
+| Path | What |
+|---|---|
+| `Source/ChordTable.h` | Chord vocabulary, stacking, voicing, inversion and keyboard edits |
+| `Source/SeqEngine.h` | Host-synced sequencing engine (no JUCE dependency) |
+| `Source/PluginProcessor.*` | Plugin wrapper, parameters and project state |
+| `Source/PluginEditor.*` | The interface |
+| `tests/engine_test.cpp` | Unit tests: timing, subdivisions, rests, 3/4, looping, edits |
+| `tools/Snapshot.cpp` | Renders the UI to PNG (`-DC8_SNAPSHOT=ON`) |
+
+## Licence
+
+AGPL-3.0, to match JUCE's open-source licence. See `LICENSE`. The visual style is inspired by 1980s Japanese anime design; no film logos, characters or artwork are used.

@@ -1,0 +1,60 @@
+cmake_minimum_required (VERSION 3.22)
+project (NEOREDLINE VERSION 1.0.0)
+
+set (CMAKE_CXX_STANDARD 17)
+set (CMAKE_CXX_STANDARD_REQUIRED ON)
+if (APPLE)
+    set (CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "")
+    set (CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "")
+endif()
+
+# JUCE: use a local copy if present, otherwise download it.
+if (EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/JUCE/CMakeLists.txt")
+    add_subdirectory (JUCE)
+else()
+    include (FetchContent)
+    FetchContent_Declare (juce GIT_REPOSITORY https://github.com/juce-framework/JUCE.git GIT_TAG 8.0.4 GIT_SHALLOW TRUE)
+    FetchContent_MakeAvailable (juce)
+endif()
+
+option (NR_COPY_AFTER_BUILD "Install the plugin into the user's plug-in folder after building" ON)
+
+if (APPLE)
+    set (C8_FORMATS AU VST3)
+else()
+    set (C8_FORMATS VST3)
+endif()
+
+juce_add_plugin (NeoRedline
+    COMPANY_NAME "Matt"
+    BUNDLE_ID "com.matt.neoredline"
+    PLUGIN_MANUFACTURER_CODE Mtts
+    PLUGIN_CODE Nrdl
+    FORMATS ${C8_FORMATS}
+    PRODUCT_NAME "NEO REDLINE"
+    PLUGIN_NAME "NEO // REDLINE"
+    DESCRIPTION "MIDI chord sequencer"
+    IS_SYNTH FALSE
+    NEEDS_MIDI_INPUT TRUE
+    NEEDS_MIDI_OUTPUT TRUE
+    IS_MIDI_EFFECT TRUE
+    EDITOR_WANTS_KEYBOARD_FOCUS FALSE
+    COPY_PLUGIN_AFTER_BUILD ${NR_COPY_AFTER_BUILD}
+    AU_MAIN_TYPE kAudioUnitType_MIDIProcessor)
+
+target_sources (NeoRedline PRIVATE Source/PluginProcessor.cpp Source/PluginEditor.cpp)
+target_compile_definitions (NeoRedline PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_DISPLAY_SPLASH_SCREEN=0)
+target_link_libraries (NeoRedline PRIVATE juce::juce_audio_utils PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+
+# engine unit tests (plain C++)
+add_executable (NeoRedlineTests tests/engine_test.cpp)
+
+# headless UI snapshot tool (development only)
+option (C8_SNAPSHOT "Build the UI snapshot tool (needs a display / xvfb on Linux)" OFF)
+if (C8_SNAPSHOT)
+    juce_add_console_app (C8Snapshot PRODUCT_NAME "C8Snapshot")
+    target_sources (C8Snapshot PRIVATE tools/Snapshot.cpp Source/PluginProcessor.cpp Source/PluginEditor.cpp)
+    target_compile_definitions (C8Snapshot PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_Name="NEO // REDLINE"
+        JucePlugin_IsSynth=0 JucePlugin_WantsMidiInput=1 JucePlugin_ProducesMidiOutput=1 JucePlugin_IsMidiEffect=1)
+    target_link_libraries (C8Snapshot PRIVATE juce::juce_audio_utils juce::juce_recommended_config_flags)
+endif()

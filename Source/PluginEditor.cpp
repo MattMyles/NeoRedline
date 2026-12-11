@@ -1,0 +1,878 @@
+#include "PluginEditor.h"
+
+namespace
+{
+const juce::Colour kBg      { 0xff09090b };
+const juce::Colour kPanel   { 0xff121215 };
+const juce::Colour kPanel2  { 0xff1a1a1e };
+const juce::Colour kRed     { 0xffe3241b };
+const juce::Colour kRedHot  { 0xffff3b2f };
+const juce::Colour kRedDim  { 0xff4a0d0a };
+const juce::Colour kInk     { 0xfff2ede3 };
+const juce::Colour kGrey    { 0xff77736d };
+const juce::Colour kGreyDim { 0xff33312f };
+
+juce::String pickFont (std::initializer_list<const char*> names)
+{
+    static juce::StringArray all = juce::Font::findAllTypefaceNames();
+    for (auto* n : names) if (all.contains (n)) return n;
+    return juce::Font::getDefaultSansSerifFontName();
+}
+
+// condensed latin display face, and a Japanese face
+juce::Font latin (float h, bool bold = true)
+{
+    static juce::String name = pickFont ({ "Avenir Next Condensed", "Helvetica Neue", "DejaVu Sans Condensed", "DejaVu Sans" });
+    return juce::Font (juce::FontOptions (name, h, bold ? juce::Font::bold : juce::Font::plain));
+}
+juce::Font mono (float h)
+{
+    static juce::String name = pickFont ({ "Menlo", "SF Mono", "DejaVu Sans Mono" });
+    return juce::Font (juce::FontOptions (name, h, juce::Font::plain));
+}
+juce::Font jp (float h, bool bold = true)
+{
+    static juce::String name = pickFont ({ "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans CJK JP", "Noto Sans JP" });
+    return juce::Font (juce::FontOptions (name, h, bold ? juce::Font::bold : juce::Font::plain));
+}
+
+void brackets (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour c, float len = 10.f, float th = 2.f)
+{
+    g.setColour (c);
+    const float x0 = r.getX(), y0 = r.getY(), x1 = r.getRight(), y1 = r.getBottom();
+    g.fillRect (x0, y0, len, th); g.fillRect (x0, y0, th, len);
+    g.fillRect (x1 - len, y0, len, th); g.fillRect (x1 - th, y0, th, len);
+    g.fillRect (x0, y1 - th, len, th); g.fillRect (x0, y1 - len, th, len);
+    g.fillRect (x1 - len, y1 - th, len, th); g.fillRect (x1 - th, y1 - len, th, len);
+}
+
+void hazard (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour a, juce::Colour b, float w = 12.f)
+{
+    g.saveState();
+    g.reduceClipRegion (r.toNearestInt());
+    g.setColour (b); g.fillRect (r);
+    g.setColour (a);
+    for (float x = r.getX() - r.getHeight(); x < r.getRight() + r.getHeight(); x += w * 2)
+    {
+        juce::Path p;
+        p.startNewSubPath (x, r.getBottom());
+        p.lineTo (x + r.getHeight(), r.getY());
+        p.lineTo (x + r.getHeight() + w, r.getY());
+        p.lineTo (x + w, r.getBottom());
+        p.closeSubPath();
+        g.fillPath (p);
+    }
+    g.restoreState();
+}
+
+void sectionHeader (juce::Graphics& g, juce::Rectangle<int> r, const juce::String& en, const juce::String& ja, const juce::String& code)
+{
+    auto rf = r.toFloat();
+    g.setColour (kRed);
+    g.fillRect (rf.withWidth (5.f));
+    g.setFont (latin (17.f).withExtraKerningFactor (0.12f));
+    g.setColour (kInk);
+    auto textR = r.withTrimmedLeft (12);
+    g.drawText (en, textR, juce::Justification::centredLeft);
+    const int enW = juce::GlyphArrangement::getStringWidthInt (latin (17.f).withExtraKerningFactor (0.12f), en);
+    g.setFont (jp (12.f));
+    g.setColour (kRed);
+    g.drawText (ja, textR.withTrimmedLeft (enW + 10), juce::Justification::centredLeft);
+    g.setFont (mono (10.f));
+    g.setColour (kGrey);
+    g.drawText (code, r, juce::Justification::centredRight);
+    g.setColour (kGreyDim);
+    g.fillRect (rf.getX(), rf.getBottom() - 1.f, rf.getWidth(), 1.f);
+}
+
+juce::String divLabel (int d) { return d == 1 ? "1" : (d == 2 ? "1/2" : "1/4"); }
+const char* kRootJp[] = { "ハ", "嬰ハ", "ニ", "嬰ニ", "ホ", "ヘ", "嬰ヘ", "ト", "嬰ト", "イ", "嬰イ", "ロ" };
+} // namespace
+
+// =====================================================================
+Crimson8Editor::Crimson8Editor (Crimson8Processor& p) : AudioProcessorEditor (p), proc (p)
+{
+    familyOrder = { "TRIAD", "6TH", "7TH", "ADD", "9TH", "11TH", "13TH" };
+    setSize (1180, 900);
+    startTimerHz (30);
+}
+
+void Crimson8Editor::resized()
+{
+    const int W = getWidth();
+    headerR   = { 0, 0, W, 96 };
+    rootsR    = { 24, 114, 120, 404 };
+    chordsR   = { 160, 114, 676, 404 };
+    readoutR  = { 852, 114, W - 852 - 24, 404 };
+    slotOctR  = { 24, 534, 120, 118 };
+    keyboardR = { 160, 534, W - 160 - 24, 118 };
+    timelineR = { 24, 672, W - 48, 210 };
+    {
+        auto r = slotOctR.withTrimmedTop (34);
+        octUpR   = { r.getX(), r.getY() + 34, r.getWidth() / 2 - 2, 46 };
+        octDownR = { r.getX() + r.getWidth() / 2 + 2, r.getY() + 34, r.getWidth() / 2 - 2, 46 };
+    }
+    {
+        // keys are laid out relative to keyboardLowNote() at paint time; here we only build geometry
+        keys.clear();
+        auto r = keyboardR.withTrimmedTop (32);
+        const int whites = kKeyboardOctaves * 7 + 1;
+        const float ww = (float) r.getWidth() / (float) whites;
+        static const int whiteSemis[] = { 0, 2, 4, 5, 7, 9, 11 };
+        static const int blackSemis[] = { 1, 3, 6, 8, 10 };
+        static const float blackPos[] = { 1.f, 2.f, 4.f, 5.f, 6.f }; // boundary index between whites
+        for (int w = 0; w < whites; ++w)
+        {
+            const int oct = w / 7, sem = whiteSemis[w % 7];
+            keys.push_back ({ oct * 12 + sem, false, juce::Rectangle<float> (r.getX() + w * ww, (float) r.getY(), ww - 1.f, (float) r.getHeight()).toNearestInt() });
+        }
+        const float bw = ww * 0.62f;
+        for (int o = 0; o < kKeyboardOctaves; ++o)
+            for (int k = 0; k < 5; ++k)
+            {
+                const float cx = r.getX() + (o * 7 + blackPos[k]) * ww;
+                keys.push_back ({ o * 12 + blackSemis[k], true, juce::Rectangle<float> (cx - bw / 2.f, (float) r.getY(), bw, r.getHeight() * 0.6f).toNearestInt() });
+            }
+    }
+
+    // roots
+    rootRects.clear();
+    {
+        auto r = rootsR.withTrimmedTop (34);
+        const int h = r.getHeight() / 12;
+        for (int i = 0; i < 12; ++i) rootRects.push_back ({ r.getX(), r.getY() + i * h, r.getWidth(), h - 3 });
+    }
+
+    // chords, grouped by family, 8 per row
+    chordRects.assign ((size_t) c8::numChordTypes(), {});
+    familyLabels.clear();
+    {
+        auto area = chordsR.withTrimmedTop (34);
+        const int labelW = 64, gap = 4, perRow = 8, rowH = 40;
+        const int bw = (area.getWidth() - labelW - gap * perRow) / perRow;
+        int y = area.getY();
+        for (auto& fam : familyOrder)
+        {
+            std::vector<int> idx;
+            for (int i = 0; i < c8::numChordTypes(); ++i)
+                if (fam == c8::chordTypes()[(size_t) i].family) idx.push_back (i);
+            const int rows = ((int) idx.size() + perRow - 1) / perRow;
+            familyLabels.push_back ({ fam, { area.getX(), y, labelW - 6, rows * rowH - gap } });
+            for (size_t k = 0; k < idx.size(); ++k)
+            {
+                const int row = (int) k / perRow, col = (int) k % perRow;
+                chordRects[(size_t) idx[k]] = { area.getX() + labelW + col * (bw + gap), y + row * rowH, bw, rowH - gap };
+            }
+            y += rows * rowH;
+        }
+    }
+
+    // readout: buttons + steppers
+    buttons.clear();
+    steppers.clear();
+    {
+        auto r = readoutR.withTrimmedTop (34);
+        auto btnRow = juce::Rectangle<int> (r.getX(), r.getY() + 132, r.getWidth(), 34);
+        const char* ids[] = { "stack", "clear", "copy", "paste" };
+        const char* lbl[] = { "STACK", "CLEAR", "COPY", "PASTE" };
+        const char* jps[] = { "重ね", "消去", "複写", "貼付" };
+        const int bw = (btnRow.getWidth() - 3 * 5) / 4;
+        for (int i = 0; i < 4; ++i)
+            buttons.push_back ({ ids[i], lbl[i], juce::String::fromUTF8 (jps[i]), { btnRow.getX() + i * (bw + 5), btnRow.getY(), bw, btnRow.getHeight() } });
+
+        const char* pids[] = { "length", "octave", "velocity", "voicing", "inversion", "channel" };
+        const char* plb[]  = { "LENGTH", "OCTAVE", "VELOCITY", "VOICING", "INVERSION", "CHANNEL" };
+        const char* pjp[]  = { "小節数", "オクターブ", "強さ", "配置", "転回", "チャンネル" };
+        int y = btnRow.getBottom() + 14;
+        for (int i = 0; i < 6; ++i)
+        {
+            juce::Rectangle<int> row (r.getX(), y, r.getWidth(), 30);
+            Stepper s;
+            s.param = pids[i]; s.label = plb[i]; s.jp = juce::String::fromUTF8 (pjp[i]);
+            s.plus  = row.removeFromRight (30);
+            row.removeFromRight (3);
+            s.value = row.removeFromRight (78);
+            row.removeFromRight (3);
+            s.minus = row.removeFromRight (30);
+            steppers.push_back (s);
+            y += 34;
+        }
+    }
+
+    // timeline
+    {
+        auto r = timelineR.withTrimmedTop (34);
+        const int mw = r.getWidth() / c8::kMaxMeasures;
+        for (int m = 0; m < c8::kMaxMeasures; ++m)
+        {
+            auto col = juce::Rectangle<int> (r.getX() + m * mw, r.getY(), mw - 6, r.getHeight());
+            auto top = col.removeFromTop (26);
+            top.removeFromLeft (40);
+            const int dw = top.getWidth() / 3;
+            for (int d = 0; d < 3; ++d) divRects[m][d] = { top.getX() + d * dw, top.getY() + 3, dw - 2, top.getHeight() - 6 };
+            col.removeFromTop (4);
+            measureRects[m] = col;
+        }
+    }
+}
+
+// =====================================================================
+void Crimson8Editor::timerCallback() { repaint(); }
+
+void Crimson8Editor::paint (juce::Graphics& g)
+{
+    const auto pat = proc.getPattern();
+    const auto& cell = pat.cells[selected];
+
+    g.fillAll (kBg);
+    drawBackdrop (g);
+    drawHeader (g);
+    drawRoots (g, cell);
+    drawChords (g, cell);
+    drawReadout (g, pat);
+    drawKeyboard (g, cell);
+    drawTimeline (g, pat);
+
+    // scanlines over everything
+    g.setColour (juce::Colours::black.withAlpha (0.16f));
+    for (int y = 0; y < getHeight(); y += 3) g.fillRect (0, y, getWidth(), 1);
+}
+
+void Crimson8Editor::drawBackdrop (juce::Graphics& g)
+{
+    // faint oversized kanji and a technical grid
+    g.setColour (kRed.withAlpha (0.045f));
+    g.setFont (jp (300.f));
+    g.drawText (juce::String::fromUTF8 ("和音"), getLocalBounds().withTrimmedLeft (520).withTrimmedTop (300), juce::Justification::bottomRight);
+
+    g.setColour (kInk.withAlpha (0.025f));
+    for (int x = 0; x < getWidth(); x += 40) g.fillRect (x, 96, 1, getHeight());
+    for (int y = 96; y < getHeight(); y += 40) g.fillRect (0, y, getWidth(), 1);
+
+    // vertical katakana down the right edge
+    g.setFont (jp (11.f, false));
+    g.setColour (kGrey.withAlpha (0.6f));
+    const juce::String vert = juce::String::fromUTF8 ("ネオ・レッドライン・和音機関");
+    for (int i = 0; i < vert.length(); ++i)
+        g.drawText (vert.substring (i, i + 1), getWidth() - 18, 120 + i * 15, 14, 15, juce::Justification::centred);
+}
+
+void Crimson8Editor::drawHeader (juce::Graphics& g)
+{
+    auto r = headerR.toFloat();
+    g.setColour (kPanel);
+    g.fillRect (r);
+    hazard (g, r.withHeight (7.f), kRed, kBg, 9.f);
+    g.setColour (kRed);
+    g.fillRect (r.getX(), r.getBottom() - 3.f, r.getWidth(), 3.f);
+
+    // wordmark: NEO // REDLINE in plain heavy condensed type
+    const auto wordFont = latin (54.f).withExtraKerningFactor (0.03f);
+    float x = 24.f;
+    auto word = [&] (const juce::String& t, juce::Colour c)
+    {
+        const float w = (float) juce::GlyphArrangement::getStringWidthInt (wordFont, t);
+        g.setColour (c); g.setFont (wordFont);
+        g.drawText (t, juce::Rectangle<float> (x, 14.f, w + 4.f, 64.f), juce::Justification::centredLeft);
+        x += w;
+    };
+    word ("NEO", kInk);
+    // two slanted red bars for the "//"
+    x += 10.f;
+    for (int i = 0; i < 2; ++i)
+    {
+        juce::Path pth;
+        const float bx = x + i * 17.f;
+        pth.startNewSubPath (bx, 70.f); pth.lineTo (bx + 16.f, 22.f); pth.lineTo (bx + 25.f, 22.f); pth.lineTo (bx + 9.f, 70.f); pth.closeSubPath();
+        g.setColour (kRed); g.fillPath (pth);
+    }
+    x += 52.f;
+    const float redX = x;
+    word ("REDLINE", kInk);
+    g.setColour (kRed);
+    g.fillRect (redX, 71.f, x - redX, 4.f);
+
+    const float tx = x + 22.f;
+    g.setColour (kRed);
+    g.setFont (jp (20.f));
+    g.drawText (juce::String::fromUTF8 ("ネオ・レッドライン"), juce::Rectangle<float> (tx, 18.f, 240.f, 28.f), juce::Justification::centredLeft);
+    g.setColour (kInk.withAlpha (0.85f));
+    g.setFont (latin (14.f).withExtraKerningFactor (0.22f));
+    g.drawText ("MIDI CHORD SEQUENCER", juce::Rectangle<float> (tx, 46.f, 280.f, 18.f), juce::Justification::centredLeft);
+    g.setColour (kGrey);
+    g.setFont (mono (10.f));
+    g.drawText ("MIDI FX // 8 BARS // 12 x " + juce::String (c8::numChordTypes()) + " CHORD MATRIX", juce::Rectangle<float> (tx, 64.f, 300.f, 14.f), juce::Justification::centredLeft);
+
+    // transport status block
+    auto st = juce::Rectangle<float> (r.getRight() - 372.f, 18.f, 348.f, 62.f);
+    g.setColour (kBg);
+    g.fillRect (st);
+    brackets (g, st, kRed, 9.f, 2.f);
+    const bool playing = proc.uiPlaying.load();
+    const double ppq = proc.uiPpq.load();
+    const int tsN = proc.uiTsNum.load(), tsD = proc.uiTsDen.load();
+    const double barLen = tsN * 4.0 / juce::jmax (1, tsD);
+    const int len = proc.getLength();
+    double pos = std::fmod (juce::jmax (0.0, ppq), barLen * len);
+    const int bar = (int) (pos / barLen) + 1;
+    const int beat = (int) ((pos - (bar - 1) * barLen) / (4.0 / tsD)) + 1;
+
+    auto c1 = st.reduced (12.f, 8.f);
+    auto lamp = c1.removeFromLeft (92.f);
+    g.setColour (playing ? kRed : kGreyDim);
+    g.fillRect (lamp.removeFromTop (24.f));
+    g.setColour (playing ? kBg : kGrey);
+    g.setFont (latin (16.f).withExtraKerningFactor (0.15f));
+    g.drawText (playing ? "PLAY" : "STOP", lamp.withY (c1.getY()).withHeight (24.f), juce::Justification::centred);
+    g.setFont (jp (11.f));
+    g.setColour (playing ? kRed : kGrey);
+    g.drawText (juce::String::fromUTF8 (playing ? "再生中" : "停止"), lamp.withTrimmedTop (4.f), juce::Justification::centred);
+
+    c1.removeFromLeft (14.f);
+    auto col = [&] (juce::Rectangle<float> rr, const juce::String& big, const juce::String& small)
+    {
+        g.setColour (kInk);
+        g.setFont (mono (24.f));
+        g.drawText (big, rr.withHeight (30.f), juce::Justification::centredLeft);
+        g.setColour (kGrey);
+        g.setFont (mono (9.5f));
+        g.drawText (small, rr.withTrimmedTop (32.f), juce::Justification::centredLeft);
+    };
+    col (c1.removeFromLeft (90.f), juce::String (proc.uiBpm.load(), 1), "BPM");
+    col (c1.removeFromLeft (66.f), juce::String (bar) + "." + juce::String (beat), "BAR.BEAT");
+    col (c1, juce::String (tsN) + "/" + juce::String (tsD), "METER");
+}
+
+void Crimson8Editor::drawRoots (juce::Graphics& g, const c8::Cell& cell)
+{
+    sectionHeader (g, rootsR.withHeight (26), "ROOT", juce::String::fromUTF8 ("根音"), "");
+    for (int i = 0; i < 12; ++i)
+    {
+        auto r = rootRects[(size_t) i].toFloat();
+        const bool on = cell.root == i;
+        const bool hov = hover.kind == HitKind::Root && hover.a == i;
+        const bool sharp = juce::String (c8::noteName (i)).contains ("#");
+        g.setColour (on ? kRed : (hov ? kPanel2.brighter (0.15f) : (sharp ? kPanel : kPanel2)));
+        g.fillRect (r);
+        if (! on) { g.setColour (kGreyDim); g.drawRect (r, 1.f); }
+        g.setColour (on ? kBg : kInk);
+        g.setFont (latin (19.f));
+        g.drawText (c8::noteName (i), r.withTrimmedLeft (12.f), juce::Justification::centredLeft);
+        g.setFont (jp (10.f, false));
+        g.setColour (on ? kBg.withAlpha (0.8f) : kGrey);
+        g.drawText (juce::String::fromUTF8 (kRootJp[i]), r.withTrimmedRight (8.f), juce::Justification::centredRight);
+    }
+}
+
+void Crimson8Editor::drawChords (juce::Graphics& g, const c8::Cell& cell)
+{
+    sectionHeader (g, chordsR.withHeight (26), "CHORD", juce::String::fromUTF8 ("和音"),
+                   stackMode ? "STACK MODE: CLICK TO ADD / REMOVE" : "CLICK = SET  //  SHIFT-CLICK = STACK");
+    for (auto& fl : familyLabels)
+    {
+        auto r = fl.second.toFloat();
+        g.setColour (kRedDim);
+        g.fillRect (r.withWidth (3.f));
+        g.setColour (kGrey);
+        g.setFont (latin (12.f).withExtraKerningFactor (0.15f));
+        g.drawText (fl.first, r.withTrimmedLeft (8.f).withHeight (36.f), juce::Justification::centredLeft);
+    }
+    const int nOn = juce::jmax (0, (int) __builtin_popcountll (cell.mask));
+    for (int i = 0; i < c8::numChordTypes(); ++i)
+    {
+        auto r = chordRects[(size_t) i].toFloat();
+        const bool on = (cell.mask >> i) & 1;
+        const bool hov = hover.kind == HitKind::Chord && hover.a == i;
+        g.setColour (on ? kRed : (hov ? kPanel2.brighter (0.2f) : kPanel2));
+        g.fillRect (r);
+        if (on && nOn > 1)
+        {
+            // stacked chord: notch in the corner
+            juce::Path p; p.addTriangle (r.getRight() - 12.f, r.getY(), r.getRight(), r.getY(), r.getRight(), r.getY() + 12.f);
+            g.setColour (kInk); g.fillPath (p);
+        }
+        if (! on) { g.setColour (kGreyDim); g.drawRect (r, 1.f); }
+        g.setColour (on ? kBg : kInk);
+        g.setFont (latin (15.f));
+        const juce::String label = (cell.root >= 0 ? juce::String (c8::noteName (cell.root)) : juce::String()) + c8::chordTypes()[(size_t) i].name;
+        g.drawFittedText (label, r.reduced (4.f, 0.f).toNearestInt(), juce::Justification::centred, 1, 0.7f);
+    }
+}
+
+void Crimson8Editor::drawReadout (juce::Graphics& g, const c8::Pattern& pat)
+{
+    sectionHeader (g, readoutR.withHeight (26), "SLOT", juce::String::fromUTF8 ("選択"), "");
+    auto r = readoutR.withTrimmedTop (34).toFloat();
+    const auto& cell = pat.cells[selected];
+    const int m = selected / 4, q = selected % 4, div = pat.division[m];
+    const int slotNo = q / (4 / div) + 1;
+
+    auto box = r.removeFromTop (124.f);
+    g.setColour (kPanel);
+    g.fillRect (box);
+    brackets (g, box, kRed, 12.f, 2.f);
+    auto in = box.reduced (14.f, 10.f);
+    g.setColour (kGrey);
+    g.setFont (mono (11.f));
+    juce::String where = "BAR " + juce::String (m + 1) + "  /  " + divLabel (div) + " NOTE";
+    if (div > 1) where << "  #" << slotNo;
+    if (m >= proc.getLength()) where << "   [OUTSIDE LOOP]";
+    g.drawText (where, in.removeFromTop (16.f), juce::Justification::centredLeft);
+
+    juce::String name = c8::chordName (cell.root, cell.mask, cell.addMask, cell.remMask);
+    if (cell.octShift != 0 && ! cell.isRest()) name << "  " << (cell.octShift > 0 ? "OCT+" : "OCT") << cell.octShift;
+    g.setColour (cell.isRest() ? kGrey : kInk);
+    g.setFont (latin (34.f));
+    g.drawFittedText (name, in.removeFromTop (46.f).toNearestInt(), juce::Justification::centredLeft, 1, 0.5f);
+
+    juce::String notes;
+    auto s = proc.currentSettings();
+    for (int n : cell.notes (s)) notes << c8::midiNoteName (n) << "  ";
+    g.setColour (kRed);
+    g.setFont (mono (13.f));
+    g.drawFittedText (notes.isEmpty() ? juce::String ("-- no notes --") : notes.trim(), in.removeFromTop (22.f).toNearestInt(), juce::Justification::centredLeft, 1, 0.6f);
+    g.setColour (kGrey);
+    g.setFont (jp (10.f, false));
+    g.drawText (juce::String::fromUTF8 ("右クリックで消去 / RIGHT-CLICK A SLOT TO CLEAR"), in, juce::Justification::bottomLeft);
+
+    for (auto& b : buttons)
+    {
+        auto br = b.r.toFloat();
+        const bool active = (b.id == "stack" && stackMode);
+        const bool disabled = (b.id == "paste" && ! hasClip);
+        const bool hov = hover.kind == HitKind::Button && buttons[(size_t) hover.a].id == b.id;
+        g.setColour (active ? kRed : (hov ? kPanel2.brighter (0.2f) : kPanel2));
+        g.fillRect (br);
+        if (! active) { g.setColour (kGreyDim); g.drawRect (br, 1.f); }
+        g.setColour (active ? kBg : (disabled ? kGreyDim : kInk));
+        g.setFont (latin (13.f).withExtraKerningFactor (0.1f));
+        g.drawText (b.label, br.withTrimmedBottom (11.f), juce::Justification::centredBottom);
+        g.setFont (jp (9.f, false));
+        g.setColour (active ? kBg.withAlpha (0.8f) : kGrey);
+        g.drawText (b.jp, br.withTrimmedTop (19.f), juce::Justification::centred);
+    }
+
+    for (auto& st : steppers)
+    {
+        auto row = juce::Rectangle<float> (readoutR.getX(), (float) st.value.getY(), (float) (st.minus.getX() - readoutR.getX()), 30.f);
+        g.setColour (kInk);
+        g.setFont (latin (13.f).withExtraKerningFactor (0.1f));
+        g.drawText (st.label, row.withTrimmedLeft (2.f), juce::Justification::centredLeft);
+        const int lw = juce::GlyphArrangement::getStringWidthInt (latin (13.f).withExtraKerningFactor (0.1f), st.label);
+        g.setColour (kRed);
+        g.setFont (jp (10.f));
+        g.drawText (st.jp, row.withTrimmedLeft ((float) lw + 10.f), juce::Justification::centredLeft);
+
+        auto* prm = proc.params.getParameter (st.param);
+        juce::String val = prm->getCurrentValueAsText();
+        if (st.param == "octave") val = "C" + val;
+        if (st.param == "length") val << (val == "1" ? " BAR" : " BARS");
+        g.setColour (kBg);
+        g.fillRect (st.value.toFloat());
+        g.setColour (kRedDim);
+        g.drawRect (st.value.toFloat(), 1.f);
+        g.setColour (kInk);
+        g.setFont (mono (13.f));
+        g.drawText (val.toUpperCase(), st.value, juce::Justification::centred);
+        for (int k = 0; k < 2; ++k)
+        {
+            auto br = (k == 0 ? st.minus : st.plus).toFloat();
+            const bool hov = hover.kind == HitKind::Step && &steppers[(size_t) hover.a] == &st && hover.b == (k == 0 ? -1 : 1);
+            g.setColour (hov ? kRed : kPanel2);
+            g.fillRect (br);
+            g.setColour (hov ? kBg : kInk);
+            g.setFont (latin (18.f));
+            g.drawText (k == 0 ? "-" : "+", br, juce::Justification::centred);
+        }
+    }
+}
+
+void Crimson8Editor::drawTimeline (juce::Graphics& g, const c8::Pattern& pat)
+{
+    sectionHeader (g, timelineR.withHeight (26), "SEQUENCE", juce::String::fromUTF8 ("シーケンス"),
+                   "CLICK A SLOT, THEN PICK ROOT + CHORD  //  SPLIT BARS WITH 1 . 1/2 . 1/4");
+    const int len = proc.getLength();
+    const int playingCell = proc.uiPlaying.load() ? proc.uiPlayingCell.load() : -1;
+
+    for (int m = 0; m < c8::kMaxMeasures; ++m)
+    {
+        const bool inLoop = m < len;
+        auto mr = measureRects[m].toFloat();
+        // bar number
+        auto numR = juce::Rectangle<float> (mr.getX(), (float) divRects[m][0].getY() - 3.f, 38.f, 26.f);
+        g.setColour (inLoop ? kRed : kGreyDim);
+        g.fillRect (numR);
+        g.setColour (kBg);
+        g.setFont (latin (17.f));
+        g.drawText (juce::String (m + 1).paddedLeft ('0', 2), numR, juce::Justification::centred);
+
+        for (int d = 0; d < 3; ++d)
+        {
+            const int dv = d == 0 ? 1 : (d == 1 ? 2 : 4);
+            auto dr = divRects[m][d].toFloat();
+            const bool on = pat.division[m] == dv;
+            const bool hov = hover.kind == HitKind::Division && hover.a == m && hover.b == dv;
+            g.setColour (on ? kInk : (hov ? kPanel2.brighter (0.2f) : kPanel2));
+            g.fillRect (dr);
+            g.setColour (on ? kBg : kGrey);
+            g.setFont (mono (11.f));
+            g.drawText (divLabel (dv), dr, juce::Justification::centred);
+        }
+
+        // slots
+        const int div = pat.division[m];
+        const float sw = mr.getWidth() / div;
+        for (int s = 0; s < div; ++s)
+        {
+            const int ci = m * 4 + s * (4 / div);
+            const auto& c = pat.cells[ci];
+            auto sr = juce::Rectangle<float> (mr.getX() + s * sw, mr.getY(), sw - (s < div - 1 ? 3.f : 0.f), mr.getHeight());
+            const bool sel = ci == selected;
+            const bool play = ci == playingCell;
+            const bool hov = hover.kind == HitKind::Cell && hover.a == ci;
+            g.setColour (sel ? kRed : (c.isRest() ? kPanel : kPanel2.brighter (hov ? 0.2f : 0.05f)));
+            g.fillRect (sr);
+            if (! inLoop)
+            {
+                hazard (g, sr, kBg.withAlpha (0.65f), juce::Colours::transparentBlack, 5.f);
+            }
+            if (play)
+            {
+                g.setColour (kInk);
+                g.drawRect (sr, 3.f);
+                g.fillRect (sr.getX(), sr.getBottom() - 8.f, sr.getWidth(), 8.f);
+            }
+            else if (! sel)
+            {
+                g.setColour (kGreyDim);
+                g.drawRect (sr, 1.f);
+            }
+
+            // text: root big, chord types below (stacked types on separate lines)
+            const bool narrow = div == 4;
+            auto tr = sr.reduced (narrow ? 4.f : 6.f, 7.f);
+            if (c.isRest())
+            {
+                g.setColour (sel ? kBg : kGreyDim);
+                g.setFont (latin (narrow ? 11.f : 13.f).withExtraKerningFactor (0.12f));
+                g.drawText (narrow ? "-" : "REST", tr, juce::Justification::centred);
+            }
+            else
+            {
+                // bottom tags: octave shift and keyboard edits
+                juce::String tag;
+                if (c.octShift) tag << (c.octShift > 0 ? "+" : "") << c.octShift << (narrow ? "" : " OCT");
+                if (c.addMask || c.remMask) tag << (tag.isEmpty() ? "" : " ") << (narrow ? "*" : "EDIT");
+                if (tag.isNotEmpty())
+                {
+                    auto tagR = tr.removeFromBottom (14.f);
+                    g.setColour (sel ? kBg : kInk);
+                    g.fillRect (tagR.withWidth ((float) juce::GlyphArrangement::getStringWidthInt (mono (9.f), tag) + 8.f));
+                    g.setColour (sel ? kRed : kBg);
+                    g.setFont (mono (9.f));
+                    g.drawText (tag, tagR.withTrimmedLeft (4.f), juce::Justification::centredLeft);
+                }
+                g.setColour (sel ? kBg : kInk);
+                g.setFont (latin (narrow ? 19.f : 28.f));
+                g.drawText (c8::noteName (c.root), tr.removeFromTop (narrow ? 24.f : 34.f), juce::Justification::centredLeft);
+                const float lineH = narrow ? 13.f : 18.f;
+                g.setFont (latin (narrow ? 10.5f : 14.f, false));
+                g.setColour (sel ? kBg : kRed);
+                if (c.mask == 0) g.drawText ("custom", tr.removeFromTop (lineH), juce::Justification::centredLeft);
+                bool first = true;
+                for (int i = 0; i < c8::numChordTypes() && tr.getHeight() >= lineH; ++i)
+                    if ((c.mask >> i) & 1)
+                    {
+                        g.drawFittedText ((first ? "" : "+") + juce::String (c8::chordTypes()[(size_t) i].name),
+                                          tr.removeFromTop (lineH).toNearestInt(), juce::Justification::centredLeft, 1, 0.55f);
+                        first = false;
+                    }
+            }
+        }
+    }
+
+    // playhead line
+    if (proc.uiPlaying.load())
+    {
+        const int tsN = proc.uiTsNum.load(), tsD = proc.uiTsDen.load();
+        const double barLen = tsN * 4.0 / juce::jmax (1, tsD);
+        double pos = std::fmod (juce::jmax (0.0, proc.uiPpq.load()), barLen * len);
+        const int m = juce::jlimit (0, c8::kMaxMeasures - 1, (int) (pos / barLen));
+        const double frac = (pos - m * barLen) / barLen;
+        auto mr = measureRects[m].toFloat();
+        const float x = mr.getX() + (float) frac * mr.getWidth();
+        g.setColour (kInk);
+        g.fillRect (x - 1.f, mr.getY() - 4.f, 2.f, mr.getHeight() + 8.f);
+    }
+}
+
+// =====================================================================
+Crimson8Editor::Hit Crimson8Editor::hitTest (juce::Point<int> p) const
+{
+    for (int i = 0; i < 12; ++i) if (rootRects[(size_t) i].contains (p)) return { HitKind::Root, i, 0 };
+    for (int i = 0; i < (int) chordRects.size(); ++i) if (chordRects[(size_t) i].contains (p)) return { HitKind::Chord, i, 0 };
+    const auto pat = proc.getPattern();
+    for (int m = 0; m < c8::kMaxMeasures; ++m)
+    {
+        for (int d = 0; d < 3; ++d) if (divRects[m][d].contains (p)) return { HitKind::Division, m, d == 0 ? 1 : (d == 1 ? 2 : 4) };
+        if (measureRects[m].contains (p))
+        {
+            const int div = pat.division[m];
+            int s = (int) ((p.x - measureRects[m].getX()) * div / measureRects[m].getWidth());
+            s = juce::jlimit (0, div - 1, s);
+            return { HitKind::Cell, m * 4 + s * (4 / div), 0 };
+        }
+    }
+    for (int i = 0; i < (int) buttons.size(); ++i) if (buttons[(size_t) i].r.contains (p)) return { HitKind::Button, i, 0 };
+    for (int i = (int) keys.size() - 1; i >= 0; --i) if (keys[(size_t) i].r.contains (p)) return { HitKind::Key, keyboardLowNote() + keys[(size_t) i].note, 0 };
+    if (octUpR.contains (p))   return { HitKind::SlotOct, 1, 0 };
+    if (octDownR.contains (p)) return { HitKind::SlotOct, -1, 0 };
+    for (int i = 0; i < (int) steppers.size(); ++i)
+    {
+        if (steppers[(size_t) i].minus.contains (p)) return { HitKind::Step, i, -1 };
+        if (steppers[(size_t) i].plus.contains (p))  return { HitKind::Step, i, 1 };
+    }
+    return {};
+}
+
+void Crimson8Editor::mouseMove (const juce::MouseEvent& e)
+{
+    auto h = hitTest (e.getPosition());
+    if (h.kind != hover.kind || h.a != hover.a || h.b != hover.b) { hover = h; repaint(); }
+    setMouseCursor (h.kind == HitKind::None ? juce::MouseCursor::NormalCursor : juce::MouseCursor::PointingHandCursor);
+}
+
+void Crimson8Editor::mouseExit (const juce::MouseEvent&) { hover = {}; repaint(); }
+
+void Crimson8Editor::mouseDown (const juce::MouseEvent& e)
+{
+    const auto h = hitTest (e.getPosition());
+    switch (h.kind)
+    {
+        case HitKind::Root:  applyRoot (h.a); break;
+        case HitKind::Chord: applyChord (h.a, stackMode || e.mods.isShiftDown() || e.mods.isCommandDown()); break;
+        case HitKind::Cell:
+        {
+            selected = h.a;
+            if (e.mods.isPopupMenu())
+            {
+                auto p = proc.getPattern();
+                p.cells[selected] = {};
+                proc.setPattern (p);
+            }
+            else audition (proc.getPattern().cells[selected]);
+            break;
+        }
+        case HitKind::Division: setDivision (h.a, h.b); break;
+        case HitKind::Button:
+        {
+            const auto id = buttons[(size_t) h.a].id;
+            auto p = proc.getPattern();
+            if (id == "stack") stackMode = ! stackMode;
+            else if (id == "clear") { p.cells[selected] = {}; proc.setPattern (p); }
+            else if (id == "copy")  { clip = p.cells[selected]; hasClip = true; }
+            else if (id == "paste" && hasClip) { p.cells[selected] = clip; proc.setPattern (p); audition (clip); }
+            break;
+        }
+        case HitKind::Step: step (steppers[(size_t) h.a].param, h.b); break;
+        case HitKind::Key: toggleKey (h.a); break;
+        case HitKind::SlotOct: shiftSlotOctave (h.a); break;
+        case HitKind::None: break;
+    }
+    repaint();
+}
+
+void Crimson8Editor::audition (const c8::Cell& c)
+{
+    if (! c.isRest() && ! proc.uiPlaying.load()) proc.previewChord (c);
+}
+
+void Crimson8Editor::applyRoot (int root)
+{
+    auto p = proc.getPattern();
+    auto& c = p.cells[selected];
+    c.root = root;
+    if (c.mask == 0 && c.addMask == 0) c.mask = lastMask ? lastMask : 1;
+    lastRoot = root;
+    proc.setPattern (p);
+    audition (c);
+}
+
+void Crimson8Editor::applyChord (int type, bool stack)
+{
+    auto p = proc.getPattern();
+    auto& c = p.cells[selected];
+    const uint64_t b = uint64_t (1) << type;
+    if (c.root < 0) c.root = lastRoot;
+    if (stack)
+    {
+        c.mask ^= b;
+        if (c.mask == 0) c.mask = b; // keep at least one type when un-stacking the last
+    }
+    else { c.mask = b; c.addMask = 0; c.remMask = 0; } // a plain click starts a fresh chord
+    lastMask = c.mask;
+    proc.setPattern (p);
+    audition (c);
+}
+
+void Crimson8Editor::setDivision (int m, int div)
+{
+    auto p = proc.getPattern();
+    const int old = p.division[m];
+    if (old == div) return;
+    auto* cells = &p.cells[m * 4];
+    // spread existing chords into the new slots so splitting keeps the music
+    if (old == 1 && div == 2) cells[2] = cells[0];
+    else if (old == 1 && div == 4) cells[1] = cells[2] = cells[3] = cells[0];
+    else if (old == 2 && div == 4) { cells[1] = cells[0]; cells[3] = cells[2]; }
+    p.division[m] = div;
+    proc.setPattern (p);
+    if (selected / 4 == m) selected = p.cellFor (m, selected % 4);
+    // extend the loop if the user is working past its end
+    if (m + 1 > proc.getLength())
+        if (auto* prm = proc.params.getParameter ("length"))
+            prm->setValueNotifyingHost (prm->convertTo0to1 ((float) (m + 1)));
+}
+
+void Crimson8Editor::step (const juce::String& id, int delta)
+{
+    auto* prm = dynamic_cast<juce::RangedAudioParameter*> (proc.params.getParameter (id));
+    if (prm == nullptr) return;
+    const auto range = prm->getNormalisableRange();
+    const float cur = prm->convertFrom0to1 (prm->getValue());
+    const float nv = juce::jlimit (range.start, range.end, cur + (float) delta);
+    prm->beginChangeGesture();
+    prm->setValueNotifyingHost (prm->convertTo0to1 (nv));
+    prm->endChangeGesture();
+    audition (proc.getPattern().cells[selected]);
+}
+
+// ---------------- keyboard & slot octave ----------------
+int Crimson8Editor::keyboardLowNote() const
+{
+    // show one octave below the slot's octave and three above
+    const auto& c = proc.getPattern().cells[selected];
+    const int oct = proc.currentSettings().octave + c.octShift;
+    return juce::jlimit (0, 127 - kKeyboardOctaves * 12, c8::rootBase (0, oct) - 12);
+}
+
+void Crimson8Editor::toggleKey (int note)
+{
+    auto p = proc.getPattern();
+    auto& c = p.cells[selected];
+    const auto s = proc.currentSettings();
+    if (c.root < 0)
+    {
+        // empty slot: the first key you press becomes the root of a custom chord
+        c.root = ((note % 12) + 12) % 12;
+        c.mask = 0; c.addMask = 0; c.remMask = 0;
+        lastRoot = c.root;
+    }
+    const int base = c8::rootBase (c.root, s.octave + c.octShift);
+    const int off = note - base;
+    if (! c8::offsetInRange (off)) return;
+    const auto bit = c8::offsetBit (off);
+    const auto cur = c.notes (s);
+    const bool sounding = std::find (cur.begin(), cur.end(), note) != cur.end();
+    if (sounding)
+    {
+        if (c.addMask & bit) c.addMask &= ~bit; // undo an added note
+        else c.remMask |= bit;                  // mute a chord tone
+    }
+    else
+    {
+        if (c.remMask & bit) c.remMask &= ~bit; // bring a chord tone back
+        else c.addMask |= bit;                  // add a new note
+    }
+    proc.setPattern (p);
+    if (! proc.uiPlaying.load())
+    {
+        // audition the whole chord so you hear the change in context
+        audition (c);
+    }
+}
+
+void Crimson8Editor::shiftSlotOctave (int delta)
+{
+    auto p = proc.getPattern();
+    auto& c = p.cells[selected];
+    c.octShift = juce::jlimit (-3, 3, c.octShift + delta);
+    proc.setPattern (p);
+    audition (c);
+}
+
+void Crimson8Editor::drawKeyboard (juce::Graphics& g, const c8::Cell& cell)
+{
+    // slot octave panel
+    sectionHeader (g, slotOctR.withHeight (26), "SLOT OCT", "", "");
+    {
+        auto v = slotOctR.withTrimmedTop (34).withHeight (30).toFloat();
+        g.setColour (kBg); g.fillRect (v);
+        brackets (g, v, kRed, 7.f, 2.f);
+        g.setColour (kInk);
+        g.setFont (mono (17.f));
+        const int o = cell.octShift;
+        g.drawText ((o > 0 ? "+" : "") + juce::String (o), v.withTrimmedRight (40.f), juce::Justification::centred);
+        g.setFont (jp (11.f));
+        g.setColour (kRed);
+        g.drawText (juce::String::fromUTF8 ("音域"), v.withTrimmedLeft (66.f), juce::Justification::centred);
+        for (int k = 0; k < 2; ++k)
+        {
+            auto br = (k == 0 ? octUpR : octDownR).toFloat();
+            const bool hov = hover.kind == HitKind::SlotOct && hover.a == (k == 0 ? 1 : -1);
+            g.setColour (hov ? kRed : kPanel2); g.fillRect (br);
+            g.setColour (hov ? kBg : kInk);
+            g.setFont (latin (16.f).withExtraKerningFactor (0.1f));
+            g.drawText (k == 0 ? "UP" : "DOWN", br.withTrimmedBottom (14.f), juce::Justification::centredBottom);
+            g.setFont (jp (9.f, false));
+            g.setColour (hov ? kBg : kGrey);
+            g.drawText (juce::String::fromUTF8 (k == 0 ? "上げ" : "下げ"), br.withTrimmedTop (28.f), juce::Justification::centred);
+        }
+    }
+
+    sectionHeader (g, keyboardR.withHeight (26), "KEYBOARD", juce::String::fromUTF8 ("鍵盤"),
+                   "LIT = IN CHORD  //  CLICK TO ADD OR REMOVE NOTES  //  RING = ADDED  //  X = REMOVED");
+    const auto s = proc.currentSettings();
+    const auto notes = cell.notes (s);
+    const int low = keyboardLowNote();
+    const int base = cell.root >= 0 ? c8::rootBase (cell.root, s.octave + cell.octShift) : -1000;
+    auto has = [&] (int n) { return std::find (notes.begin(), notes.end(), n) != notes.end(); };
+
+    for (int pass = 0; pass < 2; ++pass)
+        for (auto& k : keys)
+        {
+            if (k.black != (pass == 1)) continue;
+            const int n = low + k.note;
+            auto r = k.r.toFloat();
+            const bool on = has (n);
+            const int off = n - base;
+            const bool added = cell.root >= 0 && c8::offsetInRange (off) && (cell.addMask & c8::offsetBit (off));
+            const bool removed = cell.root >= 0 && c8::offsetInRange (off) && (cell.remMask & c8::offsetBit (off));
+            const bool hov = hover.kind == HitKind::Key && hover.a == n;
+            juce::Colour fill = k.black ? juce::Colour (0xff151517) : kInk.withAlpha (0.92f);
+            if (hov) fill = k.black ? juce::Colour (0xff3a3a40) : kInk.darker (0.15f);
+            if (on) fill = n == base ? kRedHot : kRed;
+            g.setColour (fill);
+            g.fillRect (r);
+            g.setColour (kBg);
+            g.drawRect (r, 1.f);
+            if (added)
+            {
+                g.setColour (kInk);
+                g.drawEllipse (r.getCentreX() - 6.f, r.getBottom() - 18.f, 12.f, 12.f, 2.5f);
+            }
+            if (removed)
+            {
+                g.setColour (k.black ? kInk : kRed);
+                const float cx = r.getCentreX(), cy = r.getBottom() - 12.f;
+                g.drawLine (cx - 5.f, cy - 5.f, cx + 5.f, cy + 5.f, 2.f);
+                g.drawLine (cx - 5.f, cy + 5.f, cx + 5.f, cy - 5.f, 2.f);
+            }
+            if (! k.black && n % 12 == 0)
+            {
+                g.setColour (on ? kBg : kGrey);
+                g.setFont (mono (9.f));
+                g.drawText (c8::midiNoteName (n), r.withTrimmedBottom (2.f).withTrimmedTop (r.getHeight() - 14.f), juce::Justification::centred);
+            }
+        }
+}
