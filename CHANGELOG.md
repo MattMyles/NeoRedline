@@ -4,8 +4,20 @@ All notable changes to NEO // REDLINE. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
-### Planned
-- **Sidechain**, picked from a dropdown menu: *Off*, *Gate* (chop chords into rhythmic stabs), *Pump* (volume duck and swell sent as MIDI CC) and *Trigger* (chords fire on incoming MIDI notes, such as a routed kick pattern). See [docs/ROADMAP.md](docs/ROADMAP.md).
+### Added
+- **Sidechain dropdown** under the chord grid:
+  - **Gate:** rhythmic stabs. Rate 1/4. to 1/32, including dotted and triplet values; gate length 5–100%.
+  - **Pump (CC11)** and **Pump (CC7):** duck and swell as MIDI expression or volume, with rate, depth and release. The controller resets to 127 when the transport stops.
+  - **Trigger:** incoming notes on the track fire the current slot's chord at their velocity, and note-off releases it. Trigger notes don't reach the instrument. While the transport is stopped, the selected slot plays.
+  - All sidechain settings are automatable and saved with the project.
+- **SAVE / LOAD** sequences as `.nrseq` files (default folder `~/Music/NEO REDLINE/Sequences`).
+- **DRAG MIDI** handle: drag the sequence onto a track in the timeline. **EXPORT .MID** saves it as a file. The export uses the playback engine, so gate rhythms and pump CC curves are included.
+- 25 new engine tests (122 in total).
+
+### Changed
+- **Space** now stops the sequence while it plays. When the sequence isn't playing, Space still holds the current chord.
+- **⌘/⇧ Space** always plays the sequence from the top of the loop, restarting it if it's already playing.
+- The chord grid panel is shorter, to make room for the sidechain strip.
 
 ## [1.0.0] - 2026-12-11
 

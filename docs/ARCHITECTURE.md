@@ -53,6 +53,25 @@ The processor runs its own ppq clock when ⇧/⌘ Space is on and the host is st
 | `voicing` | Close / Spread / Bass+ | |
 | `inversion` | 0–3 | |
 | `channel` | 1–16 | output MIDI channel |
+| `scMode` | Off / Gate / Pump (CC11) / Pump (CC7) / Trigger | sidechain mode (the dropdown) |
+| `scRate` | 1/4. … 1/32 (10 steps) | grid for gate and pump |
+| `scGate` | 5–100 % | gate: how much of each step sounds |
+| `scDepth` | 0–100 % | pump: how far the CC dips |
+| `scRelease` | 5–100 % | pump: share of the step taken to swell back |
+
+## Sidechain
+
+All three modes live in the engine (`Settings::scMode`):
+
+- **Gate**: the slot walk also stops at grid starts and gate-off points. A new grid step, or a slot change while the gate is open, retriggers the chord; the gate-off point releases it.
+- **Pump**: after the note pass, the engine adds a CC curve every 32 samples, sending a value only when it changes. It drops instantly at each grid step, then eases back to 127 (`pumpValue`). Stopping the transport or leaving pump mode resets the controller to 127.
+- **Trigger**: the processor takes incoming note on/off events out of the MIDI stream and passes them to the engine as `TriggerEvent`s. A note-on plays the chord under the playhead at the note's velocity; the matching note-off releases it. While stopped, it uses the selected slot (`Settings::stoppedCell`).
+
+## Sequence files and MIDI export
+
+- `.nrseq` is the same XML tree as the plugin state (parameters plus `SEQ`), with `format` and `version` attributes added.
+- `renderMidi()` runs a fresh `Engine` offline with 1 sample = 1 tick (960 per quarter) over the loop, then flushes note-offs at the end. It writes a type-1 MIDI file with a track name and time signature but no tempo, so the DAW keeps the project tempo. Trigger mode exports as Off.
+- DRAG MIDI writes the file to the temp folder and hands it to the OS with `performExternalDragDropOfFiles`.
 
 ## State
 

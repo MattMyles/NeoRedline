@@ -29,6 +29,16 @@ juce::AudioProcessorValueTreeState::ParameterLayout Crimson8Processor::createLay
     l.add (std::make_unique<AudioParameterChoice> (ParameterID { "voicing", 1 }, "Voicing", StringArray { "Close", "Spread", "Bass+" }, 0));
     l.add (std::make_unique<AudioParameterInt> (ParameterID { "inversion", 1 }, "Inversion", 0, 3, 0));
     l.add (std::make_unique<AudioParameterInt> (ParameterID { "channel", 1 }, "MIDI Channel", 1, 16, 1));
+
+    // sidechain
+    l.add (std::make_unique<AudioParameterChoice> (ParameterID { "scMode", 2 }, "Sidechain",
+                                                   StringArray { "Off", "Gate", "Pump (CC11)", "Pump (CC7)", "Trigger" }, 0));
+    StringArray rates;
+    for (const auto& r : c8::scRates()) rates.add (r.first);
+    l.add (std::make_unique<AudioParameterChoice> (ParameterID { "scRate", 2 }, "Sidechain Rate", rates, 1));
+    l.add (std::make_unique<AudioParameterInt> (ParameterID { "scGate", 2 }, "Gate Length %", 5, 100, 50));
+    l.add (std::make_unique<AudioParameterInt> (ParameterID { "scDepth", 2 }, "Pump Depth %", 0, 100, 80));
+    l.add (std::make_unique<AudioParameterInt> (ParameterID { "scRelease", 2 }, "Pump Release %", 5, 100, 60));
     return l;
 }
 
@@ -40,6 +50,16 @@ c8::Settings Crimson8Processor::currentSettings() const
     s.voicing   = (int) params.getRawParameterValue ("voicing")->load();
     s.inversion = (int) params.getRawParameterValue ("inversion")->load();
     s.channel   = (int) params.getRawParameterValue ("channel")->load();
+
+    const int mode = (int) params.getRawParameterValue ("scMode")->load();
+    s.scMode = mode == 1 ? c8::ScGate : (mode == 2 || mode == 3) ? c8::ScPump : mode == 4 ? c8::ScTrigger : c8::ScOff;
+    s.scCC = mode == 3 ? 7 : 11;
+    const auto& rates = c8::scRates();
+    s.scRate    = rates[(size_t) juce::jlimit (0, (int) rates.size() - 1, (int) params.getRawParameterValue ("scRate")->load())].second;
+    s.scGate    = params.getRawParameterValue ("scGate")->load() / 100.0;
+    s.scDepth   = params.getRawParameterValue ("scDepth")->load() / 100.0;
+    s.scRelease = params.getRawParameterValue ("scRelease")->load() / 100.0;
+    s.stoppedCell = selectedCell.load();
     return s;
 }
 
@@ -48,6 +68,7 @@ void Crimson8Processor::prepareToPlay (double sampleRate, int)
     sr = sampleRate;
     engine.reset();
     events.reserve (512);
+    triggers.reserve (256);
 }
 
 void Crimson8Processor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
@@ -73,6 +94,7 @@ void Crimson8Processor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
 
     // sequence preview: run our own clock while the host is stopped
     if (t.playing) internalPlay.store (false);
+    if (internalRestart.exchange (false)) internalRunning = false;   // start again from the top of the loop
     const bool runInternal = ! t.playing && internalPlay.load();
     if (runInternal)
     {
@@ -93,20 +115,39 @@ void Crimson8Processor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
     const int rc = releaseCounter.load();
     if (rc != releaseSeen) { releaseSeen = rc; engine.releasePreview(); }
 
-    engine.process (getPattern(), currentSettings(), t, events);
+    const auto settings = currentSettings();
+    const bool triggerMode = settings.scMode == c8::ScTrigger;
+
+    // Trigger sidechain: incoming notes fire the chord instead of reaching the instrument
+    triggers.clear();
+    if (triggerMode)
+        for (const auto meta : midi)
+        {
+            const auto m = meta.getMessage();
+            if (m.isNoteOn()) triggers.push_back ({ meta.samplePosition, true, m.getNoteNumber(), (int) m.getVelocity() });
+            else if (m.isNoteOff()) triggers.push_back ({ meta.samplePosition, false, m.getNoteNumber(), 0 });
+        }
+
+    engine.process (getPattern(), settings, t, triggers, events);
 
     // keep incoming MIDI (so the track stays playable) and add the chords
     juce::MidiBuffer out;
-    for (const auto meta : midi) out.addEvent (meta.getMessage(), meta.samplePosition);
+    for (const auto meta : midi)
+    {
+        const auto m = meta.getMessage();
+        if (triggerMode && m.isNoteOnOrOff()) continue;
+        out.addEvent (m, meta.samplePosition);
+    }
     for (const auto& e : events)
     {
         const int s = juce::jlimit (0, t.numSamples - 1, e.sample);
-        out.addEvent (e.on ? juce::MidiMessage::noteOn (e.channel, e.note, (juce::uint8) e.velocity)
-                           : juce::MidiMessage::noteOff (e.channel, e.note), s);
+        if (e.cc) out.addEvent (juce::MidiMessage::controllerEvent (e.channel, e.note, e.velocity), s);
+        else out.addEvent (e.on ? juce::MidiMessage::noteOn (e.channel, e.note, (juce::uint8) e.velocity)
+                                : juce::MidiMessage::noteOff (e.channel, e.note), s);
     }
     midi.swapWith (out);
     diagEventsOut.fetch_add ((juce::uint64) midi.getNumEvents());
-    for (const auto& e : events) if (e.on) diagNoteOns.fetch_add (1);
+    for (const auto& e : events) if (e.on && ! e.cc) diagNoteOns.fetch_add (1);
 
     uiPlayingCell.store (engine.playingCell());
     uiPlaying.store (t.playing);
@@ -119,6 +160,11 @@ void Crimson8Processor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
 
 // ---------------- state ----------------
 void Crimson8Processor::getStateInformation (juce::MemoryBlock& destData)
+{
+    if (auto xml = buildState().createXml()) copyXmlToBinary (*xml, destData);
+}
+
+juce::ValueTree Crimson8Processor::buildState()
 {
     auto state = params.copyState();
     juce::ValueTree seq ("SEQ");
@@ -143,15 +189,19 @@ void Crimson8Processor::getStateInformation (juce::MemoryBlock& destData)
     }
     state.removeChild (state.getChildWithName ("SEQ"), nullptr);
     state.appendChild (seq, nullptr);
-    if (auto xml = state.createXml()) copyXmlToBinary (*xml, destData);
+    return state;
 }
 
 void Crimson8Processor::setStateInformation (const void* data, int sizeInBytes)
 {
     auto xml = getXmlFromBinary (data, sizeInBytes);
     if (xml == nullptr) return;
-    auto state = juce::ValueTree::fromXml (*xml);
-    if (! state.isValid()) return;
+    applyState (juce::ValueTree::fromXml (*xml));
+}
+
+void Crimson8Processor::applyState (juce::ValueTree state)
+{
+    if (! state.isValid() || ! state.hasType (params.state.getType())) return;
     auto seq = state.getChildWithName ("SEQ");
     params.replaceState (state);
     if (! seq.isValid()) return;
@@ -174,6 +224,98 @@ void Crimson8Processor::setStateInformation (const void* data, int sizeInBytes)
         }
     }
     shared.write (p);
+}
+
+// ---------------- sequence files ----------------
+static juce::String getApplicationVersion()
+{
+   #ifdef JucePlugin_VersionString
+    return JucePlugin_VersionString;
+   #else
+    return "dev";
+   #endif
+}
+
+bool Crimson8Processor::saveSequence (const juce::File& f)
+{
+    auto xml = buildState().createXml();
+    if (xml == nullptr) return false;
+    xml->setAttribute ("format", "NEO REDLINE sequence");
+    xml->setAttribute ("version", getApplicationVersion());
+    return xml->writeTo (f);
+}
+
+bool Crimson8Processor::loadSequence (const juce::File& f)
+{
+    auto xml = juce::XmlDocument::parse (f);
+    if (xml == nullptr) return false;
+    auto state = juce::ValueTree::fromXml (*xml);
+    if (! state.hasType (params.state.getType()) || ! state.getChildWithName ("SEQ").isValid()) return false;
+    state.removeProperty ("format", nullptr);
+    state.removeProperty ("version", nullptr);
+    applyState (state);
+    return true;
+}
+
+// ---------------- MIDI export ----------------
+// Renders the loop offline with the same engine that plays it, so gate rhythms and pump curves match.
+juce::MidiFile Crimson8Processor::renderMidi (int loops) const
+{
+    constexpr int tpq = 960;
+    c8::Pattern pat = getPattern();
+    c8::Settings s = currentSettings();
+    if (s.scMode == c8::ScTrigger) s.scMode = c8::ScOff;   // nothing to trigger offline
+
+    c8::Transport t;
+    t.playing = true;
+    t.bpm = 120.0;
+    t.sampleRate = 120.0 / 60.0 * tpq;   // one "sample" = one tick
+    t.numSamples = tpq;
+    t.tsNum = juce::jmax (1, uiTsNum.load());
+    t.tsDen = juce::jmax (1, uiTsDen.load());
+    const double barLen = t.tsNum * 4.0 / t.tsDen;
+    const long totalTicks = (long) std::llround (barLen * pat.numMeasures * juce::jmax (1, loops) * tpq);
+
+    juce::MidiMessageSequence seq;
+    seq.addEvent (juce::MidiMessage::textMetaEvent (3, "NEO // REDLINE"), 0);
+    seq.addEvent (juce::MidiMessage::timeSignatureMetaEvent (t.tsNum, t.tsDen), 0);
+
+    c8::Engine e;
+    std::vector<c8::NoteEvent> ev;
+    auto add = [&] (const c8::NoteEvent& x, long tick)
+    {
+        if (x.cc) seq.addEvent (juce::MidiMessage::controllerEvent (x.channel, x.note, x.velocity), (double) tick);
+        else seq.addEvent (x.on ? juce::MidiMessage::noteOn (x.channel, x.note, (juce::uint8) x.velocity)
+                                : juce::MidiMessage::noteOff (x.channel, x.note), (double) tick);
+    };
+    for (long pos = 0; pos < totalTicks; pos += tpq)
+    {
+        t.ppq = (double) pos / tpq;
+        t.numSamples = (int) juce::jmin ((long) tpq, totalTicks - pos);
+        e.process (pat, s, t, ev);
+        for (const auto& x : ev) add (x, pos + x.sample);
+    }
+    // release everything at the loop end
+    t.playing = false;
+    t.numSamples = 1;
+    e.process (pat, s, t, ev);
+    for (const auto& x : ev) add (x, totalTicks);
+
+    seq.addEvent (juce::MidiMessage::endOfTrack(), (double) totalTicks);
+    seq.updateMatchedPairs();
+    juce::MidiFile mf;
+    mf.setTicksPerQuarterNote (tpq);
+    mf.addTrack (seq);
+    return mf;
+}
+
+bool Crimson8Processor::exportMidi (const juce::File& f, int loops) const
+{
+    auto mf = renderMidi (loops);
+    f.deleteFile();
+    juce::FileOutputStream os (f);
+    if (! os.openedOk()) return false;
+    return mf.writeTo (os, 1);
 }
 
 juce::AudioProcessorEditor* Crimson8Processor::createEditor() { return new Crimson8Editor (*this); }

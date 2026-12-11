@@ -16,7 +16,13 @@ A MIDI FX plugin that writes chord progressions for whatever instrument is alrea
 - **Voicing** (close / spread / bass+), **inversion** (0–3), **velocity** and **MIDI channel**.
 - **Follows your DAW's transport.** It locks to the host tempo, time signature and playhead, loops the sequence, and retriggers cleanly when the cycle jumps or you edit the playing slot.
 - **Preview:** clicking chords while the transport is stopped auditions them through your instrument.
-- **Space** holds the current chord. **⇧ Space** (or **⌘ Space** if you've moved Spotlight off it) plays the whole sequence at the host tempo without starting the DAW's transport. The ▶ CHORD and ▶ SEQUENCE buttons do the same, for hosts that keep the space bar for themselves.
+- **Space** holds the current chord, and stops the sequence if it's playing. **⇧ Space** (or **⌘ Space** if you've moved Spotlight off it) plays the whole sequence from the top of the loop, at the host tempo, without starting the DAW's transport. Press it again to restart from the top. The ▶ CHORD and ▶ SEQUENCE buttons do the same, for hosts that keep the space bar for themselves.
+- **Sidechain** (dropdown under the chord grid):
+  - **Gate** chops chords into rhythmic stabs (1/4 to 1/32, dotted and triplet values, adjustable gate length).
+  - **Pump** ducks and swells the instrument with MIDI CC11 (expression) or CC7 (volume), with rate, depth and release.
+  - **Trigger** plays the chord only when notes come in on the track: draw a kick pattern in the region, or play keys.
+- **Save / load sequences** as `.nrseq` files to reuse them in any project.
+- **Put the sequence on the timeline:** drag the **DRAG MIDI** handle onto a track, or **EXPORT .MID**. The MIDI includes gate rhythms and pump CC curves. After dropping it on the same track, bypass NEO // REDLINE there so the chords don't double.
 - **MIDI pass-through:** notes you play still reach the instrument.
 - Everything is saved with your project.
 

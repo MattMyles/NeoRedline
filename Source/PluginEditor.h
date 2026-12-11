@@ -6,24 +6,25 @@ class Crimson8Editor : public juce::AudioProcessorEditor, private juce::Timer
 {
 public:
     explicit Crimson8Editor (Crimson8Processor&);
-    ~Crimson8Editor() override = default;
+    ~Crimson8Editor() override;
 
     void paint (juce::Graphics&) override;
     void resized() override;
     void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
     void mouseMove (const juce::MouseEvent&) override;
     void mouseExit (const juce::MouseEvent&) override;
     bool keyPressed (const juce::KeyPress&) override;
     bool keyStateChanged (bool isKeyDown) override;
 
     // for headless snapshot tests
-    void selectCell (int c) { selected = c; repaint(); }
+    void selectCell (int c) { selected = c; proc.selectedCell.store (c); repaint(); }
     void setStackMode (bool b) { stackMode = b; repaint(); }
 
 private:
     void timerCallback() override;
 
-    enum class HitKind { None, Root, Chord, Cell, Division, Button, Step, Key, SlotOct, PlayChord, PlaySeq };
+    enum class HitKind { None, Root, Chord, Cell, Division, Button, Step, Key, SlotOct, PlayChord, PlaySeq, ScMenu, ScStep, SeqFile, DragMidi };
     struct Hit { HitKind kind = HitKind::None; int a = 0; int b = 0; };
     Hit hitTest (juce::Point<int>) const;
 
@@ -49,6 +50,32 @@ private:
     void drawTimeline (juce::Graphics&, const c8::Pattern&);
     void drawBackdrop (juce::Graphics&);
     void drawKeyboard (juce::Graphics&, const c8::Cell&);
+    void drawSidechain (juce::Graphics&);
+    void showSidechainMenu();
+
+    // sidechain strip: the controls shown depend on the selected mode
+    struct ScControl { const char* param; const char* label; const char* jp; };
+    std::vector<ScControl> sidechainControls() const;
+    int sidechainMode() const;
+    juce::Rectangle<int> sidechainR, scMenuR, scHintR;
+    struct ScCol { juce::Rectangle<int> label, minus, value, plus; };
+    ScCol scCols[3];
+    std::unique_ptr<juce::LookAndFeel> menuLook;
+
+    // sequence files and MIDI export
+    juce::Rectangle<int> seqBtnR[3], dragR;   // SAVE, LOAD, EXPORT .MID / DRAG MIDI
+    std::unique_ptr<juce::FileChooser> chooser;
+    bool dragArmed = false;
+    juce::File dragFile;
+    juce::String toast;
+    juce::uint32 toastUntil = 0;
+    void say (const juce::String& msg) { toast = msg; toastUntil = juce::Time::getMillisecondCounter() + 3500; repaint(); }
+    void saveSequenceAs();
+    void loadSequenceFrom();
+    void exportMidiAs();
+    void drawSequenceTools (juce::Graphics&);
+    static juce::File userFolder (const juce::String& sub);
+    juce::String sequenceTitle() const;
 
     Crimson8Processor& proc;
     int selected = 0;

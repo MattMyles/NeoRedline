@@ -44,6 +44,8 @@ int main (int argc, char** argv)
 
     std::unique_ptr<juce::AudioProcessorEditor> ed (proc.createEditor());
     auto* e = dynamic_cast<Crimson8Editor*> (ed.get());
+    auto setParam = [&] (const char* id, float v) { if (auto* prm = proc.params.getParameter (id)) prm->setValueNotifyingHost (prm->convertTo0to1 (v)); };
+    setParam ("scMode", 2.f);   // Pump (CC11)
     e->selectCell (8);
     save (*e, out + "/redline_main.png");
 
@@ -53,6 +55,16 @@ int main (int argc, char** argv)
     proc.uiPlaying.store (true); proc.uiPpq.store (13.4); proc.uiBpm.store (174.0); proc.uiPlayingCell.store (13);
     e->selectCell (15);
     e->setStackMode (true);
+    setParam ("scMode", 1.f); setParam ("scRate", 4.f); setParam ("scGate", 35.f);   // Gate, 1/8, 35%
     save (*e, out + "/redline_playing.png");
+    // MIDI export of the demo pattern (gate mode is active at this point)
+    std::printf ("midi export %s\n", proc.exportMidi (juce::File (out + "/redline_export.mid")) ? "ok" : "FAILED");
+    setParam ("scMode", 0.f);
+    proc.exportMidi (juce::File (out + "/redline_export_plain.mid"));
+    juce::File seqFile (out + "/redline.nrseq");
+    const bool saved = proc.saveSequence (seqFile);
+    auto pat = proc.getPattern(); pat.cells[0] = {}; proc.setPattern (pat);          // change something...
+    const bool loaded = proc.loadSequence (seqFile);                                  // ...and load it back
+    std::printf ("save %d  load %d  restored %d\n", (int) saved, (int) loaded, (int) (proc.getPattern().cells[0].root == 9));
     return 0;
 }

@@ -1,6 +1,6 @@
 # Roadmap
 
-## In progress: Sidechain (target v1.1.0)
+## Done for v1.1.0: Sidechain, save/load and MIDI export
 
 Logic gives MIDI FX plugins no audio sidechain input, so the sidechain works on the MIDI the plugin sends. A **SIDECHAIN dropdown menu** picks the mode:
 
@@ -11,7 +11,7 @@ Logic gives MIDI FX plugins no audio sidechain input, so the sidechain works on 
 | **Pump** | Classic sidechain duck and swell, sent as MIDI CC (CC11 Expression by default, or CC7 Volume). Works with any instrument that responds to that CC. | Rate, depth, release |
 | **Trigger** | Chords sound only when MIDI notes come in, for example a kick pattern routed to the track, or keys you play. The current slot's chord fires on each incoming note. | Hold (until note-off, or a fixed gate) |
 
-The work covers: engine support with unit tests, new parameters (automatable, saved with the project), a SIDECHAIN panel with the dropdown in the interface, and a new release.
+Also in v1.1.0: SAVE / LOAD of `.nrseq` sequence files, DRAG MIDI / EXPORT .MID to put the sequence on the timeline, and Space / ⌘ Space transport changes.
 
 ## Next
 
@@ -19,7 +19,6 @@ The work covers: engine support with unit tests, new parameters (automatable, sa
 - Signed and notarised installer, so macOS stops warning on first open.
 - Chord-name entry by typing (e.g. `Am7`).
 - Drag and drop slots on the timeline.
-- Export the sequence as a MIDI file.
 
 ## Later
 

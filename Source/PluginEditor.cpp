@@ -85,6 +85,31 @@ void sectionHeader (juce::Graphics& g, juce::Rectangle<int> r, const juce::Strin
     g.fillRect (rf.getX(), rf.getBottom() - 1.f, rf.getWidth(), 1.f);
 }
 
+// dark crimson popup menu for the sidechain dropdown
+struct RedlineMenuLook : juce::LookAndFeel_V4
+{
+    RedlineMenuLook()
+    {
+        setColour (juce::PopupMenu::backgroundColourId, kPanel);
+        setColour (juce::PopupMenu::textColourId, kInk);
+        setColour (juce::PopupMenu::headerTextColourId, kRed);
+        setColour (juce::PopupMenu::highlightedBackgroundColourId, kRed);
+        setColour (juce::PopupMenu::highlightedTextColourId, kBg);
+    }
+    juce::Font getPopupMenuFont() override { return latin (16.f).withExtraKerningFactor (0.08f); }
+    void drawPopupMenuBackground (juce::Graphics& g, int w, int h) override
+    {
+        g.fillAll (kPanel);
+        g.setColour (kRed);
+        g.drawRect (0, 0, w, h, 1);
+        g.fillRect (0, 0, 4, h);
+    }
+};
+
+const char* kScModeNames[] = { "OFF", "GATE", "PUMP", "PUMP", "TRIGGER" };
+const char* kScModeSub[]   = { "切", "ゲート", "CC11", "CC7", "トリガー" };
+const char* kScMenuNames[] = { "OFF", "GATE", "PUMP  (CC11 EXPRESSION)", "PUMP  (CC7 VOLUME)", "TRIGGER" };
+
 juce::String divLabel (int d) { return d == 1 ? "1" : (d == 2 ? "1/2" : "1/4"); }
 const char* kRootJp[] = { "ハ", "嬰ハ", "ニ", "嬰ニ", "ホ", "ヘ", "嬰ヘ", "ト", "嬰ト", "イ", "嬰イ", "ロ" };
 } // namespace
@@ -98,7 +123,13 @@ Crimson8Editor::Crimson8Editor (Crimson8Processor& p) : AudioProcessorEditor (p)
     // 10% transparency: Logic's window background shows through slightly
     setOpaque (false);
     setAlpha (0.9f);
+    menuLook = std::make_unique<RedlineMenuLook>();
     startTimerHz (30);
+}
+
+Crimson8Editor::~Crimson8Editor()
+{
+    juce::PopupMenu::dismissAllActiveMenus();
 }
 
 void Crimson8Editor::resized()
@@ -108,7 +139,8 @@ void Crimson8Editor::resized()
     playChordR = { W - 372 - 112, 18, 104, 29 };
     playSeqR   = { W - 372 - 112, 51, 104, 29 };
     rootsR    = { 24, 114, 120, 404 };
-    chordsR   = { 160, 114, 676, 404 };
+    chordsR   = { 160, 114, 676, 354 };
+    sidechainR = { 160, 476, 676, 46 };
     readoutR  = { 852, 114, W - 852 - 24, 404 };
     slotOctR  = { 24, 534, 120, 118 };
     keyboardR = { 160, 534, W - 160 - 24, 118 };
@@ -173,6 +205,27 @@ void Crimson8Editor::resized()
         }
     }
 
+    // sidechain strip: title | MODE dropdown | up to three steppers
+    {
+        auto r = sidechainR;
+        r.removeFromLeft (132);
+        auto menuCol = r.removeFromLeft (150);
+        scMenuR = { menuCol.getX(), menuCol.getY() + 16, menuCol.getWidth(), 28 };
+        r.removeFromLeft (12);
+        scHintR = r.withTrimmedTop (16).withHeight (28);
+        const int cw = r.getWidth() / 3;
+        for (int i = 0; i < 3; ++i)
+        {
+            auto c = juce::Rectangle<int> (r.getX() + i * cw, r.getY(), cw - 8, r.getHeight());
+            scCols[i].label = c.removeFromTop (16);
+            auto row = c.withHeight (28);
+            scCols[i].minus = row.removeFromLeft (26);
+            scCols[i].plus  = row.removeFromRight (26);
+            row.reduce (3, 0);
+            scCols[i].value = row;
+        }
+    }
+
     // readout: buttons + steppers
     buttons.clear();
     steppers.clear();
@@ -205,6 +258,15 @@ void Crimson8Editor::resized()
         }
     }
 
+    // sequence tools in the SEQUENCE header, right-aligned
+    {
+        auto row = juce::Rectangle<int> (timelineR.getX(), timelineR.getY(), timelineR.getWidth(), 24);
+        dragR = row.removeFromRight (128);
+        row.removeFromRight (6);
+        const int w[3] = { 64, 64, 104 };
+        for (int i = 2; i >= 0; --i) { seqBtnR[i] = row.removeFromRight (w[i]); row.removeFromRight (5); }
+    }
+
     // timeline
     {
         auto r = timelineR.withTrimmedTop (34);
@@ -223,7 +285,7 @@ void Crimson8Editor::resized()
 }
 
 // =====================================================================
-void Crimson8Editor::timerCallback() { ++uiTicks; repaint(); }
+void Crimson8Editor::timerCallback() { ++uiTicks; proc.selectedCell.store (selected); repaint(); }
 
 void Crimson8Editor::paint (juce::Graphics& g)
 {
@@ -235,6 +297,7 @@ void Crimson8Editor::paint (juce::Graphics& g)
     drawHeader (g);
     drawRoots (g, cell);
     drawChords (g, cell);
+    drawSidechain (g);
     drawReadout (g, pat);
     drawKeyboard (g, cell);
     drawTimeline (g, pat);
@@ -532,8 +595,8 @@ void Crimson8Editor::drawReadout (juce::Graphics& g, const c8::Pattern& pat)
 
 void Crimson8Editor::drawTimeline (juce::Graphics& g, const c8::Pattern& pat)
 {
-    sectionHeader (g, timelineR.withHeight (26), "SEQUENCE", juce::String::fromUTF8 ("シーケンス"),
-                   "CLICK A SLOT, THEN PICK ROOT + CHORD  //  SPLIT BARS WITH 1 . 1/2 . 1/4");
+    sectionHeader (g, timelineR.withHeight (26), "SEQUENCE", juce::String::fromUTF8 ("シーケンス"), "");
+    drawSequenceTools (g);
     const int len = proc.getLength();
     const int playingCell = proc.uiPlaying.load() ? proc.uiPlayingCell.load() : -1;
 
@@ -654,6 +717,8 @@ Crimson8Editor::Hit Crimson8Editor::hitTest (juce::Point<int> p) const
 {
     if (playChordR.contains (p)) return { HitKind::PlayChord, 0, 0 };
     if (playSeqR.contains (p))   return { HitKind::PlaySeq, 0, 0 };
+    if (dragR.contains (p)) return { HitKind::DragMidi, 0, 0 };
+    for (int i = 0; i < 3; ++i) if (seqBtnR[i].contains (p)) return { HitKind::SeqFile, i, 0 };
     for (int i = 0; i < 12; ++i) if (rootRects[(size_t) i].contains (p)) return { HitKind::Root, i, 0 };
     for (int i = 0; i < (int) chordRects.size(); ++i) if (chordRects[(size_t) i].contains (p)) return { HitKind::Chord, i, 0 };
     const auto pat = proc.getPattern();
@@ -672,6 +737,15 @@ Crimson8Editor::Hit Crimson8Editor::hitTest (juce::Point<int> p) const
     for (int i = (int) keys.size() - 1; i >= 0; --i) if (keys[(size_t) i].r.contains (p)) return { HitKind::Key, keyboardLowNote() + keys[(size_t) i].note, 0 };
     if (octUpR.contains (p))   return { HitKind::SlotOct, 1, 0 };
     if (octDownR.contains (p)) return { HitKind::SlotOct, -1, 0 };
+    if (scMenuR.contains (p)) return { HitKind::ScMenu, 0, 0 };
+    {
+        const auto ctl = sidechainControls();
+        for (int i = 0; i < (int) ctl.size(); ++i)
+        {
+            if (scCols[i].minus.contains (p)) return { HitKind::ScStep, i, -1 };
+            if (scCols[i].plus.contains (p))  return { HitKind::ScStep, i, 1 };
+        }
+    }
     for (int i = 0; i < (int) steppers.size(); ++i)
     {
         if (steppers[(size_t) i].minus.contains (p)) return { HitKind::Step, i, -1 };
@@ -723,11 +797,40 @@ void Crimson8Editor::mouseDown (const juce::MouseEvent& e)
             break;
         }
         case HitKind::Step: step (steppers[(size_t) h.a].param, h.b); break;
+        case HitKind::ScMenu: showSidechainMenu(); break;
+        case HitKind::SeqFile:
+            if (h.a == 0) saveSequenceAs();
+            else if (h.a == 1) loadSequenceFrom();
+            else exportMidiAs();
+            break;
+        case HitKind::DragMidi:
+        {
+            dragFile = juce::File::getSpecialLocation (juce::File::tempDirectory)
+                           .getChildFile ("NEO REDLINE").getChildFile (sequenceTitle() + ".mid");
+            dragFile.getParentDirectory().createDirectory();
+            dragArmed = proc.exportMidi (dragFile);
+            if (! dragArmed) say ("COULD NOT WRITE THE MIDI FILE");
+            break;
+        }
+        case HitKind::ScStep:
+        {
+            const auto ctl = sidechainControls();
+            if (h.a < (int) ctl.size()) step (ctl[(size_t) h.a].param, h.b);
+            break;
+        }
         case HitKind::Key: toggleKey (h.a); break;
         case HitKind::SlotOct: shiftSlotOctave (h.a); break;
         case HitKind::None: break;
     }
     repaint();
+}
+
+void Crimson8Editor::mouseDrag (const juce::MouseEvent& e)
+{
+    if (! dragArmed || e.getDistanceFromDragStart() < 5) return;
+    dragArmed = false;
+    say ("DROP IT ON A TRACK IN THE TIMELINE");
+    juce::DragAndDropContainer::performExternalDragDropOfFiles ({ dragFile.getFullPathName() }, false, this);
 }
 
 void Crimson8Editor::audition (const c8::Cell& c)
@@ -784,6 +887,8 @@ void Crimson8Editor::setDivision (int m, int div)
 
 void Crimson8Editor::step (const juce::String& id, int delta)
 {
+    if (id.startsWith ("sc") && (id == "scGate" || id == "scDepth" || id == "scRelease"))
+        delta *= 5;   // percentages move in 5% steps
     auto* prm = dynamic_cast<juce::RangedAudioParameter*> (proc.params.getParameter (id));
     if (prm == nullptr) return;
     const auto range = prm->getNormalisableRange();
@@ -930,9 +1035,22 @@ bool Crimson8Editor::keyPressed (const juce::KeyPress& k)
 {
     if (k.getKeyCode() != juce::KeyPress::spaceKey) return false;
     const auto mods = k.getModifiers();
+    if (seqKeyDown) return true;   // ignore auto-repeat until the key comes back up
     if (mods.isCommandDown() || mods.isShiftDown())
     {
-        if (! seqKeyDown) { seqKeyDown = true; proc.toggleSequencePreview(); repaint(); } // ignore auto-repeat
+        // cmd/shift + space: play the sequence from the top of the loop (restarts if already playing)
+        seqKeyDown = true;
+        if (chordHeld) stopChordHeld();
+        proc.restartSequencePreview();
+        repaint();
+        return true;
+    }
+    if (proc.isSequencePreviewing())
+    {
+        // space while the sequence plays: stop
+        seqKeyDown = true;
+        proc.stopSequencePreview();
+        repaint();
         return true;
     }
     if (! chordHeld) playChordHeld(); // ignore key auto-repeat while held
@@ -961,4 +1079,268 @@ void Crimson8Editor::stopChordHeld()
     chordHeld = false;
     proc.releaseChord();
     repaint();
+}
+
+
+// ---------------- sidechain ----------------
+int Crimson8Editor::sidechainMode() const
+{
+    return juce::jlimit (0, 4, (int) proc.params.getRawParameterValue ("scMode")->load());
+}
+
+std::vector<Crimson8Editor::ScControl> Crimson8Editor::sidechainControls() const
+{
+    switch (sidechainMode())
+    {
+        case 1:  return { { "scRate", "RATE", "速さ" }, { "scGate", "GATE", "長さ" } };
+        case 2:
+        case 3:  return { { "scRate", "RATE", "速さ" }, { "scDepth", "DEPTH", "深さ" }, { "scRelease", "RELEASE", "戻り" } };
+        default: return {};
+    }
+}
+
+void Crimson8Editor::showSidechainMenu()
+{
+    juce::PopupMenu m;
+    m.setLookAndFeel (menuLook.get());
+    m.addSectionHeader ("SIDECHAIN");
+    const int cur = sidechainMode();
+    const char* desc[] = { "chords hold for the whole slot", "chop chords into rhythmic stabs",
+                           "duck and swell, sent as MIDI expression", "duck and swell, sent as MIDI volume",
+                           "notes on this track fire the chord" };
+    for (int i = 0; i < 5; ++i)
+        m.addItem (juce::PopupMenu::Item (juce::String (kScMenuNames[i]) + "   -   " + desc[i]).setID (i + 1).setTicked (i == cur));
+    juce::Component::SafePointer<Crimson8Editor> safe (this);
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this)
+                                               .withTargetScreenArea (localAreaToGlobal (scMenuR))
+                                               .withMinimumWidth (scMenuR.getWidth()),
+                     [safe] (int result)
+                     {
+                         if (safe == nullptr || result <= 0) return;
+                         if (auto* prm = safe->proc.params.getParameter ("scMode"))
+                         {
+                             prm->beginChangeGesture();
+                             prm->setValueNotifyingHost (prm->convertTo0to1 ((float) (result - 1)));
+                             prm->endChangeGesture();
+                         }
+                         safe->repaint();
+                     });
+}
+
+void Crimson8Editor::drawSidechain (juce::Graphics& g)
+{
+    const int mode = sidechainMode();
+    const bool on = mode != 0;
+    auto r = sidechainR.toFloat();
+
+    // backing strip with a red rail
+    g.setColour (kPanel);
+    g.fillRect (r);
+    g.setColour (on ? kRed : kRedDim);
+    g.fillRect (r.withWidth (5.f));
+    g.setColour (kGreyDim);
+    g.drawRect (r, 1.f);
+
+    // title
+    auto title = sidechainR.withTrimmedLeft (14).withWidth (118);
+    g.setColour (kInk);
+    g.setFont (latin (16.f).withExtraKerningFactor (0.12f));
+    g.drawText ("SIDECHAIN", title.withTrimmedBottom (16), juce::Justification::bottomLeft);
+    g.setColour (kRed);
+    g.setFont (jp (10.f));
+    g.drawText (juce::String::fromUTF8 ("サイドチェイン"), title.withTrimmedTop (28), juce::Justification::topLeft);
+
+    // MODE dropdown
+    g.setColour (kGrey);
+    g.setFont (mono (9.f));
+    g.drawText ("MODE", scMenuR.withY (sidechainR.getY() + 2).withHeight (14), juce::Justification::centredLeft);
+    auto mr = scMenuR.toFloat();
+    const bool hov = hover.kind == HitKind::ScMenu;
+    g.setColour (on ? kRed : (hov ? kPanel2.brighter (0.2f) : kPanel2));
+    g.fillRect (mr);
+    if (! on) { g.setColour (hov ? kRed : kGreyDim); g.drawRect (mr, 1.f); }
+    auto txt = mr.reduced (10.f, 0.f);
+    auto arrow = txt.removeFromRight (12.f);
+    g.setColour (on ? kBg : kInk);
+    g.setFont (latin (14.f).withExtraKerningFactor (0.08f));
+    g.drawText (kScModeNames[mode], txt, juce::Justification::centredLeft);
+    const int tw = juce::GlyphArrangement::getStringWidthInt (latin (14.f).withExtraKerningFactor (0.08f), kScModeNames[mode]);
+    g.setFont (mode == 2 || mode == 3 ? mono (11.f) : jp (9.f, false));
+    g.setColour (on ? kBg.withAlpha (0.75f) : kGrey);
+    g.drawText (juce::String::fromUTF8 (kScModeSub[mode]), txt.withTrimmedLeft ((float) tw + 8.f), juce::Justification::centredLeft);
+    juce::Path tri;
+    const float cx = arrow.getCentreX(), cy = arrow.getCentreY();
+    tri.addTriangle (cx - 5.f, cy - 3.f, cx + 5.f, cy - 3.f, cx, cy + 4.f);
+    g.setColour (on ? kBg : kRed);
+    g.fillPath (tri);
+
+    // controls for the mode, or a one-line explanation
+    const auto ctl = sidechainControls();
+    if (ctl.empty())
+    {
+        g.setColour (mode == 4 ? kInk : kGrey);
+        g.setFont (mono (10.5f));
+        const juce::String hint = mode == 4 ? "NOTES ON THIS TRACK FIRE THE CHORD  //  KEY UP RELEASES"
+                                            : "CHORDS HOLD FOR THE WHOLE SLOT";
+        g.drawFittedText (hint, scHintR, juce::Justification::centredLeft, 1, 0.8f);
+        if (mode == 4)
+        {
+            g.setColour (kGrey);
+            g.setFont (mono (9.f));
+            g.drawText ("DRAW A KICK PATTERN IN THE REGION, OR PLAY KEYS", scHintR.withY (sidechainR.getY() + 2).withHeight (14), juce::Justification::centredLeft);
+        }
+        return;
+    }
+    for (size_t i = 0; i < ctl.size(); ++i)
+    {
+        const auto& c = scCols[i];
+        g.setColour (kInk);
+        g.setFont (latin (11.f).withExtraKerningFactor (0.1f));
+        g.drawText (ctl[i].label, c.label, juce::Justification::centredLeft);
+        const int lw = juce::GlyphArrangement::getStringWidthInt (latin (11.f).withExtraKerningFactor (0.1f), ctl[i].label);
+        g.setColour (kRed);
+        g.setFont (jp (9.f));
+        g.drawText (juce::String::fromUTF8 (ctl[i].jp), c.label.withTrimmedLeft (lw + 6), juce::Justification::centredLeft);
+
+        juce::String val = proc.params.getParameter (ctl[i].param)->getCurrentValueAsText();
+        if (juce::String (ctl[i].param) != "scRate") val << "%";
+        g.setColour (kBg);
+        g.fillRect (c.value.toFloat());
+        g.setColour (kRedDim);
+        g.drawRect (c.value.toFloat(), 1.f);
+        g.setColour (kInk);
+        g.setFont (mono (12.f));
+        g.drawText (val.toUpperCase(), c.value, juce::Justification::centred);
+        for (int k = 0; k < 2; ++k)
+        {
+            auto br = (k == 0 ? c.minus : c.plus).toFloat();
+            const bool h = hover.kind == HitKind::ScStep && hover.a == (int) i && hover.b == (k == 0 ? -1 : 1);
+            g.setColour (h ? kRed : kPanel2);
+            g.fillRect (br);
+            g.setColour (h ? kBg : kInk);
+            g.setFont (latin (16.f));
+            g.drawText (k == 0 ? "-" : "+", br, juce::Justification::centred);
+        }
+    }
+}
+
+
+// ---------------- sequence files & MIDI export ----------------
+juce::File Crimson8Editor::userFolder (const juce::String& sub)
+{
+    auto f = juce::File::getSpecialLocation (juce::File::userMusicDirectory).getChildFile ("NEO REDLINE").getChildFile (sub);
+    f.createDirectory();
+    return f;
+}
+
+// e.g. "NEO REDLINE - Am F C G"
+juce::String Crimson8Editor::sequenceTitle() const
+{
+    const auto pat = proc.getPattern();
+    juce::StringArray names;
+    for (int m = 0; m < pat.numMeasures && names.size() < 8; ++m)
+        for (int sl = 0; sl < pat.division[m]; ++sl)
+        {
+            const auto& c = pat.cells[m * 4 + sl * (4 / pat.division[m])];
+            if (c.isRest()) continue;
+            juce::String n (c8::noteName (c.root));
+            for (int i = 0; i < c8::numChordTypes(); ++i)
+                if ((c.mask >> i) & 1) { juce::String t (c8::chordTypes()[(size_t) i].name); if (t == "maj") t = ""; if (t == "min") t = "m"; n << t; break; }
+            if (names.isEmpty() || names[names.size() - 1] != n) names.add (n);
+        }
+    auto t = "NEO REDLINE - " + names.joinIntoString (" ");
+    return juce::File::createLegalFileName (t.replace ("#", "s").replace ("/", "-")).trim();
+}
+
+void Crimson8Editor::saveSequenceAs()
+{
+    chooser = std::make_unique<juce::FileChooser> ("Save NEO // REDLINE sequence",
+                                                   userFolder ("Sequences").getChildFile (sequenceTitle() + ".nrseq"), "*.nrseq");
+    juce::Component::SafePointer<Crimson8Editor> safe (this);
+    chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles
+                              | juce::FileBrowserComponent::warnAboutOverwriting,
+                          [safe] (const juce::FileChooser& fc)
+                          {
+                              if (safe == nullptr) return;
+                              auto f = fc.getResult();
+                              if (f == juce::File()) return;
+                              f = f.withFileExtension ("nrseq");
+                              safe->say (safe->proc.saveSequence (f) ? "SAVED  " + f.getFileName().toUpperCase()
+                                                                     : juce::String ("COULD NOT SAVE THE SEQUENCE"));
+                          });
+}
+
+void Crimson8Editor::loadSequenceFrom()
+{
+    chooser = std::make_unique<juce::FileChooser> ("Load NEO // REDLINE sequence", userFolder ("Sequences"), "*.nrseq");
+    juce::Component::SafePointer<Crimson8Editor> safe (this);
+    chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                          [safe] (const juce::FileChooser& fc)
+                          {
+                              if (safe == nullptr) return;
+                              auto f = fc.getResult();
+                              if (! f.existsAsFile()) return;
+                              if (safe->proc.loadSequence (f)) { safe->selected = 0; safe->say ("LOADED  " + f.getFileName().toUpperCase()); }
+                              else safe->say ("NOT A NEO // REDLINE SEQUENCE");
+                          });
+}
+
+void Crimson8Editor::exportMidiAs()
+{
+    chooser = std::make_unique<juce::FileChooser> ("Export sequence as MIDI",
+                                                   userFolder ("MIDI").getChildFile (sequenceTitle() + ".mid"), "*.mid");
+    juce::Component::SafePointer<Crimson8Editor> safe (this);
+    chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles
+                              | juce::FileBrowserComponent::warnAboutOverwriting,
+                          [safe] (const juce::FileChooser& fc)
+                          {
+                              if (safe == nullptr) return;
+                              auto f = fc.getResult();
+                              if (f == juce::File()) return;
+                              f = f.withFileExtension ("mid");
+                              safe->say (safe->proc.exportMidi (f) ? "EXPORTED  " + f.getFileName().toUpperCase()
+                                                                   : juce::String ("COULD NOT WRITE THE MIDI FILE"));
+                          });
+}
+
+void Crimson8Editor::drawSequenceTools (juce::Graphics& g)
+{
+    // hint, or a short status message after saving / exporting
+    auto hintR = juce::Rectangle<int> (timelineR.getX() + 230, timelineR.getY(), seqBtnR[0].getX() - timelineR.getX() - 240, 26);
+    const bool showToast = toast.isNotEmpty() && juce::Time::getMillisecondCounter() < toastUntil;
+    g.setFont (mono (10.f));
+    g.setColour (showToast ? kRedHot : kGrey);
+    g.drawFittedText (showToast ? toast : juce::String ("CLICK A SLOT, THEN PICK ROOT + CHORD  //  SPLIT BARS WITH 1 . 1/2 . 1/4"),
+                      hintR, juce::Justification::centredRight, 1, 0.7f);
+
+    const char* lbl[] = { "SAVE", "LOAD", "EXPORT .MID" };
+    for (int i = 0; i < 3; ++i)
+    {
+        auto br = seqBtnR[i].toFloat();
+        const bool hov = hover.kind == HitKind::SeqFile && hover.a == i;
+        g.setColour (hov ? kPanel2.brighter (0.25f) : kPanel2);
+        g.fillRect (br);
+        g.setColour (hov ? kRed : kGreyDim);
+        g.drawRect (br, 1.f);
+        g.setColour (kInk);
+        g.setFont (latin (12.f).withExtraKerningFactor (0.1f));
+        g.drawText (lbl[i], br, juce::Justification::centred);
+    }
+
+    // drag handle: solid crimson with a grip and an arrow
+    auto dr = dragR.toFloat();
+    const bool hov = hover.kind == HitKind::DragMidi;
+    g.setColour (hov ? kRedHot : kRed);
+    g.fillRect (dr);
+    g.setColour (kBg.withAlpha (0.55f));
+    for (int k = 0; k < 3; ++k)
+        for (int j = 0; j < 2; ++j)
+            g.fillRect (dr.getX() + 7.f + j * 4.f, dr.getY() + 6.f + k * 4.f, 2.f, 2.f);
+    g.setColour (kBg);
+    g.setFont (latin (12.f).withExtraKerningFactor (0.1f));
+    g.drawText ("DRAG MIDI", dr.withTrimmedLeft (18.f).withTrimmedRight (18.f), juce::Justification::centred);
+    juce::Path arrow;
+    const float ax = dr.getRight() - 13.f, ay = dr.getCentreY();
+    arrow.addTriangle (ax - 4.f, ay - 5.f, ax - 4.f, ay + 5.f, ax + 4.f, ay);
+    g.fillPath (arrow);
 }

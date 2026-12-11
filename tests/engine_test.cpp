@@ -1,5 +1,6 @@
 // Unit tests for the NEO // REDLINE sequencing engine.
 #include "../Source/SeqEngine.h"
+#include <algorithm>
 #include <cstdio>
 #include <map>
 #include <set>
@@ -221,6 +222,158 @@ int main()
             bool ok = on.size() == 65; double prev = -1; for (double q : on) { if (prev >= 0 && std::abs (q - prev - 1.0) > 0.002) ok = false; prev = q; }
             CHECK (ok, ("quarter onsets exact over 2 loops, block " + std::to_string (block)).c_str());
         }
+    }
+
+
+    // ================= sidechain =================
+    // --- gate: 1/8 grid, 50% gate -> a stab on every 8th, released halfway through it
+    {
+        Pattern p; p.numMeasures = 1; p.cells[0] = { 0, bit ("maj") };
+        Settings s; s.scMode = ScGate; s.scRate = 0.5; s.scGate = 0.5;
+        for (int block : { 64, 441, 1024 })
+        {
+            std::vector<NoteEvent> all;
+            run (p, s, 120.0, 2.0, block, &all);   // 4 quarters = one bar at 120 bpm
+            const double pps = 120.0 / 60.0 / 48000.0;
+            std::set<double> ons, offs;
+            for (auto& e : all) if (! e.cc && e.note == 60 && e.sample * pps < 3.999) (e.on ? ons : offs).insert (std::round (e.sample * pps * 1000) / 1000);
+            bool onOk = ons.size() == 8, offOk = true;
+            int k = 0; for (double q : ons) { if (std::abs (q - k * 0.5) > 0.002) onOk = false; ++k; }
+            for (int i = 0; i < 8; ++i) if (! offs.count (std::round ((i * 0.5 + 0.25) * 1000) / 1000)) offOk = false;
+            CHECK (onOk, ("gate: a stab on every 8th, block " + std::to_string (block)).c_str());
+            CHECK (offOk, ("gate: each stab released at 50%, block " + std::to_string (block)).c_str());
+        }
+    }
+    // --- gate: dotted and triplet grids land on the right positions
+    {
+        Pattern p; p.numMeasures = 1; p.cells[0] = { 0, bit ("maj") };
+        Settings s; s.scMode = ScGate; s.scGate = 0.3;
+        for (auto rt : { std::make_pair (1.0 / 3.0, 12), std::make_pair (0.75, 6) })
+        {
+            s.scRate = rt.first;
+            auto hits = run (p, s, 120.0, 2.0 - 1e-4, 512);
+            std::set<double> on; for (auto& h : hits) if (h.note == 60 && h.ppq < 3.999) on.insert (std::round (h.ppq * 1000) / 1000);
+            bool ok = (int) on.size() == rt.second; int k = 0;
+            for (double q : on) { if (std::abs (q - k * rt.first) > 0.002) ok = false; ++k; }
+            CHECK (ok, "gate: triplet / dotted grid positions");
+        }
+    }
+    // --- gate: a new slot mid-step plays straight away when the gate is open, and stays silent when it is closed
+    {
+        Pattern p; p.numMeasures = 1; p.division[0] = 4;
+        p.cells[0] = { 0, bit ("maj") }; p.cells[1] = { 2, bit ("maj") }; p.cells[2] = { 4, bit ("maj") }; p.cells[3] = { 5, bit ("maj") };
+        Settings s; s.scMode = ScGate; s.scRate = 1.5; s.scGate = 0.9;  // dotted quarter, long gate
+        auto hits = run (p, s, 120.0, 2.0 - 1e-4, 256);
+        std::set<double> d; for (auto& h : hits) if (h.note == 62 && h.ppq < 3.999) d.insert (std::round (h.ppq * 1000) / 1000);
+        CHECK (d.size() == 2 && d.count (1.0) && d.count (1.5), "gate: slot change inside an open gate retriggers at the slot boundary");
+        s.scGate = 0.2;
+        hits = run (p, s, 120.0, 2.0 - 1e-4, 256);
+        bool none = true; for (auto& h : hits) if (h.note == 62 && std::abs (h.ppq - 1.0) < 0.01) none = false;
+        CHECK (none, "gate: slot change while the gate is closed stays silent");
+    }
+    // --- gate: no hanging notes, every on has an off
+    {
+        Pattern p; p.numMeasures = 2; p.division[1] = 2;
+        p.cells[0] = { 9, bit ("m7") }; p.cells[4] = { 5, bit ("maj") }; p.cells[6] = { 7, bit ("maj") };
+        Settings s; s.scMode = ScGate; s.scRate = 0.25; s.scGate = 0.6;
+        std::vector<NoteEvent> all;
+        run (p, s, 133.0, 8.0, 333, &all);
+        std::map<int, int> bal; bool neg = false;
+        for (auto& e : all) if (! e.cc) { bal[e.note] += e.on ? 1 : -1; if (bal[e.note] < 0 || bal[e.note] > 1) neg = true; }
+        CHECK (! neg, "gate: note on/off always alternate");
+    }
+
+    // --- pump: CC11 dips on every quarter and swells back to 127
+    {
+        Pattern p; p.numMeasures = 1; p.cells[0] = { 0, bit ("maj") };
+        Settings s; s.scMode = ScPump; s.scRate = 1.0; s.scDepth = 0.8; s.scRelease = 0.5;
+        std::vector<NoteEvent> all;
+        auto hits = run (p, s, 120.0, 2.0, 512, &all);
+        const double pps = 120.0 / 60.0 / 48000.0;
+        int dips = 0, maxV = 0, minV = 127; bool onlyCC11 = true, ordered = true;
+        int prevV = 127; double prevQ = -1;
+        for (auto& e : all) if (e.cc)
+        {
+            if (e.note != 11) onlyCC11 = false;
+            const double q = e.sample * pps;
+            if (q > 3.999) continue;
+            if (e.velocity == pumpValue (0.0, s)) { ++dips; if (std::abs (q - std::round (q)) > 0.01) ordered = false; }
+            maxV = std::max (maxV, e.velocity); minV = std::min (minV, e.velocity);
+            (void) prevV; (void) prevQ;
+        }
+        CHECK (onlyCC11, "pump: sends CC11 by default");
+        CHECK (dips == 4 && ordered, "pump: one dip at every quarter");
+        CHECK (minV == 25 && maxV == 127, "pump: 80% depth dips to 25 and recovers to 127");
+        int ons = 0; for (auto& h : hits) ons += h.note == 60 && h.ppq < 3.999;
+        CHECK (ons == 1, "pump: the chord itself holds (one note-on per slot)");
+    }
+    // --- pump: stopping the transport (or leaving pump) restores full level
+    {
+        Pattern p; p.numMeasures = 1; p.cells[0] = { 0, bit ("maj") };
+        Settings s; s.scMode = ScPump; s.scRate = 1.0; s.scCC = 7;
+        Engine e; std::vector<NoteEvent> ev;
+        Transport t; t.playing = true; t.bpm = 120; t.sampleRate = 48000; t.numSamples = 512; t.ppq = 0.0;
+        e.process (p, s, t, ev);
+        bool cc7 = false; for (auto& x : ev) cc7 |= x.cc && x.note == 7;
+        CHECK (cc7, "pump: CC7 option sends volume");
+        t.playing = false; e.process (p, s, t, ev);
+        bool reset = false; for (auto& x : ev) reset |= x.cc && x.note == 7 && x.velocity == 127;
+        CHECK (reset, "pump: stop resets the controller to 127");
+        s.scMode = ScOff; t.playing = true; t.ppq = 0.0; e.process (p, s, t, ev);
+        bool anyCC = false; for (auto& x : ev) anyCC |= x.cc;
+        CHECK (! anyCC, "pump off: no controller traffic once reset");
+    }
+
+    // --- trigger: chords only on incoming notes, chord of the slot under the playhead, released on note-off
+    {
+        Pattern p; p.numMeasures = 2; p.cells[0] = { 0, bit ("maj") }; p.cells[4] = { 7, bit ("maj") };
+        Settings s; s.scMode = ScTrigger;
+        Engine e; std::vector<NoteEvent> ev; std::vector<TriggerEvent> tr;
+        Transport t; t.playing = true; t.bpm = 120; t.sampleRate = 48000; t.numSamples = 512;
+        const double pps = 120.0 / 60.0 / 48000.0;
+        std::vector<NoteEvent> all;
+        const long total = (long) (4.0 * 48000);   // two bars
+        // kick on beats 1 and 3 of each bar, 100 samples long, velocity 90
+        std::vector<long> kicks; for (int b = 0; b < 8; b += 2) kicks.push_back ((long) std::lround (b / pps));
+        for (long pos = 0; pos < total; pos += 512)
+        {
+            t.ppq = pos * pps; tr.clear();
+            for (long k : kicks)
+            {
+                if (k >= pos && k < pos + 512) tr.push_back ({ (int) (k - pos), true, 36, 90 });
+                if (k + 100 >= pos && k + 100 < pos + 512) tr.push_back ({ (int) (k + 100 - pos), false, 36, 0 });
+            }
+            std::sort (tr.begin(), tr.end(), [] (auto& a, auto& b) { return a.sample < b.sample; });
+            e.process (p, s, t, tr, ev);
+            for (auto x : ev) { x.sample += (int) pos; all.push_back (x); }
+        }
+        int cOn = 0, gOn = 0, offs = 0; bool vel = true, timing = true;
+        for (auto& x : all)
+        {
+            if (x.on) { if (x.note == 60) ++cOn; if (x.note == 71) ++gOn; if (x.velocity != 90) vel = false;
+                        bool near = false; for (long k : kicks) near |= std::abs (x.sample - k) <= 1; if (! near) timing = false; }
+            else ++offs;
+        }
+        CHECK (cOn == 2 && gOn == 2, "trigger: each kick fires the chord of the current bar");
+        CHECK (timing, "trigger: chords start exactly on the incoming notes");
+        CHECK (vel, "trigger: chord velocity follows the incoming note");
+        CHECK (offs == 12, "trigger: note-off releases the chord");
+    }
+    // --- trigger: nothing sounds without incoming notes; stopped transport uses the selected slot
+    {
+        Pattern p; p.numMeasures = 1; p.cells[0] = { 0, bit ("maj") }; p.cells[2] = { 2, bit ("min") };
+        Settings s; s.scMode = ScTrigger;
+        auto hits = run (p, s, 120.0, 2.0, 512);
+        CHECK (hits.empty(), "trigger: silent without incoming notes");
+        s.stoppedCell = 2;
+        Engine e; std::vector<NoteEvent> ev; std::vector<TriggerEvent> tr { { 10, true, 60, 70 } };
+        Transport t; t.playing = false; t.numSamples = 512; t.sampleRate = 48000;
+        e.process (p, s, t, tr, ev);
+        std::set<int> n; for (auto& x : ev) if (x.on) n.insert (x.note);
+        CHECK (n == std::set<int> ({ 62, 65, 69 }), "trigger while stopped plays the selected slot");
+        tr = { { 5, false, 60, 0 } }; e.process (p, s, t, tr, ev);
+        int offs = 0; for (auto& x : ev) offs += ! x.on;
+        CHECK (offs == 3, "trigger while stopped: key up releases");
     }
 
     std::printf ("%d/%d checks passed\n", checks - fails, checks);

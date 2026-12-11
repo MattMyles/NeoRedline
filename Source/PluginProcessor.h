@@ -52,14 +52,23 @@ public:
     void holdChord (const c8::Cell& c) { previewSeconds.store (30.0); previewChord (c); }
     void releaseChord() { releaseCounter.fetch_add (1); }
     // shift/cmd + space: play the whole sequence without starting Logic's transport
-    void toggleSequencePreview() { internalPlay.store (! internalPlay.load()); }
+    void toggleSequencePreview() { if (internalPlay.load()) stopSequencePreview(); else restartSequencePreview(); }
+    void restartSequencePreview() { internalRestart.store (true); internalPlay.store (true); }
+    void stopSequencePreview() { internalPlay.store (false); }
     bool isSequencePreviewing() const { return internalPlay.load(); }
+
+    // sequence files (.nrseq) and MIDI export
+    bool saveSequence (const juce::File&);
+    bool loadSequence (const juce::File&);
+    juce::MidiFile renderMidi (int loops = 1) const;
+    bool exportMidi (const juce::File&, int loops = 1) const;
 
     // diagnostics (shown on screen in NR_DIAG builds)
     std::atomic<juce::uint64> diagBlocks { 0 }, diagEventsOut { 0 }, diagNoteOns { 0 };
     std::atomic<int> diagSamples { 0 }, diagChannels { -1 }, diagHasPlayhead { 0 };
 
     std::atomic<int> uiPlayingCell { -1 };
+    std::atomic<int> selectedCell { 0 };   // the editor's selected slot (used by Trigger while stopped)
     std::atomic<double> uiPpq { 0.0 }, uiBpm { 120.0 };
     std::atomic<bool> uiPlaying { false };
     std::atomic<bool> uiInternal { false };
@@ -67,9 +76,12 @@ public:
 
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
+    juce::ValueTree buildState();
+    void applyState (juce::ValueTree);
 
     c8::Engine engine;
     std::vector<c8::NoteEvent> events;
+    std::vector<c8::TriggerEvent> triggers;
     double sr = 44100.0;
 
     std::atomic<int> previewRoot { -1 };
@@ -80,6 +92,7 @@ private:
     std::atomic<int> releaseCounter { 0 };
     int releaseSeen = 0;
     std::atomic<bool> internalPlay { false };
+    std::atomic<bool> internalRestart { false };
     bool internalRunning = false;
     double internalPpq = 0.0;
     int previewSeen = 0;
