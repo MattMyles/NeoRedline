@@ -1,6 +1,7 @@
 #pragma once
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "SeqEngine.h"
+#include "FactoryPresets.h"
 
 class Crimson8Processor : public juce::AudioProcessor
 {
@@ -23,10 +24,12 @@ public:
     bool isMidiEffect() const override { return true; }
     double getTailLengthSeconds() const override { return 0.0; }
 
-    int getNumPrograms() override { return 1; }
-    int getCurrentProgram() override { return 0; }
-    void setCurrentProgram (int) override {}
-    const juce::String getProgramName (int) override { return "Default"; }
+    // program 0 is "Current" (does nothing); 1.. are the factory presets
+    int getNumPrograms() override;
+    int getCurrentProgram() override { return currentProgram; }
+    void setCurrentProgram (int) override;
+    const juce::String getProgramName (int) override;
+    bool loadFactoryPreset (int index);   // index into c8::factoryPresets
     void changeProgramName (int, const juce::String&) override {}
 
     void getStateInformation (juce::MemoryBlock& destData) override;
@@ -93,6 +96,7 @@ private:
     int releaseSeen = 0;
     std::atomic<bool> internalPlay { false };
     std::atomic<bool> internalRestart { false };
+    int currentProgram = 0;
     bool internalRunning = false;
     double internalPpq = 0.0;
     int previewSeen = 0;

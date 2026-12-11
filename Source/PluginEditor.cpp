@@ -800,7 +800,32 @@ void Crimson8Editor::mouseDown (const juce::MouseEvent& e)
         case HitKind::ScMenu: showSidechainMenu(); break;
         case HitKind::SeqFile:
             if (h.a == 0) saveSequenceAs();
-            else if (h.a == 1) loadSequenceFrom();
+            else if (h.a == 1)
+            {
+                // LOAD: built-in sequences first, then a file
+                juce::PopupMenu m;
+                m.setLookAndFeel (menuLook.get());
+                m.addSectionHeader ("FACTORY SEQUENCES");
+                int n = 0; auto* fp = c8::factoryPresets (n);
+                for (int i = 0; i < n; ++i) m.addItem (100 + i, juce::String (fp[i].name).toUpperCase());
+                m.addSeparator();
+                m.addItem (1, "FROM FILE...");
+                juce::Component::SafePointer<Crimson8Editor> safe (this);
+                m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this)
+                                                           .withTargetScreenArea (localAreaToGlobal (seqBtnR[1]))
+                                                           .withMinimumWidth (200),
+                                 [safe] (int r)
+                                 {
+                                     if (safe == nullptr || r <= 0) return;
+                                     if (r == 1) { safe->loadSequenceFrom(); return; }
+                                     int cnt = 0; auto* p = c8::factoryPresets (cnt);
+                                     if (safe->proc.loadFactoryPreset (r - 100))
+                                     {
+                                         safe->selected = 0;
+                                         safe->say ("LOADED  " + juce::String (p[r - 100].name).toUpperCase());
+                                     }
+                                 });
+            }
             else exportMidiAs();
             break;
         case HitKind::DragMidi:

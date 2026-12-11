@@ -257,6 +257,45 @@ bool Crimson8Processor::loadSequence (const juce::File& f)
     return true;
 }
 
+// ---------------- factory presets ----------------
+int Crimson8Processor::getNumPrograms()
+{
+    int n = 0; c8::factoryPresets (n);
+    return n + 1;
+}
+
+const juce::String Crimson8Processor::getProgramName (int i)
+{
+    int n = 0; auto* p = c8::factoryPresets (n);
+    return (i >= 1 && i <= n) ? juce::String (p[i - 1].name) : juce::String ("Current");
+}
+
+void Crimson8Processor::setCurrentProgram (int i)
+{
+    currentProgram = i;
+    if (i >= 1) loadFactoryPreset (i - 1);
+}
+
+bool Crimson8Processor::loadFactoryPreset (int index)
+{
+    int n = 0; auto* p = c8::factoryPresets (n);
+    if (index < 0 || index >= n) return false;
+    auto xml = juce::parseXML (juce::String::fromUTF8 (p[index].xml));
+    if (xml == nullptr) return false;
+    auto state = juce::ValueTree::fromXml (*xml);
+    // a preset only lists what it sets: start from defaults for everything else
+    for (auto* prm : getParameters())
+        if (auto* r = dynamic_cast<juce::RangedAudioParameter*> (prm))
+            if (! state.getChildWithProperty ("id", r->paramID).isValid())
+                r->setValueNotifyingHost (r->getDefaultValue());
+    c8::Pattern blank;
+    for (auto& c : blank.cells) c = {};
+    for (auto& d : blank.division) d = 1;
+    shared.write (blank);
+    applyState (state);
+    return true;
+}
+
 // ---------------- MIDI export ----------------
 // Renders the loop offline with the same engine that plays it, so gate rhythms and pump curves match.
 juce::MidiFile Crimson8Processor::renderMidi (int loops) const

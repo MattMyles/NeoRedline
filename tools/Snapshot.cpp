@@ -66,5 +66,14 @@ int main (int argc, char** argv)
     auto pat = proc.getPattern(); pat.cells[0] = {}; proc.setPattern (pat);          // change something...
     const bool loaded = proc.loadSequence (seqFile);                                  // ...and load it back
     std::printf ("save %d  load %d  restored %d\n", (int) saved, (int) loaded, (int) (proc.getPattern().cells[0].root == 9));
+    // factory preset: Test Sequence
+    std::printf ("programs %d: %s\n", proc.getNumPrograms(), proc.getProgramName (1).toRawUTF8());
+    proc.setCurrentProgram (1);
+    {
+        auto pt = proc.getPattern();
+        std::printf ("test sequence: len %d  roots %d %d %d %d  rest1 %d\n", pt.numMeasures, pt.cells[0].root, pt.cells[4].root, pt.cells[8].root, pt.cells[12].root, (int) pt.cells[1].isRest());
+        e->selectCell (8);
+        save (*e, out + "/redline_testseq.png");
+    }
     return 0;
 }
