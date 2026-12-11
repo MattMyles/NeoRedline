@@ -55,6 +55,10 @@ public:
     void toggleSequencePreview() { internalPlay.store (! internalPlay.load()); }
     bool isSequencePreviewing() const { return internalPlay.load(); }
 
+    // diagnostics (shown on screen in NR_DIAG builds)
+    std::atomic<juce::uint64> diagBlocks { 0 }, diagEventsOut { 0 }, diagNoteOns { 0 };
+    std::atomic<int> diagSamples { 0 }, diagChannels { -1 }, diagHasPlayhead { 0 };
+
     std::atomic<int> uiPlayingCell { -1 };
     std::atomic<double> uiPpq { 0.0 }, uiBpm { 120.0 };
     std::atomic<bool> uiPlaying { false };

@@ -53,6 +53,10 @@ void Crimson8Processor::prepareToPlay (double sampleRate, int)
 void Crimson8Processor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
 {
     buffer.clear();
+    diagBlocks.fetch_add (1);
+    diagSamples.store (buffer.getNumSamples());
+    diagChannels.store (buffer.getNumChannels());
+    diagHasPlayhead.store (getPlayHead() != nullptr ? 1 : 0);
 
     c8::Transport t;
     t.sampleRate = sr;
@@ -101,6 +105,8 @@ void Crimson8Processor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
                            : juce::MidiMessage::noteOff (e.channel, e.note), s);
     }
     midi.swapWith (out);
+    diagEventsOut.fetch_add ((juce::uint64) midi.getNumEvents());
+    for (const auto& e : events) if (e.on) diagNoteOns.fetch_add (1);
 
     uiPlayingCell.store (engine.playingCell());
     uiPlaying.store (t.playing);

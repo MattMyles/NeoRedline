@@ -18,6 +18,20 @@ else()
 endif()
 
 option (NR_COPY_AFTER_BUILD "Install the plugin into the user's plug-in folder after building" ON)
+option (NR_DEV "Diagnostic build: separate 'NEO // REDLINE DEV' plugin with on-screen counters" OFF)
+
+if (NR_DEV)
+    set (NR_PRODUCT "NEO REDLINE DEV")
+    set (NR_PLUGIN_NAME "NEO // REDLINE DEV")
+    set (NR_CODE Nrdv)
+    set (NR_BUNDLE "com.fisherdynamics.neoredline.dev")
+    set (NR_COPY_AFTER_BUILD ON)
+else()
+    set (NR_PRODUCT "NEO REDLINE")
+    set (NR_PLUGIN_NAME "NEO // REDLINE")
+    set (NR_CODE Nrdl)
+    set (NR_BUNDLE "com.fisherdynamics.neoredline")
+endif()
 
 if (APPLE)
     set (C8_FORMATS AU VST3)
@@ -27,12 +41,12 @@ endif()
 
 juce_add_plugin (NeoRedline
     COMPANY_NAME "Fisher Dynamics"
-    BUNDLE_ID "com.fisherdynamics.neoredline"
+    BUNDLE_ID "${NR_BUNDLE}"
     PLUGIN_MANUFACTURER_CODE Fsdy
-    PLUGIN_CODE Nrdl
+    PLUGIN_CODE ${NR_CODE}
     FORMATS ${C8_FORMATS}
-    PRODUCT_NAME "NEO REDLINE"
-    PLUGIN_NAME "NEO // REDLINE"
+    PRODUCT_NAME "${NR_PRODUCT}"
+    PLUGIN_NAME "${NR_PLUGIN_NAME}"
     DESCRIPTION "MIDI chord sequencer"
     IS_SYNTH FALSE
     NEEDS_MIDI_INPUT TRUE
@@ -43,7 +57,7 @@ juce_add_plugin (NeoRedline
     AU_MAIN_TYPE kAudioUnitType_MIDIProcessor)
 
 target_sources (NeoRedline PRIVATE Source/PluginProcessor.cpp Source/PluginEditor.cpp)
-target_compile_definitions (NeoRedline PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_DISPLAY_SPLASH_SCREEN=0)
+target_compile_definitions (NeoRedline PUBLIC NR_DIAG=$<BOOL:${NR_DEV}> JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_DISPLAY_SPLASH_SCREEN=0)
 target_link_libraries (NeoRedline PRIVATE juce::juce_audio_utils PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
 
 # engine unit tests (plain C++)

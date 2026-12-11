@@ -223,7 +223,7 @@ void Crimson8Editor::resized()
 }
 
 // =====================================================================
-void Crimson8Editor::timerCallback() { repaint(); }
+void Crimson8Editor::timerCallback() { ++uiTicks; repaint(); }
 
 void Crimson8Editor::paint (juce::Graphics& g)
 {
@@ -238,6 +238,20 @@ void Crimson8Editor::paint (juce::Graphics& g)
     drawReadout (g, pat);
     drawKeyboard (g, cell);
     drawTimeline (g, pat);
+
+   #if NR_DIAG
+    {
+        juce::String d;
+        d << "DIAG  blocks " << (juce::int64) proc.diagBlocks.load() << "  n " << proc.diagSamples.load()
+          << "  ch " << proc.diagChannels.load() << "  playhead " << proc.diagHasPlayhead.load()
+          << "  midiOut " << (juce::int64) proc.diagEventsOut.load() << "  noteOns " << (juce::int64) proc.diagNoteOns.load()
+          << "  ppq " << juce::String (proc.uiPpq.load(), 2) << "  ui " << (juce::int64) uiTicks;
+        auto r = juce::Rectangle<int> (0, getHeight() - 18, getWidth(), 18);
+        g.setColour (juce::Colours::black); g.fillRect (r);
+        g.setColour (juce::Colours::yellow); g.setFont (mono (11.f));
+        g.drawText (d, r.reduced (6, 0), juce::Justification::centredLeft);
+    }
+   #endif
 
     // scanlines over everything
     g.setColour (juce::Colours::black.withAlpha (0.16f));

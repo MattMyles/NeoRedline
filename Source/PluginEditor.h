@@ -35,6 +35,7 @@ private:
     void playChordHeld();
     void stopChordHeld();
     bool chordHeld = false;
+    juce::uint64 uiTicks = 0;
     bool seqKeyDown = false;
     void toggleKey (int note);
     void shiftSlotOctave (int delta);
