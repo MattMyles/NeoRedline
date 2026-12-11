@@ -406,7 +406,7 @@ void Crimson8Editor::drawChords (juce::Graphics& g, const c8::Cell& cell)
         g.setFont (latin (12.f).withExtraKerningFactor (0.15f));
         g.drawText (fl.first, r.withTrimmedLeft (8.f).withHeight (36.f), juce::Justification::centredLeft);
     }
-    const int nOn = juce::jmax (0, (int) __builtin_popcountll (cell.mask));
+    const int nOn = c8::popcount64 (cell.mask);
     for (int i = 0; i < c8::numChordTypes(); ++i)
     {
         auto r = chordRects[(size_t) i].toFloat();
