@@ -5,3 +5,9 @@ JUCE/
 dist/
 build-dev/
 backups/
+sequences/
+helper/build-helper/
+helper/*.log
+helper/last-*
+helper/axprobe*
+helper/getcrash.command

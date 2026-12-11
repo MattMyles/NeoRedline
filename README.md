@@ -23,7 +23,8 @@ A MIDI FX plugin that writes chord progressions for whatever instrument is alrea
   - **Trigger** plays the chord only when notes come in on the track: draw a kick pattern in the region, or play keys.
 - **Preset bar** (top middle): ◀ ▶ to step through presets, or click the name for demos, your saved sequences, Save As and Load.
 - **Save / load sequences** as `.nrseq` files to reuse them in any project. **LOAD** also lists the two built-in demo sequences.
-- **Put the sequence on the timeline:** drag the **DROP MIDI** handle onto a track at bar 1 and it becomes a normal MIDI region. Or use **EXPORT .MID**. The MIDI includes gate rhythms and pump CC curves. Dropping it switches the plugin to **PRINTED**: it stops generating while Logic plays, so the region plays once with no doubling or looping. Click the PRINTED lamp to make the plugin live again.
+- **Put the sequence on the timeline:** click **DROP MIDI** to place it on the selected track at the playhead, or straight after any region that's in the way (needs NEO REDLINE Helper, below). Dragging the handle onto a track also works.
+- **Put the sequence on the timeline (drag):** drag the **DROP MIDI** handle onto a track at bar 1 and it becomes a normal MIDI region. Or use **EXPORT .MID**. The MIDI includes gate rhythms and pump CC curves. Dropping it switches the plugin to **PRINTED**: it stops generating while Logic plays, so the region plays once with no doubling or looping. Click the PRINTED lamp to make the plugin live again.
 - **MIDI pass-through:** notes you play still reach the instrument.
 - Everything is saved with your project.
 
@@ -83,6 +84,17 @@ JUCE 8 is downloaded automatically. On Linux, first install `libasound2-dev libx
 | `Source/PluginEditor.*` | The interface |
 | `tests/engine_test.cpp` | Unit tests: timing, subdivisions, rests, 3/4, looping, edits |
 | `tools/Snapshot.cpp` | Renders the UI to PNG (`-DC8_SNAPSHOT=ON`) |
+
+## NEO REDLINE Helper (one-click DROP MIDI)
+
+Logic gives plugins no way to add regions to the timeline, so a click on DROP MIDI hands the MIDI to a small helper app, **NEO REDLINE Helper**. The helper uses Logic's own menus to put the region in place:
+
+1. It reads the selected track, the playhead and the regions already on that track.
+2. It picks the bar: the playhead's bar, or the first free bar after any region in the way.
+3. It moves the playhead there and runs *File → Import → MIDI File*. Logic puts imports on a new track.
+4. It cuts the region, pastes it onto your track and deletes the temporary track.
+
+`build.command` builds the helper into `~/Applications`. On first use, macOS asks you to allow **NEO REDLINE Helper** under *System Settings → Privacy & Security → Accessibility*. If the permission ever gets stuck, run `helper/reset-permission.command`. The helper keeps a log at `~/Library/Logs/NEO REDLINE Helper.log`.
 
 ## Project docs
 

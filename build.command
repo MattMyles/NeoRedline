@@ -34,7 +34,10 @@ echo "Using $CMAKE"
 "$CMAKE" -B build -G Xcode -DNR_COPY_AFTER_BUILD=OFF
 "$CMAKE" --build build --config Release --target NeoRedline_AU -- -quiet
 
-# 4. Installer
+# 4. NEO REDLINE Helper (one-click DROP MIDI): builds into ~/Applications, no password needed
+bash helper/build-helper.command || echo "(helper build failed - DROP MIDI still works by dragging)"
+
+# 5. Installer
 PKG="$(scripts/make_installer.sh "build/NeoRedline_artefacts/Release/AU/NEO REDLINE.component" dist)"
 echo ""
 echo "Built installer: $PKG"

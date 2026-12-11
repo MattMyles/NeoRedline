@@ -18,6 +18,7 @@ All notable changes to NEO // REDLINE. The format follows [Keep a Changelog](htt
   - **Demo 2 - Rhythm Variation:** the same progression with split bars (quarters, halves, quarters, halves).
 
   Pick them from **LOAD → DEMO SEQUENCES**, or from Logic's plug-in settings menu. They also ship as `.nrseq` files in `presets/`.
+- **One-click DROP MIDI** using the new **NEO REDLINE Helper** app: the region lands on the selected track at the playhead, or right after a region that's in the way. Dragging the handle still works.
 - **PRINTED state:** using DROP MIDI switches the plugin to standby while Logic plays, so the dropped region isn't doubled and the loop doesn't run on past it. Click the PRINTED lamp in the status block to go live again. It's an automatable parameter and is saved with the project.
 - 25 new engine tests (122 in total).
 
