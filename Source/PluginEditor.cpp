@@ -5,9 +5,9 @@ namespace
 const juce::Colour kBg      { 0xff09090b };
 const juce::Colour kPanel   { 0xff121215 };
 const juce::Colour kPanel2  { 0xff1a1a1e };
-const juce::Colour kRed     { 0xffe3241b };
-const juce::Colour kRedHot  { 0xffff3b2f };
-const juce::Colour kRedDim  { 0xff4a0d0a };
+const juce::Colour kRed     { 0xffd9506a };  // light crimson
+const juce::Colour kRedHot  { 0xffe87a8e };
+const juce::Colour kRedDim  { 0xff4a1a24 };
 const juce::Colour kInk     { 0xfff2ede3 };
 const juce::Colour kGrey    { 0xff77736d };
 const juce::Colour kGreyDim { 0xff33312f };
