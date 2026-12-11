@@ -805,7 +805,7 @@ void Crimson8Editor::mouseDown (const juce::MouseEvent& e)
                 // LOAD: built-in sequences first, then a file
                 juce::PopupMenu m;
                 m.setLookAndFeel (menuLook.get());
-                m.addSectionHeader ("FACTORY SEQUENCES");
+                m.addSectionHeader ("DEMO SEQUENCES");
                 int n = 0; auto* fp = c8::factoryPresets (n);
                 for (int i = 0; i < n; ++i) m.addItem (100 + i, juce::String (fp[i].name).toUpperCase());
                 m.addSeparator();

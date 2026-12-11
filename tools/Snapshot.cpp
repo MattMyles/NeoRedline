@@ -67,7 +67,7 @@ int main (int argc, char** argv)
     const bool loaded = proc.loadSequence (seqFile);                                  // ...and load it back
     std::printf ("save %d  load %d  restored %d\n", (int) saved, (int) loaded, (int) (proc.getPattern().cells[0].root == 9));
     // factory preset: Test Sequence
-    std::printf ("programs %d: %s\n", proc.getNumPrograms(), proc.getProgramName (1).toRawUTF8());
+    std::printf ("programs %d: %s\n", proc.getNumPrograms(), proc.getProgramName (2).toRawUTF8());
     proc.setCurrentProgram (1);
     {
         auto pt = proc.getPattern();
