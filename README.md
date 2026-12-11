@@ -42,6 +42,20 @@ Download the VST3 zip for your platform and unzip `NEO REDLINE.vst3` into your V
 
 Place it on an instrument track before the instrument, or route its MIDI output to an instrument. Exactly how depends on the DAW. Reaper, Bitwig, Cubase, Studio One and FL Studio handle MIDI-out VST3s well. Ableton Live has limited support for VST3 MIDI effects.
 
+## Troubleshooting
+
+**No sound in Logic?** NEO // REDLINE only sends notes, so the instrument after it must be making sound:
+
+- Try one of Logic's built-in instruments, such as an Electric Piano or Alchemy patch. Third-party instruments that aren't activated (e.g. Native Instruments plugins that show "Product Not Activated") play nothing.
+- In **Logic Pro → Settings → Audio**, check **Output Device**. A name in parentheses, like `(MacBook Pro Speakers)`, means Logic can't reach that device. Choose **System Setting** or a connected device.
+- Press **▶ CHORD** in the plugin. The instrument's channel meter should move.
+
+**Plugin not in the menu?** It's a **MIDI FX** plugin, so it appears in the MIDI FX slot of a software-instrument track, not in Audio FX. After installing, restart Logic, or open **Plug-in Manager** and click **Reset & Rescan Selection**.
+
+### Diagnostic build
+
+`build-dev.command` builds a separate **NEO // REDLINE DEV** plugin into `~/Library/Audio/Plug-Ins/Components`. It needs no password and doesn't replace the release version. A yellow line along the bottom of its window shows live counters: processing blocks, buffer size, playhead, MIDI events out and note-ons sent. Use it to check whether the plugin is producing notes in a given host. Restart Logic after the first build so it finds the new plugin.
+
 ## Build from source (any OS)
 
 ```bash
