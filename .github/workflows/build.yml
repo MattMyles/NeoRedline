@@ -64,6 +64,7 @@ jobs:
           mkdir -p dist
           cd build/NeoRedline_artefacts/Release
           if [ "$RUNNER_OS" = "macOS" ]; then
+            "$GITHUB_WORKSPACE/scripts/make_installer.sh" "AU/NEO REDLINE.component" "$GITHUB_WORKSPACE/dist" "${GITHUB_REF_NAME#v}"
             ditto -c -k --keepParent "AU/NEO REDLINE.component" "$GITHUB_WORKSPACE/dist/NEO-REDLINE-macOS-AU.zip"
             ditto -c -k --keepParent "VST3/NEO REDLINE.vst3" "$GITHUB_WORKSPACE/dist/NEO-REDLINE-macOS-VST3.zip"
           elif [ "$RUNNER_OS" = "Windows" ]; then
@@ -75,7 +76,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: NEO-REDLINE-${{ matrix.name }}
-          path: dist/*.zip
+          path: |
+            dist/*.zip
+            dist/*.pkg
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
@@ -88,4 +91,6 @@ jobs:
           merge-multiple: true
       - uses: softprops/action-gh-release@v2
         with:
-          files: dist/*.zip
+          files: |
+            dist/*.zip
+            dist/*.pkg

@@ -1,17 +1,17 @@
 #!/bin/bash
-# NEO // REDLINE — build & install the Audio Unit MIDI FX for Logic Pro.
+# NEO // REDLINE — build the Audio Unit and its macOS installer.
 # Double-click this file in Finder (or run it in Terminal).
 set -e
 cd "$(dirname "$0")"
 echo ""
 echo "=========================================="
-echo "  NEO // REDLINE  //  ネオ・レッドライン  build"
+echo "  NEO // REDLINE  //  ネオ・レッドライン"
 echo "=========================================="
 
 # 1. Xcode
 if ! xcodebuild -version >/dev/null 2>&1; then
   if [ -d /Applications/Xcode.app ]; then
-    echo "Pointing command-line tools at Xcode (asks for your password once)…"
+    echo "Pointing command-line tools at Xcode (asks for your password once)..."
     sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
   else
     echo "Xcode is required. Install it from the App Store, then run this again."; exit 1
@@ -30,25 +30,13 @@ if [ -z "$CMAKE" ]; then
 fi
 echo "Using $CMAKE"
 
-# 3. Build (downloads JUCE the first time if it isn't bundled)
-"$CMAKE" -B build -G Xcode
+# 3. Build (downloads JUCE the first time)
+"$CMAKE" -B build -G Xcode -DNR_COPY_AFTER_BUILD=OFF
 "$CMAKE" --build build --config Release --target NeoRedline_AU -- -quiet
 
-# 4. Make sure Logic sees the new component
-COMP="$HOME/Library/Audio/Plug-Ins/Components/NEO REDLINE.component"
-if [ ! -d "$COMP" ]; then
-  cp -R "build/NeoRedline_artefacts/Release/AU/NEO REDLINE.component" "$HOME/Library/Audio/Plug-Ins/Components/"
-fi
-killall -9 AudioComponentRegistrar >/dev/null 2>&1 || true
-
+# 4. Installer
+PKG="$(scripts/make_installer.sh "build/NeoRedline_artefacts/Release/AU/NEO REDLINE.component" dist)"
 echo ""
-echo "Validating with Apple's auval…"
-if auval -v aumi Nrdl Mtts | tail -5 | grep -q "AU VALIDATION SUCCEEDED"; then
-  echo "AU VALIDATION SUCCEEDED"
-else
-  auval -v aumi Nrdl Mtts | tail -20
-fi
-echo ""
-echo "Installed: $COMP"
-echo "In Logic: on a software-instrument track, click the MIDI FX slot → Audio Units → Matt → NEO // REDLINE."
-echo "(If it isn't listed, open Logic Pro > Settings > Plug-in Manager and click Reset & Rescan Selection.)"
+echo "Built installer: $PKG"
+echo "Opening it now - follow the steps to install into Logic Pro."
+open "$PKG"

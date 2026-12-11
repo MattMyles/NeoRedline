@@ -23,13 +23,9 @@ A MIDI FX plugin that writes chord progressions for whatever instrument is alrea
 
 ### Logic Pro (macOS): Audio Unit MIDI FX
 
-**Option A: build it yourself.** You need Xcode. Double-click `build.command`. It installs CMake if needed, builds the Audio Unit, copies it to `~/Library/Audio/Plug-Ins/Components`, and runs Apple's `auval` validator.
+**Option A: installer.** Download `NEO-REDLINE-Installer.pkg` from the latest release or GitHub Actions run and open it. It installs the Audio Unit into `/Library/Audio/Plug-Ins/Components` and refreshes macOS's plugin list. The installer isn't signed yet, so the first time macOS blocks it: right-click the .pkg → **Open**, or allow it under **System Settings → Privacy & Security**.
 
-**Option B: download a build.** Get `NEO-REDLINE-macOS-AU.zip` from the latest GitHub Actions run or release and unzip it into `~/Library/Audio/Plug-Ins/Components/`. The build is unsigned, so clear the download quarantine once:
-
-```bash
-xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/Components/"NEO REDLINE.component"
-```
+**Option B: build it yourself.** You need Xcode. Double-click `build.command`. It installs CMake if needed, builds the Audio Unit, creates `dist/NEO-REDLINE-Installer.pkg`, and opens it.
 
 **Then, in Logic:** on a software-instrument track, click the **MIDI FX** slot → **Audio Units → Matt → NEO // REDLINE**. If it's missing, open **Logic Pro → Settings → Plug-in Manager** and click **Reset & Rescan Selection**.
 
