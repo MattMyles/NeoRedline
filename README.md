@@ -77,6 +77,16 @@ JUCE 8 is downloaded automatically. On Linux, first install `libasound2-dev libx
 | `tests/engine_test.cpp` | Unit tests: timing, subdivisions, rests, 3/4, looping, edits |
 | `tools/Snapshot.cpp` | Renders the UI to PNG (`-DC8_SNAPSHOT=ON`) |
 
+## Project docs
+
+| Doc | What |
+|---|---|
+| [CHANGELOG.md](CHANGELOG.md) | Release-by-release changes |
+| [docs/HISTORY.md](docs/HISTORY.md) | How the project came about, and the key decisions |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Threads, data model, engine timing, parameters, build targets |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | In progress and planned |
+| [CLAUDE.md](CLAUDE.md) | Build, test and conventions for AI-assisted work |
+
 ## Licence
 
 AGPL-3.0, to match JUCE's open-source licence. See `LICENSE`. The visual style is inspired by 1980s Japanese anime design; no film logos, characters or artwork are used.
