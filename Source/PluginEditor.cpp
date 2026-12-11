@@ -841,7 +841,6 @@ void Crimson8Editor::mouseDown (const juce::MouseEvent& e)
             dragFile.getParentDirectory().createDirectory();
             dragArmed = proc.exportMidi (dragFile);
             if (! dragArmed) say ("COULD NOT WRITE THE MIDI FILE");
-            else say ("DRAG ONTO A TRACK IN THE TIMELINE");
             break;
         }
         case HitKind::ScStep:
@@ -865,6 +864,31 @@ void Crimson8Editor::mouseDrag (const juce::MouseEvent& e)
     proc.setPrinted (true);
     say ("DROPPED  //  PLUGIN IS NOW PRINTED - CLICK THE LAMP TO GO LIVE");
     juce::DragAndDropContainer::performExternalDragDropOfFiles ({ dragFile.getFullPathName() }, false, this);
+}
+
+void Crimson8Editor::mouseUp (const juce::MouseEvent&)
+{
+    // DROP MIDI clicked (not dragged): the helper places it at the playhead on the selected track
+    if (! dragArmed) return;
+    dragArmed = false;
+    if (dropViaHelper())
+    {
+        proc.setPrinted (true);
+        say ("DROPPING AT THE PLAYHEAD  //  PLUGIN IS NOW PRINTED");
+    }
+    else say ("ONE-CLICK DROP NEEDS NEO REDLINE HELPER  //  OR DRAG THIS ONTO A TRACK");
+}
+
+bool Crimson8Editor::dropViaHelper()
+{
+    juce::MemoryOutputStream mo;
+    if (! proc.renderMidi().writeTo (mo, 1)) return false;
+    auto b64 = juce::Base64::toBase64 (mo.getData(), mo.getDataSize())
+                   .replaceCharacter ('+', '-').replaceCharacter ('/', '_').removeCharacters ("=");
+    const juce::String url = "neoredline://drop?len=" + juce::String (proc.getLength())
+                           + "&name=" + juce::URL::addEscapeChars (sequenceTitle(), true)
+                           + "&midi=" + b64;
+    return juce::URL (url).launchInDefaultBrowser();
 }
 
 void Crimson8Editor::audition (const c8::Cell& c)
