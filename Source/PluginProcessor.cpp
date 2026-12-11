@@ -67,8 +67,27 @@ void Crimson8Processor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
         }
     if (t.numSamples <= 0) return;
 
+    // sequence preview: run our own clock while the host is stopped
+    if (t.playing) internalPlay.store (false);
+    const bool runInternal = ! t.playing && internalPlay.load();
+    if (runInternal)
+    {
+        if (! internalRunning) internalPpq = 0.0;
+        t.playing = true;
+        t.ppq = internalPpq;
+        internalPpq += t.numSamples * (t.bpm / 60.0) / t.sampleRate;
+    }
+    internalRunning = runInternal;
+
     const int pc = previewCounter.load();
-    if (pc != previewSeen) { previewSeen = pc; engine.requestPreview (c8::Cell { previewRoot.load(), previewMask.load(), previewAdd.load(), previewRem.load(), previewOct.load() }, 0.7); }
+    if (pc != previewSeen)
+    {
+        previewSeen = pc;
+        engine.requestPreview (c8::Cell { previewRoot.load(), previewMask.load(), previewAdd.load(), previewRem.load(), previewOct.load() },
+                               previewSeconds.exchange (0.7));
+    }
+    const int rc = releaseCounter.load();
+    if (rc != releaseSeen) { releaseSeen = rc; engine.releasePreview(); }
 
     engine.process (getPattern(), currentSettings(), t, events);
 
@@ -85,6 +104,7 @@ void Crimson8Processor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
 
     uiPlayingCell.store (engine.playingCell());
     uiPlaying.store (t.playing);
+    uiInternal.store (runInternal);
     uiPpq.store (t.ppq);
     uiBpm.store (t.bpm);
     uiTsNum.store (t.tsNum);

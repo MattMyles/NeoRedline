@@ -16,6 +16,7 @@ A MIDI FX plugin that writes chord progressions for whatever instrument is alrea
 - **Voicing** (close / spread / bass+), **inversion** (0–3), **velocity** and **MIDI channel**.
 - **Follows your DAW's transport.** It locks to the host tempo, time signature and playhead, loops the sequence, and retriggers cleanly when the cycle jumps or you edit the playing slot.
 - **Preview:** clicking chords while the transport is stopped auditions them through your instrument.
+- **Space** holds the current chord. **⇧ Space** (or **⌘ Space** if you've moved Spotlight off it) plays the whole sequence at the host tempo without starting the DAW's transport. The ▶ CHORD and ▶ SEQUENCE buttons do the same, for hosts that keep the space bar for themselves.
 - **MIDI pass-through:** notes you play still reach the instrument.
 - Everything is saved with your project.
 

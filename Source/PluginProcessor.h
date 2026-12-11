@@ -48,9 +48,17 @@ public:
         previewCounter.fetch_add (1);
     }
 
+    // space bar: hold to hear the current chord
+    void holdChord (const c8::Cell& c) { previewSeconds.store (30.0); previewChord (c); }
+    void releaseChord() { releaseCounter.fetch_add (1); }
+    // shift/cmd + space: play the whole sequence without starting Logic's transport
+    void toggleSequencePreview() { internalPlay.store (! internalPlay.load()); }
+    bool isSequencePreviewing() const { return internalPlay.load(); }
+
     std::atomic<int> uiPlayingCell { -1 };
     std::atomic<double> uiPpq { 0.0 }, uiBpm { 120.0 };
     std::atomic<bool> uiPlaying { false };
+    std::atomic<bool> uiInternal { false };
     std::atomic<int> uiTsNum { 4 }, uiTsDen { 4 };
 
 private:
@@ -64,6 +72,12 @@ private:
     std::atomic<uint64_t> previewMask { 0 }, previewAdd { 0 }, previewRem { 0 };
     std::atomic<int> previewCounter { 0 };
     std::atomic<int> previewOct { 0 };
+    std::atomic<double> previewSeconds { 0.7 };
+    std::atomic<int> releaseCounter { 0 };
+    int releaseSeen = 0;
+    std::atomic<bool> internalPlay { false };
+    bool internalRunning = false;
+    double internalPpq = 0.0;
     int previewSeen = 0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Crimson8Processor)

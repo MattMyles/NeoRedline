@@ -207,6 +207,9 @@ public:
         pendingCell = c; pendingSeconds = seconds; pendingPreview = true;
     }
 
+    // stop a held preview (e.g. when the space bar is released)
+    void releasePreview() { pendingRelease = true; }
+
     int playingCell() const { return wasPlaying ? currentCell : -1; }
     const std::vector<int>& soundingNotes() const { return sounding; }
 
@@ -234,6 +237,16 @@ private:
 
     void runPreview (const Settings& s, const Transport& t, std::vector<NoteEvent>& out)
     {
+        if (pendingRelease)
+        {
+            pendingRelease = false;
+            if (! pendingPreview)
+            {
+                for (int n : previewNotes) out.push_back ({ 0, false, n, 0, previewChannel });
+                previewNotes.clear();
+                previewLeft = 0;
+            }
+        }
         if (pendingPreview)
         {
             pendingPreview = false;
@@ -264,6 +277,7 @@ private:
     double expectedPpq = 0.0;
 
     bool pendingPreview = false;
+    bool pendingRelease = false;
     Cell pendingCell;
     double pendingSeconds = 0.6;
     std::vector<int> previewNotes;

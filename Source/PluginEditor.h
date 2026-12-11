@@ -13,6 +13,8 @@ public:
     void mouseDown (const juce::MouseEvent&) override;
     void mouseMove (const juce::MouseEvent&) override;
     void mouseExit (const juce::MouseEvent&) override;
+    bool keyPressed (const juce::KeyPress&) override;
+    bool keyStateChanged (bool isKeyDown) override;
 
     // for headless snapshot tests
     void selectCell (int c) { selected = c; repaint(); }
@@ -21,7 +23,7 @@ public:
 private:
     void timerCallback() override;
 
-    enum class HitKind { None, Root, Chord, Cell, Division, Button, Step, Key, SlotOct };
+    enum class HitKind { None, Root, Chord, Cell, Division, Button, Step, Key, SlotOct, PlayChord, PlaySeq };
     struct Hit { HitKind kind = HitKind::None; int a = 0; int b = 0; };
     Hit hitTest (juce::Point<int>) const;
 
@@ -30,6 +32,10 @@ private:
     void setDivision (int measure, int div);
     void step (const juce::String& paramId, int delta);
     void audition (const c8::Cell&);
+    void playChordHeld();
+    void stopChordHeld();
+    bool chordHeld = false;
+    bool seqKeyDown = false;
     void toggleKey (int note);
     void shiftSlotOctave (int delta);
     int keyboardLowNote() const;
@@ -53,7 +59,7 @@ private:
     Hit hover;
 
     // layout
-    juce::Rectangle<int> headerR, rootsR, chordsR, readoutR, timelineR, keyboardR, slotOctR, octDownR, octUpR;
+    juce::Rectangle<int> playChordR, playSeqR, headerR, rootsR, chordsR, readoutR, timelineR, keyboardR, slotOctR, octDownR, octUpR;
     struct Key { int note; bool black; juce::Rectangle<int> r; };
     std::vector<Key> keys; // black keys last so they win hit-tests when searched in reverse
     static constexpr int kKeyboardOctaves = 5;

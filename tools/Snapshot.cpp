@@ -48,6 +48,8 @@ int main (int argc, char** argv)
     save (*e, out + "/redline_main.png");
 
     // playing state
+    proc.toggleSequencePreview();
+    proc.uiInternal.store (true);
     proc.uiPlaying.store (true); proc.uiPpq.store (13.4); proc.uiBpm.store (174.0); proc.uiPlayingCell.store (13);
     e->selectCell (15);
     e->setStackMode (true);

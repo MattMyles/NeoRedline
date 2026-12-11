@@ -197,6 +197,19 @@ int main()
         CHECK (offs == 4, "preview releases after its length");
     }
 
+    // --- held preview (space bar): plays until released
+    {
+        Engine e; std::vector<NoteEvent> ev; Transport t; t.playing = false; t.sampleRate = 48000; t.numSamples = 512; Pattern p;
+        e.requestPreview (Cell { 0, bit ("maj7") }, 30.0);
+        e.process (p, Settings(), t, ev);
+        int ons = 0; for (auto& x : ev) ons += x.on;
+        int offs = 0; for (int i = 0; i < 50; ++i) { e.process (p, Settings(), t, ev); for (auto& x : ev) offs += ! x.on; }
+        CHECK (ons == 4 && offs == 0, "held chord keeps sounding while the key is down");
+        e.releasePreview(); e.process (p, Settings(), t, ev);
+        offs = 0; for (auto& x : ev) offs += ! x.on;
+        CHECK (offs == 4, "releasing the key stops the chord");
+    }
+
     // --- 8 measures, every block size, onsets never drift
     {
         Pattern p; p.numMeasures = 8;

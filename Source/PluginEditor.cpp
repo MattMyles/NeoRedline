@@ -94,6 +94,10 @@ Crimson8Editor::Crimson8Editor (Crimson8Processor& p) : AudioProcessorEditor (p)
 {
     familyOrder = { "TRIAD", "6TH", "7TH", "ADD", "9TH", "11TH", "13TH" };
     setSize (1180, 900);
+    setWantsKeyboardFocus (true);
+    // 10% transparency: Logic's window background shows through slightly
+    setOpaque (false);
+    setAlpha (0.9f);
     startTimerHz (30);
 }
 
@@ -101,6 +105,8 @@ void Crimson8Editor::resized()
 {
     const int W = getWidth();
     headerR   = { 0, 0, W, 96 };
+    playChordR = { W - 372 - 112, 18, 104, 29 };
+    playSeqR   = { W - 372 - 112, 51, 104, 29 };
     rootsR    = { 24, 114, 120, 404 };
     chordsR   = { 160, 114, 676, 404 };
     readoutR  = { 852, 114, W - 852 - 24, 404 };
@@ -297,8 +303,8 @@ void Crimson8Editor::drawHeader (juce::Graphics& g)
     g.setFont (jp (20.f));
     g.drawText (juce::String::fromUTF8 ("ネオ・レッドライン"), juce::Rectangle<float> (tx, 18.f, 240.f, 28.f), juce::Justification::centredLeft);
     g.setColour (kInk.withAlpha (0.85f));
-    g.setFont (latin (14.f).withExtraKerningFactor (0.22f));
-    g.drawText ("MIDI CHORD SEQUENCER", juce::Rectangle<float> (tx, 46.f, 280.f, 18.f), juce::Justification::centredLeft);
+    g.setFont (latin (13.f).withExtraKerningFactor (0.12f));
+    g.drawText ("MIDI CHORD SEQUENCER", juce::Rectangle<float> (tx, 46.f, 210.f, 18.f), juce::Justification::centredLeft);
     g.setColour (kGrey);
     g.setFont (mono (10.f));
     g.drawText ("MIDI FX // 8 BARS // 12 x " + juce::String (c8::numChordTypes()) + " CHORD MATRIX", juce::Rectangle<float> (tx, 64.f, 300.f, 14.f), juce::Justification::centredLeft);
@@ -309,6 +315,7 @@ void Crimson8Editor::drawHeader (juce::Graphics& g)
     g.fillRect (st);
     brackets (g, st, kRed, 9.f, 2.f);
     const bool playing = proc.uiPlaying.load();
+    const bool internal = proc.uiInternal.load();
     const double ppq = proc.uiPpq.load();
     const int tsN = proc.uiTsNum.load(), tsD = proc.uiTsDen.load();
     const double barLen = tsN * 4.0 / juce::jmax (1, tsD);
@@ -323,10 +330,10 @@ void Crimson8Editor::drawHeader (juce::Graphics& g)
     g.fillRect (lamp.removeFromTop (24.f));
     g.setColour (playing ? kBg : kGrey);
     g.setFont (latin (16.f).withExtraKerningFactor (0.15f));
-    g.drawText (playing ? "PLAY" : "STOP", lamp.withY (c1.getY()).withHeight (24.f), juce::Justification::centred);
+    g.drawText (internal ? "PREVIEW" : (playing ? "PLAY" : "STOP"), lamp.withY (c1.getY()).withHeight (24.f), juce::Justification::centred);
     g.setFont (jp (11.f));
     g.setColour (playing ? kRed : kGrey);
-    g.drawText (juce::String::fromUTF8 (playing ? "再生中" : "停止"), lamp.withTrimmedTop (4.f), juce::Justification::centred);
+    g.drawText (juce::String::fromUTF8 (internal ? "試聴中" : (playing ? "再生中" : "停止")), lamp.withTrimmedTop (4.f), juce::Justification::centred);
 
     c1.removeFromLeft (14.f);
     auto col = [&] (juce::Rectangle<float> rr, const juce::String& big, const juce::String& small)
@@ -341,6 +348,28 @@ void Crimson8Editor::drawHeader (juce::Graphics& g)
     col (c1.removeFromLeft (90.f), juce::String (proc.uiBpm.load(), 1), "BPM");
     col (c1.removeFromLeft (66.f), juce::String (bar) + "." + juce::String (beat), "BAR.BEAT");
     col (c1, juce::String (tsN) + "/" + juce::String (tsD), "METER");
+
+    // play buttons
+    const bool seqOn = proc.isSequencePreviewing();
+    for (int k = 0; k < 2; ++k)
+    {
+        auto br = (k == 0 ? playChordR : playSeqR).toFloat();
+        const bool active = k == 0 ? chordHeld : seqOn;
+        const bool hov = hover.kind == (k == 0 ? HitKind::PlayChord : HitKind::PlaySeq);
+        g.setColour (active ? kRed : (hov ? kPanel2.brighter (0.25f) : kPanel2));
+        g.fillRect (br);
+        if (! active) { g.setColour (kGreyDim); g.drawRect (br, 1.f); }
+        auto ic = br.withWidth (24.f).reduced (7.f, 8.f);
+        g.setColour (active ? kBg : kRed);
+        if (k == 1 && seqOn) g.fillRect (ic);  // stop square
+        else { juce::Path tri; tri.addTriangle (ic.getX(), ic.getY(), ic.getX(), ic.getBottom(), ic.getRight(), ic.getCentreY()); g.fillPath (tri); }
+        g.setColour (active ? kBg : kInk);
+        g.setFont (latin (12.f).withExtraKerningFactor (0.1f));
+        g.drawText (k == 0 ? "CHORD" : "SEQUENCE", br.withTrimmedLeft (24.f).withTrimmedBottom (11.f), juce::Justification::centredLeft);
+        g.setFont (mono (8.5f));
+        g.setColour (active ? kBg : kGrey);
+        g.drawText (k == 0 ? "SPACE" : juce::String::fromUTF8 ("\u21e7/\u2318 SPACE"), br.withTrimmedLeft (24.f).withTrimmedTop (16.f), juce::Justification::centredLeft);
+    }
 }
 
 void Crimson8Editor::drawRoots (juce::Graphics& g, const c8::Cell& cell)
@@ -609,6 +638,8 @@ void Crimson8Editor::drawTimeline (juce::Graphics& g, const c8::Pattern& pat)
 // =====================================================================
 Crimson8Editor::Hit Crimson8Editor::hitTest (juce::Point<int> p) const
 {
+    if (playChordR.contains (p)) return { HitKind::PlayChord, 0, 0 };
+    if (playSeqR.contains (p))   return { HitKind::PlaySeq, 0, 0 };
     for (int i = 0; i < 12; ++i) if (rootRects[(size_t) i].contains (p)) return { HitKind::Root, i, 0 };
     for (int i = 0; i < (int) chordRects.size(); ++i) if (chordRects[(size_t) i].contains (p)) return { HitKind::Chord, i, 0 };
     const auto pat = proc.getPattern();
@@ -646,9 +677,12 @@ void Crimson8Editor::mouseExit (const juce::MouseEvent&) { hover = {}; repaint()
 
 void Crimson8Editor::mouseDown (const juce::MouseEvent& e)
 {
+    grabKeyboardFocus();
     const auto h = hitTest (e.getPosition());
     switch (h.kind)
     {
+        case HitKind::PlayChord: audition (proc.getPattern().cells[selected]); break;
+        case HitKind::PlaySeq: proc.toggleSequencePreview(); break;
         case HitKind::Root:  applyRoot (h.a); break;
         case HitKind::Chord: applyChord (h.a, stackMode || e.mods.isShiftDown() || e.mods.isCommandDown()); break;
         case HitKind::Cell:
@@ -875,4 +909,42 @@ void Crimson8Editor::drawKeyboard (juce::Graphics& g, const c8::Cell& cell)
                 g.drawText (c8::midiNoteName (n), r.withTrimmedBottom (2.f).withTrimmedTop (r.getHeight() - 14.f), juce::Justification::centred);
             }
         }
+}
+
+// ---------------- space bar ----------------
+bool Crimson8Editor::keyPressed (const juce::KeyPress& k)
+{
+    if (k.getKeyCode() != juce::KeyPress::spaceKey) return false;
+    const auto mods = k.getModifiers();
+    if (mods.isCommandDown() || mods.isShiftDown())
+    {
+        if (! seqKeyDown) { seqKeyDown = true; proc.toggleSequencePreview(); repaint(); } // ignore auto-repeat
+        return true;
+    }
+    if (! chordHeld) playChordHeld(); // ignore key auto-repeat while held
+    return true;
+}
+
+bool Crimson8Editor::keyStateChanged (bool)
+{
+    if (juce::KeyPress::isKeyCurrentlyDown (juce::KeyPress::spaceKey)) return false;
+    seqKeyDown = false;
+    if (chordHeld) { stopChordHeld(); return true; }
+    return false;
+}
+
+void Crimson8Editor::playChordHeld()
+{
+    const auto c = proc.getPattern().cells[selected];
+    if (c.isRest() || proc.uiPlaying.load()) return;
+    chordHeld = true;
+    proc.holdChord (c);
+    repaint();
+}
+
+void Crimson8Editor::stopChordHeld()
+{
+    chordHeld = false;
+    proc.releaseChord();
+    repaint();
 }
