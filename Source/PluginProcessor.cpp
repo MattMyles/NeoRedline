@@ -323,7 +323,8 @@ juce::MidiFile Crimson8Processor::renderMidi (int loops) const
 
     juce::MidiMessageSequence seq;
     seq.addEvent (juce::MidiMessage::textMetaEvent (3, "NEO // REDLINE"), 0);
-    seq.addEvent (juce::MidiMessage::timeSignatureMetaEvent (t.tsNum, t.tsDen), 0);
+    // no tempo or time-signature events: they make Logic ask "Also import tempo information?"
+    // on every drop, and the project's own tempo and meter should win anyway
 
     c8::Engine e;
     std::vector<c8::NoteEvent> ev;

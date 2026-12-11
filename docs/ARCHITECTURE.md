@@ -70,8 +70,8 @@ All three modes live in the engine (`Settings::scMode`):
 ## Sequence files and MIDI export
 
 - `.nrseq` is the same XML tree as the plugin state (parameters plus `SEQ`), with `format` and `version` attributes added.
-- `renderMidi()` runs a fresh `Engine` offline with 1 sample = 1 tick (960 per quarter) over the loop, then flushes note-offs at the end. It writes a type-1 MIDI file with a track name and time signature but no tempo, so the DAW keeps the project tempo. Trigger mode exports as Off.
-- DRAG MIDI writes the file to the temp folder and hands it to the OS with `performExternalDragDropOfFiles`.
+- `renderMidi()` runs a fresh `Engine` offline with 1 sample = 1 tick (960 per quarter) over the loop, then flushes note-offs at the end. It writes a type-1 MIDI file with only a track name, with no tempo or time signature. That way Logic drops it without asking to import tempo, and the project keeps its own tempo and meter. Trigger mode exports as Off.
+- DRAG MIDI writes the file to the temp folder and hands it to the OS with `performExternalDragDropOfFiles`. Tested in Logic Pro: the drop creates a MIDI region named "NEO // REDLINE" on the target track.
 
 ## State
 
