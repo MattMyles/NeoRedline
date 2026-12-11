@@ -4,3 +4,4 @@ JUCE/
 *.xcodeproj
 dist/
 build-dev/
+backups/
