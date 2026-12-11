@@ -138,6 +138,13 @@ void Crimson8Editor::resized()
     headerR   = { 0, 0, W, 96 };
     playChordR = { W - 372 - 112, 18, 104, 29 };
     playSeqR   = { W - 372 - 112, 51, 104, 29 };
+    {
+        const int px = (int) std::ceil (headerTextX());
+        const int pw = playChordR.getX() - 12 - px;
+        presetPrevR = { px, 53, 24, 27 };
+        presetNextR = { px + pw - 24, 53, 24, 27 };
+        presetNameR = { px + 27, 53, pw - 54, 27 };
+    }
     rootsR    = { 24, 114, 120, 404 };
     chordsR   = { 160, 114, 676, 354 };
     sidechainR = { 160, 476, 676, 46 };
@@ -377,14 +384,12 @@ void Crimson8Editor::drawHeader (juce::Graphics& g)
 
     const float tx = x + 22.f;
     g.setColour (kRed);
-    g.setFont (jp (20.f));
-    g.drawText (juce::String::fromUTF8 ("ネオ・レッドライン"), juce::Rectangle<float> (tx, 18.f, 240.f, 28.f), juce::Justification::centredLeft);
-    g.setColour (kInk.withAlpha (0.85f));
-    g.setFont (latin (13.f).withExtraKerningFactor (0.12f));
-    g.drawText ("MIDI CHORD SEQUENCER", juce::Rectangle<float> (tx, 46.f, 210.f, 18.f), juce::Justification::centredLeft);
+    g.setFont (jp (19.f));
+    g.drawText (juce::String::fromUTF8 ("ネオ・レッドライン"), juce::Rectangle<float> (tx, 13.f, 240.f, 26.f), juce::Justification::centredLeft);
     g.setColour (kGrey);
-    g.setFont (mono (10.f));
-    g.drawText ("MIDI FX // 8 BARS // 12 x " + juce::String (c8::numChordTypes()) + " CHORD MATRIX", juce::Rectangle<float> (tx, 64.f, 300.f, 14.f), juce::Justification::centredLeft);
+    g.setFont (mono (9.f));
+    g.drawText ("MIDI CHORD SEQUENCER  //  PRESET", juce::Rectangle<float> (tx, 38.f, 240.f, 13.f), juce::Justification::centredLeft);
+    drawPresetBar (g);
 
     // transport status block
     auto st = juce::Rectangle<float> (r.getRight() - 372.f, 18.f, 348.f, 62.f);
@@ -717,6 +722,9 @@ Crimson8Editor::Hit Crimson8Editor::hitTest (juce::Point<int> p) const
 {
     if (playChordR.contains (p)) return { HitKind::PlayChord, 0, 0 };
     if (playSeqR.contains (p))   return { HitKind::PlaySeq, 0, 0 };
+    if (presetPrevR.contains (p)) return { HitKind::PresetPrev, 0, 0 };
+    if (presetNextR.contains (p)) return { HitKind::PresetNext, 0, 0 };
+    if (presetNameR.contains (p)) return { HitKind::PresetMenu, 0, 0 };
     if (dragR.contains (p)) return { HitKind::DragMidi, 0, 0 };
     for (int i = 0; i < 3; ++i) if (seqBtnR[i].contains (p)) return { HitKind::SeqFile, i, 0 };
     for (int i = 0; i < 12; ++i) if (rootRects[(size_t) i].contains (p)) return { HitKind::Root, i, 0 };
@@ -798,34 +806,12 @@ void Crimson8Editor::mouseDown (const juce::MouseEvent& e)
         }
         case HitKind::Step: step (steppers[(size_t) h.a].param, h.b); break;
         case HitKind::ScMenu: showSidechainMenu(); break;
+        case HitKind::PresetPrev: stepPreset (-1); break;
+        case HitKind::PresetNext: stepPreset (1); break;
+        case HitKind::PresetMenu: showPresetMenu(); break;
         case HitKind::SeqFile:
             if (h.a == 0) saveSequenceAs();
-            else if (h.a == 1)
-            {
-                // LOAD: built-in sequences first, then a file
-                juce::PopupMenu m;
-                m.setLookAndFeel (menuLook.get());
-                m.addSectionHeader ("DEMO SEQUENCES");
-                int n = 0; auto* fp = c8::factoryPresets (n);
-                for (int i = 0; i < n; ++i) m.addItem (100 + i, juce::String (fp[i].name).toUpperCase());
-                m.addSeparator();
-                m.addItem (1, "FROM FILE...");
-                juce::Component::SafePointer<Crimson8Editor> safe (this);
-                m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this)
-                                                           .withTargetScreenArea (localAreaToGlobal (seqBtnR[1]))
-                                                           .withMinimumWidth (200),
-                                 [safe] (int r)
-                                 {
-                                     if (safe == nullptr || r <= 0) return;
-                                     if (r == 1) { safe->loadSequenceFrom(); return; }
-                                     int cnt = 0; auto* p = c8::factoryPresets (cnt);
-                                     if (safe->proc.loadFactoryPreset (r - 100))
-                                     {
-                                         safe->selected = 0;
-                                         safe->say ("LOADED  " + juce::String (p[r - 100].name).toUpperCase());
-                                     }
-                                 });
-            }
+            else if (h.a == 1) showPresetMenu();
             else exportMidiAs();
             break;
         case HitKind::DragMidi:
@@ -1369,4 +1355,106 @@ void Crimson8Editor::drawSequenceTools (juce::Graphics& g)
     const float ax = dr.getRight() - 13.f, ay = dr.getCentreY();
     arrow.addTriangle (ax - 4.f, ay - 5.f, ax - 4.f, ay + 5.f, ax + 4.f, ay);
     g.fillPath (arrow);
+}
+
+
+// ---------------- preset bar ----------------
+float Crimson8Editor::headerTextX() const
+{
+    // mirrors the wordmark layout in drawHeader
+    const auto wordFont = latin (54.f).withExtraKerningFactor (0.03f);
+    float x = 24.f + (float) juce::GlyphArrangement::getStringWidthInt (wordFont, "NEO") + 10.f + 52.f
+                   + (float) juce::GlyphArrangement::getStringWidthInt (wordFont, "REDLINE");
+    return x + 22.f;
+}
+
+std::vector<Crimson8Editor::PresetEntry> Crimson8Editor::presetList() const
+{
+    std::vector<PresetEntry> v;
+    int n = 0; auto* fp = c8::factoryPresets (n);
+    for (int i = 0; i < n; ++i) v.push_back ({ fp[i].name, i, {} });
+    auto files = userFolder ("Sequences").findChildFiles (juce::File::findFiles, false, "*.nrseq");
+    files.sort();
+    for (auto& f : files) v.push_back ({ f.getFileNameWithoutExtension(), -1, f });
+    return v;
+}
+
+void Crimson8Editor::loadPresetEntry (const PresetEntry& e)
+{
+    const bool ok = e.factory >= 0 ? proc.loadFactoryPreset (e.factory) : proc.loadSequence (e.file);
+    if (ok) { selected = 0; say ("LOADED  " + e.name.toUpperCase()); }
+    else say ("COULD NOT LOAD " + e.name.toUpperCase());
+    repaint();
+}
+
+void Crimson8Editor::stepPreset (int delta)
+{
+    const auto list = presetList();
+    if (list.empty()) return;
+    int cur = -1;
+    for (int i = 0; i < (int) list.size(); ++i) if (list[(size_t) i].name == proc.presetName) cur = i;
+    int next = cur < 0 ? (delta > 0 ? 0 : (int) list.size() - 1) : (cur + delta + (int) list.size()) % (int) list.size();
+    loadPresetEntry (list[(size_t) next]);
+}
+
+void Crimson8Editor::showPresetMenu()
+{
+    const auto list = presetList();
+    juce::PopupMenu m;
+    m.setLookAndFeel (menuLook.get());
+    m.addSectionHeader ("DEMO SEQUENCES");
+    bool userHeader = false;
+    for (int i = 0; i < (int) list.size(); ++i)
+    {
+        if (list[(size_t) i].factory < 0 && ! userHeader) { m.addSeparator(); m.addSectionHeader ("MY SEQUENCES"); userHeader = true; }
+        m.addItem (juce::PopupMenu::Item (list[(size_t) i].name.toUpperCase()).setID (100 + i).setTicked (list[(size_t) i].name == proc.presetName));
+    }
+    m.addSeparator();
+    m.addItem (1, "SAVE AS...");
+    m.addItem (2, "LOAD FROM FILE...");
+    juce::Component::SafePointer<Crimson8Editor> safe (this);
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this)
+                                               .withTargetScreenArea (localAreaToGlobal (presetNameR))
+                                               .withMinimumWidth (presetNameR.getWidth()),
+                     [safe, list] (int r)
+                     {
+                         if (safe == nullptr || r <= 0) return;
+                         if (r == 1) safe->saveSequenceAs();
+                         else if (r == 2) safe->loadSequenceFrom();
+                         else if (r - 100 < (int) list.size()) safe->loadPresetEntry (list[(size_t) (r - 100)]);
+                     });
+}
+
+void Crimson8Editor::drawPresetBar (juce::Graphics& g)
+{
+    for (int k = 0; k < 2; ++k)
+    {
+        auto br = (k == 0 ? presetPrevR : presetNextR).toFloat();
+        const bool hov = hover.kind == (k == 0 ? HitKind::PresetPrev : HitKind::PresetNext);
+        g.setColour (hov ? kRed : kPanel2);
+        g.fillRect (br);
+        juce::Path tri;
+        const float cx = br.getCentreX(), cy = br.getCentreY(), d = k == 0 ? -1.f : 1.f;
+        tri.addTriangle (cx - 4.f * d, cy - 5.f, cx - 4.f * d, cy + 5.f, cx + 4.f * d, cy);
+        g.setColour (hov ? kBg : kInk);
+        g.fillPath (tri);
+    }
+    auto nr = presetNameR.toFloat();
+    const bool hov = hover.kind == HitKind::PresetMenu;
+    g.setColour (kBg);
+    g.fillRect (nr);
+    g.setColour (hov ? kRed : kRedDim);
+    g.drawRect (nr, 1.f);
+    g.setColour (kRed);
+    g.fillRect (nr.withWidth (3.f));
+    auto txt = nr.reduced (10.f, 0.f);
+    auto arrow = txt.removeFromRight (12.f);
+    txt.removeFromRight (6.f);
+    g.setColour (kInk);
+    g.setFont (latin (13.f).withExtraKerningFactor (0.05f));
+    g.drawFittedText (proc.presetName.toUpperCase(), txt.toNearestInt(), juce::Justification::centredLeft, 1, 0.7f);
+    juce::Path tri;
+    tri.addTriangle (arrow.getCentreX() - 5.f, arrow.getCentreY() - 3.f, arrow.getCentreX() + 5.f, arrow.getCentreY() - 3.f, arrow.getCentreX(), arrow.getCentreY() + 4.f);
+    g.setColour (kRed);
+    g.fillPath (tri);
 }

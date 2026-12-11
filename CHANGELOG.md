@@ -10,6 +10,7 @@ All notable changes to NEO // REDLINE. The format follows [Keep a Changelog](htt
   - **Pump (CC11)** and **Pump (CC7):** duck and swell as MIDI expression or volume, with rate, depth and release. The controller resets to 127 when the transport stops.
   - **Trigger:** incoming notes on the track fire the current slot's chord at their velocity, and note-off releases it. Trigger notes don't reach the instrument. While the transport is stopped, the selected slot plays.
   - All sidechain settings are automatable and saved with the project.
+- **Preset bar** in the top middle of the header: ◀ ▶ step through presets, and clicking the name opens a menu with the demo sequences, your saved sequences (`~/Music/NEO REDLINE/Sequences`), *Save As…* and *Load from file…*. The current preset's name is saved with the project.
 - **SAVE / LOAD** sequences as `.nrseq` files (default folder `~/Music/NEO REDLINE/Sequences`).
 - **DRAG MIDI** handle: drag the sequence onto a track in the timeline. **EXPORT .MID** saves it as a file. The export uses the playback engine, so gate rhythms and pump CC curves are included.
 - **Two demo sequences** built into the plugin for every user:

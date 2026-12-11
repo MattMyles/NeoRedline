@@ -24,7 +24,7 @@ public:
 private:
     void timerCallback() override;
 
-    enum class HitKind { None, Root, Chord, Cell, Division, Button, Step, Key, SlotOct, PlayChord, PlaySeq, ScMenu, ScStep, SeqFile, DragMidi };
+    enum class HitKind { None, Root, Chord, Cell, Division, Button, Step, Key, SlotOct, PlayChord, PlaySeq, ScMenu, ScStep, SeqFile, DragMidi, PresetPrev, PresetNext, PresetMenu };
     struct Hit { HitKind kind = HitKind::None; int a = 0; int b = 0; };
     Hit hitTest (juce::Point<int>) const;
 
@@ -76,6 +76,16 @@ private:
     void drawSequenceTools (juce::Graphics&);
     static juce::File userFolder (const juce::String& sub);
     juce::String sequenceTitle() const;
+
+    // preset bar (top middle of the header)
+    juce::Rectangle<int> presetPrevR, presetNameR, presetNextR;
+    struct PresetEntry { juce::String name; int factory = -1; juce::File file; };
+    std::vector<PresetEntry> presetList() const;
+    void showPresetMenu();
+    void stepPreset (int delta);
+    void loadPresetEntry (const PresetEntry&);
+    void drawPresetBar (juce::Graphics&);
+    float headerTextX() const;
 
     Crimson8Processor& proc;
     int selected = 0;

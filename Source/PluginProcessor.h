@@ -30,6 +30,7 @@ public:
     void setCurrentProgram (int) override;
     const juce::String getProgramName (int) override;
     bool loadFactoryPreset (int index);   // index into c8::factoryPresets
+    juce::String presetName { "INIT" };   // shown in the preset bar; saved with the project
     void changeProgramName (int, const juce::String&) override {}
 
     void getStateInformation (juce::MemoryBlock& destData) override;

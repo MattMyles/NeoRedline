@@ -21,6 +21,7 @@ A MIDI FX plugin that writes chord progressions for whatever instrument is alrea
   - **Gate** chops chords into rhythmic stabs (1/4 to 1/32, dotted and triplet values, adjustable gate length).
   - **Pump** ducks and swells the instrument with MIDI CC11 (expression) or CC7 (volume), with rate, depth and release.
   - **Trigger** plays the chord only when notes come in on the track: draw a kick pattern in the region, or play keys.
+- **Preset bar** (top middle): ◀ ▶ to step through presets, or click the name for demos, your saved sequences, Save As and Load.
 - **Save / load sequences** as `.nrseq` files to reuse them in any project. **LOAD** also lists the two built-in demo sequences.
 - **Put the sequence on the timeline:** drag the **DRAG MIDI** handle onto a track, or **EXPORT .MID**. The MIDI includes gate rhythms and pump CC curves. After dropping it on the same track, bypass NEO // REDLINE there so the chords don't double.
 - **MIDI pass-through:** notes you play still reach the instrument.

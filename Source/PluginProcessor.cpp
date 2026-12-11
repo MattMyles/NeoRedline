@@ -189,6 +189,7 @@ juce::ValueTree Crimson8Processor::buildState()
     }
     state.removeChild (state.getChildWithName ("SEQ"), nullptr);
     state.appendChild (seq, nullptr);
+    state.setProperty ("presetName", presetName, nullptr);
     return state;
 }
 
@@ -203,6 +204,7 @@ void Crimson8Processor::applyState (juce::ValueTree state)
 {
     if (! state.isValid() || ! state.hasType (params.state.getType())) return;
     auto seq = state.getChildWithName ("SEQ");
+    if (state.hasProperty ("presetName")) presetName = state.getProperty ("presetName").toString();
     params.replaceState (state);
     if (! seq.isValid()) return;
     c8::Pattern p = shared.read();
@@ -240,6 +242,8 @@ bool Crimson8Processor::saveSequence (const juce::File& f)
 {
     auto xml = buildState().createXml();
     if (xml == nullptr) return false;
+    presetName = f.getFileNameWithoutExtension();
+    xml->setAttribute ("presetName", presetName);
     xml->setAttribute ("format", "NEO REDLINE sequence");
     xml->setAttribute ("version", getApplicationVersion());
     return xml->writeTo (f);
@@ -254,6 +258,7 @@ bool Crimson8Processor::loadSequence (const juce::File& f)
     state.removeProperty ("format", nullptr);
     state.removeProperty ("version", nullptr);
     applyState (state);
+    presetName = f.getFileNameWithoutExtension();
     return true;
 }
 
@@ -293,6 +298,7 @@ bool Crimson8Processor::loadFactoryPreset (int index)
     for (auto& d : blank.division) d = 1;
     shared.write (blank);
     applyState (state);
+    presetName = p[index].name;
     return true;
 }
 
