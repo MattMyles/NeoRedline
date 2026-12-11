@@ -28,7 +28,7 @@ A MIDI FX plugin that writes chord progressions for whatever instrument is alrea
 
 **Option B: build it yourself.** You need Xcode. Double-click `build.command`. It installs CMake if needed, builds the Audio Unit, creates `dist/NEO-REDLINE-Installer.pkg`, and opens it.
 
-**Then, in Logic:** on a software-instrument track, click the **MIDI FX** slot → **Audio Units → Matt → NEO // REDLINE**. If it's missing, open **Logic Pro → Settings → Plug-in Manager** and click **Reset & Rescan Selection**.
+**Then, in Logic:** on a software-instrument track, click the **MIDI FX** slot → **Audio Units → Fisher Dynamics → NEO // REDLINE**. If it's missing, open **Logic Pro → Settings → Plug-in Manager** and click **Reset & Rescan Selection**.
 
 ### Windows / Linux / other macOS DAWs: VST3
 

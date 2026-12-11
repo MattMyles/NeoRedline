@@ -26,9 +26,9 @@ else()
 endif()
 
 juce_add_plugin (NeoRedline
-    COMPANY_NAME "Matt"
-    BUNDLE_ID "com.matt.neoredline"
-    PLUGIN_MANUFACTURER_CODE Mtts
+    COMPANY_NAME "Fisher Dynamics"
+    BUNDLE_ID "com.fisherdynamics.neoredline"
+    PLUGIN_MANUFACTURER_CODE Fsdy
     PLUGIN_CODE Nrdl
     FORMATS ${C8_FORMATS}
     PRODUCT_NAME "NEO REDLINE"

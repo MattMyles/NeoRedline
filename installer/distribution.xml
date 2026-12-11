@@ -9,7 +9,7 @@
         <line choice="au"/>
     </choices-outline>
     <choice id="au" title="NEO // REDLINE Audio Unit (MIDI FX)">
-        <pkg-ref id="com.matt.neoredline.au"/>
+        <pkg-ref id="com.fisherdynamics.neoredline.au"/>
     </choice>
-    <pkg-ref id="com.matt.neoredline.au" version="1.0.0">NEO-REDLINE-AU.pkg</pkg-ref>
+    <pkg-ref id="com.fisherdynamics.neoredline.au" version="1.0.0">NEO-REDLINE-AU.pkg</pkg-ref>
 </installer-gui-script>

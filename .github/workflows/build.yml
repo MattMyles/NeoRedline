@@ -55,7 +55,7 @@ jobs:
           mkdir -p ~/Library/Audio/Plug-Ins/Components
           cp -R "build/NeoRedline_artefacts/Release/AU/NEO REDLINE.component" ~/Library/Audio/Plug-Ins/Components/
           killall -9 AudioComponentRegistrar || true
-          auval -v aumi Nrdl Mtts | tee auval.log
+          auval -v aumi Nrdl Fsdy | tee auval.log
           grep -q "AU VALIDATION SUCCEEDED" auval.log
 
       - name: Package

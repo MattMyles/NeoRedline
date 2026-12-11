@@ -7,7 +7,7 @@ HERE="$(cd "$(dirname "$0")/.." && pwd)"
 WORK="$(mktemp -d)"
 mkdir -p "$WORK/root/Library/Audio/Plug-Ins/Components" "$OUT"
 cp -R "$COMP" "$WORK/root/Library/Audio/Plug-Ins/Components/"
-pkgbuild --root "$WORK/root" --identifier com.matt.neoredline.au --version "$VER" \
+pkgbuild --root "$WORK/root" --identifier com.fisherdynamics.neoredline.au --version "$VER" \
          --install-location / --scripts "$HERE/installer/scripts" "$WORK/NEO-REDLINE-AU.pkg" >/dev/null
 productbuild --distribution "$HERE/installer/distribution.xml" --package-path "$WORK" \
              --resources "$HERE/installer/resources" "$OUT/NEO-REDLINE-Installer.pkg" >/dev/null
