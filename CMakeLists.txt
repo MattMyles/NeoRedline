@@ -17,6 +17,14 @@ else()
     FetchContent_MakeAvailable (juce)
 endif()
 
+# Let the AU report Logic's recording state (see cmake/patch_juce.cmake)
+if (EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/JUCE/CMakeLists.txt")
+    set (NEO_JUCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/JUCE")
+else()
+    set (NEO_JUCE_DIR "${juce_SOURCE_DIR}")
+endif()
+include ("${CMAKE_CURRENT_SOURCE_DIR}/cmake/patch_juce.cmake")
+
 option (NR_COPY_AFTER_BUILD "Install the plugin into the user's plug-in folder after building" ON)
 option (NR_DEV "Diagnostic build: separate 'NEO // REDLINE DEV' plugin with on-screen counters" OFF)
 

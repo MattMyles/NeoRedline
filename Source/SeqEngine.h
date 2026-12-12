@@ -191,6 +191,7 @@ inline int Cell::velocity (const Settings& s) const { return vel > 0 ? vel : s.v
 struct Transport
 {
     bool playing = false;
+    bool recording = false;  // host is recording (used by the plugin, not the engine)
     double ppq = 0.0;        // position at block start, in quarter notes
     double bpm = 120.0;
     double sampleRate = 44100.0;

@@ -27,10 +27,14 @@ public:
 private:
     void timerCallback() override;
 
-    enum class HitKind { None, Root, Chord, Cell, Division, Button, Step, Key, SlotOct, PlayChord, PlaySeq, ScMenu, ScStep, SeqFile, DragMidi, PresetPrev, PresetNext, PresetMenu, Lamp, Transition, DropInfo, Fader, LevelMode, LiveSwitch };
+    enum class HitKind { None, Root, Chord, Cell, Division, Button, Step, Key, SlotOct, PlayChord, PlaySeq, ScMenu, ScStep, SeqFile, DragMidi, PresetPrev, PresetNext, PresetMenu, Lamp, Transition, DropInfo, Fader, LevelMode };
     struct Hit { HitKind kind = HitKind::None; int a = 0; int b = 0; };
     Hit hitTest (juce::Point<int>) const;
 
+    // ON TIMELINE (the "printed" parameter): after DROP MIDI or a live recording NEO stays quiet.
+    // Any edit wakes it again, because the user is working on a new version.
+    void wake();
+    void editPattern (const c8::Pattern& p) { proc.setPattern (p); wake(); }
     void applyRoot (int root);
     void applyChord (int type, bool stack);
     void setDivision (int measure, int div);
@@ -90,7 +94,7 @@ private:
     std::unique_ptr<juce::LookAndFeel> menuLook;
 
     // sequence files and MIDI export
-    juce::Rectangle<int> seqBtnR[3], dragR, infoR, liveR;
+    juce::Rectangle<int> seqBtnR[3], dragR, infoR;
     // OUTPUT column: MIX and LEVEL faders (and CHANNEL)
     juce::Rectangle<int> outputR, faderR[2], levelModeR;
     int draggingFader = -1;

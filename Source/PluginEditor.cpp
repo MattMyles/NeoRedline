@@ -309,8 +309,6 @@ void Crimson8Editor::resized()
         row.removeFromRight (6);
         const int w[3] = { 64, 64, 104 };
         for (int i = 2; i >= 0; --i) { seqBtnR[i] = row.removeFromRight (w[i]); row.removeFromRight (5); }
-        row.removeFromRight (7);
-        liveR = row.removeFromRight (96);   // LIVE / PRINTED switch, always visible
     }
 
     // timeline
@@ -449,18 +447,31 @@ void Crimson8Editor::drawHeader (juce::Graphics& g)
     auto c1 = st.reduced (12.f, 8.f);
     auto lamp = c1.removeFromLeft (92.f);
     const bool printed = proc.isPrinted() && ! internal;
+    const bool recording = proc.uiRecording.load() && ! printed;
     if (printed)
     {
-        // PRINTED: the region on the timeline is playing; click the lamp to make the plugin live again
+        // ON TIMELINE: the region on the timeline plays the chords, NEO stays quiet. Click (or edit anything) to wake it.
         const bool hovL = hover.kind == HitKind::Lamp;
         g.setColour (hovL ? kRedHot : kInk);
         g.fillRect (lamp.removeFromTop (24.f));
         g.setColour (kBg);
-        g.setFont (latin (15.f).withExtraKerningFactor (0.12f));
-        g.drawText ("PRINTED", lamp.withY (c1.getY()).withHeight (24.f), juce::Justification::centred);
+        g.setFont (latin (11.5f).withExtraKerningFactor (0.06f));
+        g.drawText ("ON TIMELINE", lamp.withY (c1.getY()).withHeight (24.f), juce::Justification::centred);
         g.setFont (mono (8.5f));
         g.setColour (hovL ? kRedHot : kRed);
-        g.drawText ("CLICK TO GO LIVE", lamp.withTrimmedTop (4.f), juce::Justification::centred);
+        g.drawText ("CLICK TO PLAY", lamp.withTrimmedTop (4.f), juce::Justification::centred);
+    }
+    else if (recording)
+    {
+        g.setColour (kRedHot);
+        g.fillRect (lamp.removeFromTop (24.f));
+        g.setColour (kBg);
+        g.fillEllipse (lamp.getX() + 12.f, c1.getY() + 8.f, 8.f, 8.f);
+        g.setFont (latin (16.f).withExtraKerningFactor (0.15f));
+        g.drawText ("REC", lamp.withY (c1.getY()).withHeight (24.f).withTrimmedLeft (10.f), juce::Justification::centred);
+        g.setFont (jp (11.f));
+        g.setColour (kRedHot);
+        g.drawText (juce::String::fromUTF8 ("録音中"), lamp.withTrimmedTop (4.f), juce::Justification::centred);
     }
     else
     {
@@ -856,7 +867,6 @@ Crimson8Editor::Hit Crimson8Editor::hitTest (juce::Point<int> p) const
     if (presetNextR.contains (p)) return { HitKind::PresetNext, 0, 0 };
     if (presetNameR.contains (p)) return { HitKind::PresetMenu, 0, 0 };
     if (infoR.contains (p)) return { HitKind::DropInfo, 0, 0 };
-    if (liveR.contains (p)) return { HitKind::LiveSwitch, 0, 0 };
     if (levelModeR.contains (p)) return { HitKind::LevelMode, 0, 0 };
     for (int i = 0; i < 2; ++i) if (faderR[i].expanded (14, 8).contains (p)) return { HitKind::Fader, i, 0 };
     if (dragR.contains (p)) return { HitKind::DragMidi, 0, 0 };
@@ -923,7 +933,7 @@ void Crimson8Editor::mouseDown (const juce::MouseEvent& e)
             {
                 auto p = proc.getPattern();
                 p.cells[selected] = {};
-                proc.setPattern (p);
+                editPattern (p);
             }
             else audition (proc.getPattern().cells[selected]);
             break;
@@ -934,12 +944,13 @@ void Crimson8Editor::mouseDown (const juce::MouseEvent& e)
             const auto id = buttons[(size_t) h.a].id;
             auto p = proc.getPattern();
             if (id == "stack") stackMode = ! stackMode;
-            else if (id == "clear") { p.cells[selected] = {}; proc.setPattern (p); }
+            else if (id == "clear") { p.cells[selected] = {}; editPattern (p); }
             else if (id == "copy")  { clip = p.cells[selected]; hasClip = true; }
-            else if (id == "paste" && hasClip) { p.cells[selected] = clip; proc.setPattern (p); audition (clip); }
+            else if (id == "paste" && hasClip) { p.cells[selected] = clip; editPattern (p); audition (clip); }
             break;
         }
         case HitKind::Step:
+            wake();
         {
             const auto& id = steppers[(size_t) h.a].param;
             if (slotScope && isSlotParam (id))
@@ -983,12 +994,7 @@ void Crimson8Editor::mouseDown (const juce::MouseEvent& e)
         case HitKind::Transition:
             if (e.getNumberOfClicks() < 2) say ("DOUBLE-CLICK A DIAMOND TO SET THE TRANSITION INTO THAT SLOT");
             break;
-        case HitKind::LiveSwitch:
-            if (proc.isPrinted()) { proc.setPrinted (false); say ("LIVE  //  NEO // REDLINE IS PLAYING THE SEQUENCE"); }
-            else { proc.setPrinted (true); say ("PRINTED  //  STANDBY - RECORDED OR DROPPED REGIONS PLAY WITHOUT DOUBLING"); }
-            repaint();
-            break;
-        case HitKind::Lamp: proc.setPrinted (false); say ("LIVE AGAIN  //  NEO // REDLINE IS PLAYING THE SEQUENCE"); break;
+        case HitKind::Lamp: proc.setPrinted (false); say ("CHORDS ON  //  NEO // REDLINE IS PLAYING THE SEQUENCE AGAIN"); break;
         case HitKind::PresetPrev: stepPreset (-1); break;
         case HitKind::PresetNext: stepPreset (1); break;
         case HitKind::PresetMenu: showPresetMenu(); break;
@@ -1007,6 +1013,7 @@ void Crimson8Editor::mouseDown (const juce::MouseEvent& e)
             break;
         }
         case HitKind::ScStep:
+            wake();
         {
             const auto ctl = sidechainControls();
             if (h.a < (int) ctl.size()) step (ctl[(size_t) h.a].param, h.b);
@@ -1020,7 +1027,7 @@ void Crimson8Editor::mouseDown (const juce::MouseEvent& e)
             {
                 auto p = proc.getPattern();
                 p.cells[selected].clearOverrides();
-                proc.setPattern (p);
+                editPattern (p);
                 say ("SLOT RESET  //  IT FOLLOWS THE SEQUENCE AGAIN");
                 audition (p.cells[selected]);
             }
@@ -1037,7 +1044,7 @@ void Crimson8Editor::mouseDrag (const juce::MouseEvent& e)
     dragArmed = false;
     // the region will play the chords from now on: stop generating so they don't double or loop on
     proc.setPrinted (true);
-    say ("DROPPED  //  PLUGIN IS NOW PRINTED - CLICK PRINTED TO GO LIVE");
+    say ("DROPPED  //  ON TIMELINE - THE REGION PLAYS THE CHORDS NOW. EDIT ANYTHING TO WAKE NEO");
     juce::DragAndDropContainer::performExternalDragDropOfFiles ({ dragFile.getFullPathName() }, false, this);
 }
 
@@ -1055,7 +1062,7 @@ void Crimson8Editor::mouseUp (const juce::MouseEvent&)
     if (dropViaHelper())
     {
         proc.setPrinted (true);
-        say ("DROPPING AT THE PLAYHEAD  //  PLUGIN IS NOW PRINTED");
+        say ("DROPPING AT THE PLAYHEAD  //  NEO GOES QUIET WHILE THE REGION PLAYS");
     }
     else say ("ONE-CLICK DROP NEEDS NEO REDLINE HELPER  //  OR DRAG THIS ONTO A TRACK");
 }
@@ -1084,7 +1091,7 @@ void Crimson8Editor::applyRoot (int root)
     c.root = root;
     if (c.mask == 0 && c.addMask == 0) c.mask = lastMask ? lastMask : 1;
     lastRoot = root;
-    proc.setPattern (p);
+    editPattern (p);
     audition (c);
 }
 
@@ -1101,7 +1108,7 @@ void Crimson8Editor::applyChord (int type, bool stack)
     }
     else { c.mask = b; c.addMask = 0; c.remMask = 0; } // a plain click starts a fresh chord
     lastMask = c.mask;
-    proc.setPattern (p);
+    editPattern (p);
     audition (c);
 }
 
@@ -1116,7 +1123,7 @@ void Crimson8Editor::setDivision (int m, int div)
     else if (old == 1 && div == 4) cells[1] = cells[2] = cells[3] = cells[0];
     else if (old == 2 && div == 4) { cells[1] = cells[0]; cells[3] = cells[2]; }
     p.division[m] = div;
-    proc.setPattern (p);
+    editPattern (p);
     if (selected / 4 == m) selected = p.cellFor (m, selected % 4);
     // extend the loop if the user is working past its end
     if (m + 1 > proc.getLength())
@@ -1176,7 +1183,7 @@ void Crimson8Editor::toggleKey (int note)
         if (c.remMask & bit) c.remMask &= ~bit; // bring a chord tone back
         else c.addMask |= bit;                  // add a new note
     }
-    proc.setPattern (p);
+    editPattern (p);
     if (! proc.uiPlaying.load())
     {
         // audition the whole chord so you hear the change in context
@@ -1189,7 +1196,7 @@ void Crimson8Editor::shiftSlotOctave (int delta)
     auto p = proc.getPattern();
     auto& c = p.cells[selected];
     c.octShift = juce::jlimit (-3, 3, c.octShift + delta);
-    proc.setPattern (p);
+    editPattern (p);
     audition (c);
 }
 
@@ -1493,7 +1500,7 @@ void Crimson8Editor::loadSequenceFrom()
                               if (safe == nullptr) return;
                               auto f = fc.getResult();
                               if (! f.existsAsFile()) return;
-                              if (safe->proc.loadSequence (f)) { safe->selected = 0; safe->say ("LOADED  " + f.getFileName().toUpperCase()); }
+                              if (safe->proc.loadSequence (f)) { safe->wake(); safe->selected = 0; safe->say ("LOADED  " + f.getFileName().toUpperCase()); }
                               else safe->say ("NOT A NEO // REDLINE SEQUENCE");
                           });
 }
@@ -1519,26 +1526,8 @@ void Crimson8Editor::exportMidiAs()
 void Crimson8Editor::drawSequenceTools (juce::Graphics& g)
 {
     // hint, or a short status message after saving / exporting
-    auto hintR = juce::Rectangle<int> (timelineR.getX() + 230, timelineR.getY(), liveR.getX() - timelineR.getX() - 240, 26);
+    auto hintR = juce::Rectangle<int> (timelineR.getX() + 230, timelineR.getY(), seqBtnR[0].getX() - timelineR.getX() - 240, 26);
 
-    // LIVE / PRINTED switch: LIVE = NEO plays the sequence; PRINTED = standby, so a recorded or dropped region doesn't double
-    {
-        auto lr = liveR.toFloat();
-        const bool pr = proc.isPrinted();
-        const bool lh = hover.kind == HitKind::LiveSwitch;
-        g.setColour (pr ? (lh ? kRedHot : kInk) : (lh ? kPanel2.brighter (0.25f) : kPanel2));
-        g.fillRect (lr);
-        g.setColour (pr ? kInk : (lh ? kRed : kGreyDim));
-        g.drawRect (lr, 1.f);
-        if (! pr)
-        {
-            g.setColour (kRed);
-            g.fillEllipse (lr.getX() + 10.f, lr.getCentreY() - 4.f, 8.f, 8.f);
-        }
-        g.setColour (pr ? kBg : kInk);
-        g.setFont (latin (12.f).withExtraKerningFactor (0.1f));
-        g.drawText (pr ? "PRINTED" : "LIVE", pr ? lr : lr.withTrimmedLeft (14.f), juce::Justification::centred);
-    }
     const bool showToast = toast.isNotEmpty() && juce::Time::getMillisecondCounter() < toastUntil;
     g.setFont (mono (10.f));
     g.setColour (showToast ? kRedHot : kGrey);
@@ -1613,6 +1602,7 @@ std::vector<Crimson8Editor::PresetEntry> Crimson8Editor::presetList() const
 void Crimson8Editor::loadPresetEntry (const PresetEntry& e)
 {
     const bool ok = e.factory >= 0 ? proc.loadFactoryPreset (e.factory) : proc.loadSequence (e.file);
+    if (ok) wake();
     if (ok) { selected = 0; say ("LOADED  " + e.name.toUpperCase()); }
     else say ("COULD NOT LOAD " + e.name.toUpperCase());
     repaint();
@@ -1717,7 +1707,7 @@ void Crimson8Editor::stepSlot (const juce::String& id, int delta)
     else if (id == "velocity")  c.vel = juce::jlimit (1, 127, c.velocity (s) + delta * 5);
     else if (id == "voicing")   c.voicing = juce::jlimit (0, 2, (c.voicing >= 0 ? c.voicing : s.voicing) + delta);
     else if (id == "inversion") c.inversion = juce::jlimit (0, 3, (c.inversion >= 0 ? c.inversion : s.inversion) + delta);
-    proc.setPattern (p);
+    editPattern (p);
     audition (c);
 }
 
@@ -1729,7 +1719,7 @@ void Crimson8Editor::resetSlotField (const juce::String& id)
     else if (id == "velocity") c.vel = 0;
     else if (id == "voicing") c.voicing = -1;
     else if (id == "inversion") c.inversion = -1;
-    proc.setPattern (p);
+    editPattern (p);
     say (id.toUpperCase() + " FOLLOWS THE SEQUENCE AGAIN");
     audition (c);
 }
@@ -1909,7 +1899,7 @@ struct TransitionPanel : juce::Component
 // the "?" next to DROP MIDI: what it does, and how to record with Logic instead
 struct DropInfoPanel : juce::Component
 {
-    DropInfoPanel() { setSize (440, 336); setWantsKeyboardFocus (true); }
+    DropInfoPanel() { setSize (440, 396); setWantsKeyboardFocus (true); }
     void paint (juce::Graphics& g) override
     {
         int y = 4;
@@ -1930,17 +1920,20 @@ struct DropInfoPanel : juce::Component
             g.drawFittedText (txt, 24, y, getWidth() - 28, h, juce::Justification::topLeft, 4, 1.f);
             y += h + 4;
         };
-        heading ("DROP MIDI", "書き出し");
-        line ("CLICK: puts this sequence on the SELECTED track at the PLAYHEAD as a normal MIDI region. If a region is already there, it goes straight after it.", 28);
-        line ("It plays through that track's instrument and effects. The plugin then switches to PRINTED so it doesn't play on top. Click PRINTED (next to SAVE) to make it live again.", 40);
-        line ("Includes chords, keyboard edits, per-slot settings, transitions, gate rhythms and pump curves. Trigger mode drops as held chords.", 28);
-        line ("Uses NEO REDLINE Helper, which drives Logic's own menus. Allow it once in System Settings > Privacy & Security > Accessibility. Leave the mouse and keyboard alone for the few seconds it takes.", 40);
-        line ("DRAG: you can also drag the handle onto any track and bar.", 14);
-        y += 8;
-        heading ("RECORD A PERFORMANCE", "録音");
-        line ("Once per track: click and hold NEO // REDLINE's MIDI FX slot and choose Record MIDI to Track Here.", 28);
-        line ("Press R in Logic. Everything NEO // REDLINE plays is recorded, including changes you make live.", 28);
-        line ("Afterwards, switch NEO // REDLINE off on that track so the chords don't double.", 28);
+        heading ("1  BUILD IT", "作る");
+        line ("Pick chords in NEO // REDLINE. It plays them through this track's instrument whenever Logic plays. Ctrl+Space previews it on its own.", 28);
+        y += 4;
+        heading ("2  DROP IT", "書き出し");
+        line ("Click DROP MIDI. The sequence lands as a normal MIDI region on the SELECTED track at the PLAYHEAD, or straight after a region that's already there.", 28);
+        line ("Includes chords, keyboard edits, per-slot settings, transitions and sidechain shapes. You can also drag the handle onto any track.", 28);
+        line ("Uses NEO REDLINE Helper: allow it once in System Settings > Privacy & Security > Accessibility, and leave the mouse and keyboard alone for the few seconds it takes.", 40);
+        y += 4;
+        heading ("3  RECORD IT LIVE", "録音");
+        line ("Once per track: in Logic, click and hold NEO // REDLINE's MIDI FX slot and choose Record MIDI to Track Here.", 28);
+        line ("Press R and play. Changes you make while it plays are recorded too.", 14);
+        y += 4;
+        heading ("AFTERWARDS", "その後");
+        line ("After a drop or a recording, NEO goes quiet (ON TIMELINE, top right) so the region plays without doubling. Edit anything, or click ON TIMELINE, and it plays again. Delete the old region first.", 40);
     }
     bool keyPressed (const juce::KeyPress& k) override
     {
@@ -2119,4 +2112,13 @@ void Crimson8Editor::drawOutput (juce::Graphics& g)
         g.setColour (kBg);
         g.drawLine (r.getX() - 4.f, yv, r.getRight() + 4.f, yv, 1.f);
     }
+}
+
+
+void Crimson8Editor::wake()
+{
+    if (! proc.isPrinted()) return;
+    proc.setPrinted (false);
+    say ("CHORDS ON  //  NEO IS PLAYING YOUR EDIT - DELETE THE OLD REGION, THEN DROP OR RECORD AGAIN");
+    repaint();
 }

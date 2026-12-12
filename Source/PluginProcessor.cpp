@@ -17,6 +17,7 @@ Crimson8Processor::Crimson8Processor()
     p.cells[8]  = { 0, bit ("maj") };
     p.cells[12] = { 7, bit ("maj") };
     shared.write (p);
+    quietTimer = std::make_unique<QuietTimer> (*this);
 }
 
 juce::AudioProcessorValueTreeState::ParameterLayout Crimson8Processor::createLayout()
@@ -95,6 +96,7 @@ void Crimson8Processor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
         if (auto pos = ph->getPosition())
         {
             t.playing = pos->getIsPlaying();
+            t.recording = pos->getIsRecording();
             if (auto q = pos->getPpqPosition()) t.ppq = *q;
             if (auto b = pos->getBpm()) t.bpm = *b;
             if (auto ts = pos->getTimeSignature()) { t.tsNum = ts->numerator; t.tsDen = ts->denominator; }
@@ -198,6 +200,17 @@ void Crimson8Processor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
     midi.swapWith (out);
     diagEventsOut.fetch_add ((juce::uint64) midi.getNumEvents());
     for (const auto& e : events) if (e.on && ! e.cc) diagNoteOns.fetch_add (1);
+
+    // live recording: when Logic stops recording after NEO played chords into it, go quiet ("ON TIMELINE")
+    uiRecording.store (t.recording);
+    if (t.recording && ! isPrinted())
+        for (const auto& e : events) if (e.on && ! e.cc) ++notesWhileRecording;
+    if (wasRecording && ! t.recording)
+    {
+        if (notesWhileRecording > 0) quietRequest.store (true);
+        notesWhileRecording = 0;
+    }
+    wasRecording = t.recording;
 
     uiPlayingCell.store (engine.playingCell());
     uiPlaying.store (t.playing);

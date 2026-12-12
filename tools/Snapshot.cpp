@@ -83,6 +83,9 @@ int main (int argc, char** argv)
         e->setSlotScope (false);
     }
     proc.uiInternal.store (false);
+    proc.uiRecording.store (true);
+    save (*e, out + "/redline_recording.png");
+    proc.uiRecording.store (false);
     proc.setPrinted (true);
     save (*e, out + "/redline_printed.png");
     proc.setPrinted (false);

@@ -88,6 +88,7 @@ public:
     std::atomic<double> uiPpq { 0.0 }, uiBpm { 120.0 };
     std::atomic<bool> uiPlaying { false };
     std::atomic<bool> uiInternal { false };
+    std::atomic<bool> uiRecording { false };   // Logic is recording (needs the JUCE AU patch in cmake/patch_juce.cmake)
     std::atomic<int> uiTsNum { 4 }, uiTsDen { 4 };
 
 private:
@@ -110,6 +111,17 @@ private:
     std::atomic<bool> internalPlay { false };
     std::atomic<bool> internalRestart { false };
     int currentProgram = 0;
+    // after a live recording (Record MIDI to Track Here), go quiet so the new region doesn't double
+    bool wasRecording = false;
+    int notesWhileRecording = 0;
+    std::atomic<bool> quietRequest { false };
+    struct QuietTimer : juce::Timer
+    {
+        Crimson8Processor& p;
+        explicit QuietTimer (Crimson8Processor& o) : p (o) { startTimerHz (5); }
+        void timerCallback() override { if (p.quietRequest.exchange (false)) p.setPrinted (true); }
+    };
+    std::unique_ptr<QuietTimer> quietTimer;
     int lastLevelSent = -1, lastLevelCC = -1;   // CC7 we last sent for LEVEL (-1 = never)
     bool internalRunning = false;
     double internalPpq = 0.0;
