@@ -61,10 +61,12 @@ The helper is built with `helper/build-helper.command`, which `build.command` al
 ## Working with Matt
 
 - He's a music producer, not a C++ developer. Explain things in plain words and musician's terms, and give him exact click-by-click steps when he has to do something on his Mac.
-- He tests inside Logic Pro, Project 2, with the plugin on the "Deluxe Classic" track. Never change or save his Logic projects without asking. His sequences are backed up in `backups/` and `sequences/`.
+- He tests inside Logic Pro, Project 2, with the plugin on "Inst 1" (Massive X) and "Deluxe Classic". Don't activate Super 8. Never change or save his Logic projects without asking. His sequences are backed up in `backups/` and `sequences/`.
 - Steps that need him: entering his password in the installer, granting macOS permissions, and restarting Logic.
 - **Don't send synthetic keystrokes or typing to his Mac to "test" things.** Keys that land in the wrong app trigger Logic shortcuts. This has happened once: it created a track stack and a recording, which had to be rolled back with Logic's Undo History. Test through the plugin UI or ask him to click.
 - When a fix was prompted by a single example, describe the fix in general terms.
+- Decisions he has made: NEO stays a single MIDI FX plugin (no companion audio plugin), the OUTPUT column sits on the right edge, and LEVEL defaults to velocity.
+- Start every session by reading `docs/STATUS.md`. Update it, `docs/HISTORY.md` and `CHANGELOG.md` before you finish.
 
 ## Releases
 

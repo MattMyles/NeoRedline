@@ -31,6 +31,16 @@ The project started as an attempt to transcribe a short Logic Pro bounce (`hello
 | 23:29 | APPLY TO: SEQUENCE / SLOT (per-slot octave, velocity, voicing, inversion). |
 | 23:33 | Full-width 6-octave keyboard. |
 | 23:45 | Transitions between segments (glitch, slide, fade, strum, tape stop) and the DROP MIDI ? guide. AGENTS.md and STATUS.md added for other IDEs and agents. |
+| late | Installer fix: the plugin ships as a zip and the postinstall script unpacks it into `/Library/Audio/Plug-Ins/Components`. Before this, Installer updated the copy in `build/`, so Logic kept the old plugin. Version 1.1.0 confirmed installed. |
+| late | "Settings don't change when I switch tracks": this was Logic's plugin-window Link button being off. Turned on, and confirmed. |
+
+### 12 December 2026
+
+| Time (New York) | What happened |
+|---|---|
+| 00:05 | OUTPUT column on the right edge (window now 1280×900): MIX (wet/dry) and LEVEL faders, plus CHANNEL moved there. Matt picked this placement from three options. |
+| 00:07 | Matt asked for a loop button. The sequence already loops while Logic plays; it stops only when PRINTED. A "play once" mode was offered but not requested. |
+| 00:13 | LEVEL did nothing on Massive X, which ignores CC7. Added the VIA switch under LEVEL: VEL (velocity, default), CC7, CC11. Matt declined a companion audio plugin. |
 
 ## Key decisions
 
@@ -42,6 +52,7 @@ The project started as an attempt to transcribe a short Logic Pro bounce (`hello
 - **Internal clock for sequence preview.** ⇧/⌘ Space plays the pattern at the host tempo without starting Logic's transport.
 - **DROP MIDI uses a helper app.** Logic gives plugins no way to add regions or press Record. One-click placement therefore goes through NEO REDLINE Helper, which drives Logic's own Import, Cut and Paste through Accessibility. Recording a performance is left to Logic's *Record MIDI to Track Here*.
 - **Transitions are MIDI-only** (note timing, CC11 and pitch bend), so they work with any instrument.
+- **Output stays MIDI-only, with no companion audio plugin** (Matt, 12 Dec). MIX scales velocity on each side. LEVEL defaults to velocity because many synths ignore CC7, and CC7/CC11 remain options.
 - **AGPL-3.0 licence**, to match JUCE's open-source licence.
 - **Other platforms come later.** VST3 builds for Windows and Linux are already in CI, but Logic is the primary target.
 

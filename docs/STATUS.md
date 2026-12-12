@@ -1,6 +1,6 @@
 # Status — where things stand
 
-*Last updated: 11 December 2026, late evening (New York time).*
+*Last updated: 12 December 2026, about 00:30 (New York time).*
 
 ## Released
 
@@ -19,23 +19,28 @@
 | PRINTED standby after DROP MIDI (click the lamp to go live) | ✅ | ✅ | not yet |
 | APPLY TO: SEQUENCE / SLOT / ↺ (octave, velocity, voicing, inversion per slot) | ✅ | ✅ | not yet |
 | Full-width 6-octave keyboard (SLOT OCT box removed) | n/a | ✅ | not yet |
-| OUTPUT column: MIX (wet/dry), LEVEL (VIA VEL/CC7/CC11), CHANNEL | ✅ (mix maths) | pending | not yet |
+| OUTPUT column: MIX (wet/dry), LEVEL (VIA VEL/CC7/CC11), CHANNEL; window 1280×900 | ✅ (mix maths) | ✅ (MIX/LEVEL commit); VIA switch commit `748366c` was running at handoff | MIX and the faders seen by Matt; LEVEL via CC7 did nothing on Massive X, which led to VIA VEL. VIA VEL not yet tried |
 | Transitions: CUT, GLITCH, SLIDE, FADE, STRUM, TAPE STOP (double-click the diamond) | ✅ | ✅ | not yet |
 | "?" info popup next to DROP MIDI | n/a | ✅ | not yet |
 
-"Verified in Logic" means seen working in Matt's Logic, not just compiled. Installed on his Mac at the time of writing: 1.1.0 from 11 Dec 23:5x (APPLY TO, transitions, ? guide). It doesn't have the OUTPUT column yet. To update: run `build.command`, then restart Logic.
+"Verified in Logic" means seen working in Matt's Logic, not just compiled. Installed on his Mac at the time of writing: a 1.1.0 build with the OUTPUT column but without the LEVEL VIA switch. The code for the switch is pulled into `~/Documents/DEV/NeoRedLine`; to install it, Matt runs `build.command` (password), then quits Logic with ⌘Q and reopens it.
 
 ## Next steps
 
-1. Matt runs `build.command`, restarts Logic, and tries APPLY TO, transitions and the ? popup. Fix whatever comes up.
+1. Matt runs `build.command`, restarts Logic, and tries LEVEL with VIA VEL on Massive X, plus APPLY TO, transitions and the ? popup. Fix whatever comes up.
 2. Check that the transition popup (a `CallOutBox` inside the plugin window) opens, closes on Esc and on clicking outside, inside Logic's out-of-process plugin window.
 3. Check SLIDE and TAPE STOP with an instrument whose pitch-bend range is known (Logic's instruments default to ±2; many synths can be set to ±12).
 4. Cut release v1.1.0 once Matt is happy: move CHANGELOG "Unreleased" to `[1.1.0]`, then publish a GitHub release tagged `v1.1.0` on `main`.
 5. Other ideas are listed in `ROADMAP.md`.
 
-## Known issues
+## Known issues and gotchas
 
-- NEO only outputs MIDI, so LEVEL can't change audio volume directly. VEL mode also makes some sounds darker, and it does nothing on patches with velocity turned off (organs, some pads). Matt doesn't want a companion audio plugin (12 Dec): NEO stays a single MIDI FX plugin. For a pure volume change, use Logic's channel fader. and gotchas
+- **LEVEL is MIDI-only.** NEO only outputs MIDI, so LEVEL can't change audio volume directly. It works through the VIA switch:
+  - VEL (default) scales note velocity. Some sounds also get darker, and patches with velocity turned off (organs, some pads) don't respond.
+  - CC7 and CC11 only work on instruments that respond to them. Massive X, Serum and Vital ignore them unless MIDI-learned.
+  - Matt doesn't want a companion audio plugin (12 Dec): NEO stays a single MIDI FX plugin. For a pure volume change, use Logic's channel fader.
+- **Plugin settings "not changing" when switching tracks** is Logic's plugin-window **Link** button (the chain icon at the top right of the plugin window), not a bug. With Link off, the window stays on the track it was opened from. Turned on for Matt on 11 Dec, and confirmed working.
+- **Looping:** the sequence already loops for as long as Logic (or the ⌃ Space preview) plays. It only stops when it's PRINTED (after DROP MIDI; click the lamp to go live) or when Logic stops. A "play once" mode was offered on 12 Dec but not requested.
 
 - **Fixed 11 Dec: the installer could install into the wrong copy.** Installer packages are relocatable by default, so Installer updated the freshly built copy in `build/` instead of `/Library/Audio/Plug-Ins/Components`. A non-relocatable package then failed with "no software found to install". The installer now ships the plugin as a zip in `/Library/Application Support/Fisher Dynamics/NEO REDLINE/`, and `installer/scripts/postinstall` unpacks it into `/Library/Audio/Plug-Ins/Components`, so Installer's bundle logic is out of the way. To check what Logic will load, look at the date of `/Library/Audio/Plug-Ins/Components/NEO REDLINE.component`.
 
@@ -50,5 +55,5 @@
 ## Matt's environment
 
 - Mac: Apple Silicon MacBook Pro running macOS 26, with Logic Pro and Xcode installed. There's no Apple Developer signing identity, so the helper uses the local self-signed one.
-- Logic test project: `~/Music/Logic/Project 2.logicx`. Track 1 "Inst 1" uses Native Instruments Super 8, which isn't activated, so it's silent. Track 2 "Deluxe Classic" has NEO // REDLINE on it.
+- Logic test project: `~/Music/Logic/Project 2.logicx`. As of 12 Dec, Track 1 "Inst 1" has NEO // REDLINE in its MIDI FX slot and Native Instruments **Massive X** as its instrument. Earlier it was Super 8, which isn't activated, so don't activate Super 8. Track 2 "Deluxe Classic" also has NEO // REDLINE on it.
 - Plugins install to `/Library/Audio/Plug-Ins/Components/NEO REDLINE.component` (release, via the installer) and `~/Library/Audio/Plug-Ins/Components` (DEV build).
