@@ -112,7 +112,7 @@ private:
     juce::Rectangle<int> playChordR, playSeqR, headerR, rootsR, chordsR, readoutR, timelineR, keyboardR, slotOctR, octDownR, octUpR;
     struct Key { int note; bool black; juce::Rectangle<int> r; };
     std::vector<Key> keys; // black keys last so they win hit-tests when searched in reverse
-    static constexpr int kKeyboardOctaves = 5;
+    static constexpr int kKeyboardOctaves = 6;
     std::vector<juce::Rectangle<int>> rootRects, chordRects;
     std::vector<juce::String> familyOrder;
     std::vector<std::pair<juce::String, juce::Rectangle<int>>> familyLabels;

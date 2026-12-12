@@ -18,8 +18,8 @@ All notable changes to NEO // REDLINE. The format follows [Keep a Changelog](htt
   - **Demo 2 - Rhythm Variation:** the same progression with split bars (quarters, halves, quarters, halves).
 
   Pick them from **LOAD → DEMO SEQUENCES**, or from Logic's plug-in settings menu. They also ship as `.nrseq` files in `presets/`.
-- **APPLY TO: SEQUENCE | SLOT** (bottom left, replacing SLOT OCT): choose whether the OCTAVE, VELOCITY, VOICING and INVERSION controls change the whole sequence or only the selected slot.
-  - In SLOT mode, a slot's own values show a SLOT tag. Right-click one to make it follow the sequence again, or use RESET SLOT for all of them.
+- **APPLY TO: SEQUENCE | SLOT | ↺** in the SLOT panel's title bar: choose whether the OCTAVE, VELOCITY, VOICING and INVERSION controls change the whole sequence or only the selected slot.
+  - In SLOT mode, a slot's own values show a SLOT tag. Right-click one to make it follow the sequence again, or use ↺ to reset all of them.
   - Slots with their own velocity, voicing or inversion are tagged SET on the timeline.
   - Per-slot settings are saved with the project, in `.nrseq` files, and in MIDI exports.
 - **One-click DROP MIDI** using the new **NEO REDLINE Helper** app: the region lands on the selected track at the playhead, or right after a region that's in the way. Dragging the handle still works.
@@ -28,7 +28,7 @@ All notable changes to NEO // REDLINE. The format follows [Keep a Changelog](htt
 
 ### Changed
 - The velocity control moves in steps of 5.
-- The SLOT OCT box is replaced by APPLY TO; per-slot octave is now OCTAVE in SLOT mode.
+- The SLOT OCT box is gone; per-slot octave is now OCTAVE in SLOT mode. The keyboard runs the full width and shows 6 octaves (C2–C8).
 - **Space** now stops the sequence while it plays. When the sequence isn't playing, Space still holds the current chord.
 - **⌃ Control-Space** (or ⇧ Space) always plays the sequence from the top of the loop, restarting it if it's already playing. It replaces ⌘ Space, which macOS gives to Spotlight.
 - The chord grid panel is shorter, to make room for the sidechain strip.

@@ -150,14 +150,14 @@ void Crimson8Editor::resized()
     chordsR   = { 160, 114, 676, 354 };
     sidechainR = { 160, 476, 676, 46 };
     readoutR  = { 852, 114, W - 852 - 24, 404 };
-    slotOctR  = { 24, 534, 120, 118 };
-    keyboardR = { 160, 534, W - 160 - 24, 118 };
+    keyboardR = { 24, 534, W - 48, 118 };
     timelineR = { 24, 672, W - 48, 210 };
     {
-        auto r = slotOctR.withTrimmedTop (34);
-        scopeR[0] = { r.getX(), r.getY() - 2, r.getWidth(), 26 };
-        scopeR[1] = { r.getX(), r.getY() + 28, r.getWidth(), 26 };
-        scopeR[2] = { r.getX(), r.getY() + 58, r.getWidth(), 24 };
+        // APPLY TO switch at the right end of the SLOT panel's title bar: [SEQUENCE | SLOT | reset]
+        const int right = readoutR.getRight(), y = readoutR.getY() + 2;
+        scopeR[2] = { right - 24, y, 24, 20 };
+        scopeR[1] = { right - 24 - 3 - 50, y, 50, 20 };
+        scopeR[0] = { right - 24 - 3 - 50 - 78, y, 78, 20 };
     }
     {
         // keys are laid out relative to keyboardLowNote() at paint time; here we only build geometry
@@ -532,6 +532,42 @@ void Crimson8Editor::drawChords (juce::Graphics& g, const c8::Cell& cell)
 void Crimson8Editor::drawReadout (juce::Graphics& g, const c8::Pattern& pat)
 {
     sectionHeader (g, readoutR.withHeight (26), "SLOT", juce::String::fromUTF8 ("選択"), "");
+    {
+        // APPLY TO: do OCTAVE / VELOCITY / VOICING / INVERSION edit the whole sequence or just this slot?
+        const auto& sc = pat.cells[selected];
+        g.setColour (kGrey);
+        g.setFont (mono (8.5f));
+        g.drawText ("APPLY TO", scopeR[0].withX (scopeR[0].getX() - 52).withWidth (48), juce::Justification::centredRight);
+        const char* lbl[] = { "SEQUENCE", "SLOT", "" };
+        for (int i = 0; i < 3; ++i)
+        {
+            auto br = scopeR[i].toFloat();
+            const bool on = i < 2 && (i == 1) == slotScope;
+            const bool can = i < 2 || sc.hasOverrides();
+            const bool hov = hover.kind == HitKind::SlotOct && hover.a == i && can;
+            g.setColour (on ? kRed : (hov ? kPanel2.brighter (0.25f) : kPanel2));
+            g.fillRect (br);
+            if (i < 2)
+            {
+                g.setColour (on ? kBg : kInk);
+                g.setFont (latin (11.f).withExtraKerningFactor (0.1f));
+                g.drawText (lbl[i], br, juce::Justification::centred);
+            }
+            else
+            {
+                // reset: a small circular arrow, live only when the slot has its own settings
+                juce::Path arc;
+                const float cx = br.getCentreX(), cy = br.getCentreY(), rr = 5.f;
+                arc.addCentredArc (cx, cy, rr, rr, 0.f, 0.6f, 5.6f, true);
+                g.setColour (can ? (hov ? kRedHot : kInk) : kGreyDim);
+                g.strokePath (arc, juce::PathStrokeType (1.6f));
+                juce::Path tip;
+                const float ax = cx + rr * std::sin (0.6f), ay = cy - rr * std::cos (0.6f);
+                tip.addTriangle (ax - 3.f, ay - 3.5f, ax + 3.5f, ay - 0.5f, ax - 1.f, ay + 3.f);
+                g.fillPath (tip);
+            }
+        }
+    }
     auto r = readoutR.withTrimmedTop (34).toFloat();
     const auto& cell = pat.cells[selected];
     const int m = selected / 4, q = selected % 4, div = pat.division[m];
@@ -1050,32 +1086,6 @@ void Crimson8Editor::shiftSlotOctave (int delta)
 
 void Crimson8Editor::drawKeyboard (juce::Graphics& g, const c8::Cell& cell)
 {
-    // APPLY TO panel: do the octave / velocity / voicing / inversion controls edit the sequence or this slot?
-    sectionHeader (g, slotOctR.withHeight (26), "APPLY TO", "", "");
-    {
-        const char* lbl[] = { "SEQUENCE", "SLOT", "RESET SLOT" };
-        const char* sub[] = { "全体", "選択", "" };
-        for (int i = 0; i < 3; ++i)
-        {
-            auto br = scopeR[i].toFloat();
-            const bool on = i < 2 && (i == 1) == slotScope;
-            const bool can = i < 2 || cell.hasOverrides();
-            const bool hov = hover.kind == HitKind::SlotOct && hover.a == i && can;
-            g.setColour (on ? kRed : (hov ? kPanel2.brighter (0.25f) : kPanel2));
-            g.fillRect (br);
-            if (i == 2) { g.setColour (can ? (hov ? kRed : kRedDim) : kGreyDim); g.drawRect (br, 1.f); }
-            g.setColour (on ? kBg : (can ? kInk : kGrey));
-            g.setFont (latin (i < 2 ? 13.f : 11.f).withExtraKerningFactor (0.1f));
-            g.drawText (lbl[i], br.withTrimmedLeft (10.f), juce::Justification::centredLeft);
-            if (*sub[i])
-            {
-                g.setFont (jp (9.f, false));
-                g.setColour (on ? kBg.withAlpha (0.75f) : kRed);
-                g.drawText (juce::String::fromUTF8 (sub[i]), br.withTrimmedRight (8.f), juce::Justification::centredRight);
-            }
-        }
-    }
-
     sectionHeader (g, keyboardR.withHeight (26), "KEYBOARD", juce::String::fromUTF8 ("鍵盤"),
                    "LIT = IN CHORD  //  CLICK TO ADD OR REMOVE NOTES  //  RING = ADDED  //  X = REMOVED");
     const auto s = proc.currentSettings();
