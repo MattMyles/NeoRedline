@@ -75,6 +75,13 @@ int main (int argc, char** argv)
         e->selectCell (8);
         save (*e, out + "/redline_testseq.png");
     }
+    {
+        auto pt = proc.getPattern(); pt.cells[4].vel = 64; pt.cells[4].inversion = 1; proc.setPattern (pt);
+        e->selectCell (4);
+        e->setSlotScope (true);
+        save (*e, out + "/redline_slotscope.png");
+        e->setSlotScope (false);
+    }
     proc.uiInternal.store (false);
     proc.setPrinted (true);
     save (*e, out + "/redline_printed.png");

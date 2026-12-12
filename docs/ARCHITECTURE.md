@@ -26,7 +26,7 @@ Crimson8Editor ──writes──► SharedPattern ──reads──► Crimson8
 
 ## Data model
 
-- **Cell** (one slot): `root` (−1 means a rest, 0–11 is C–B), `mask` (a 64-bit set of chord types; stacking is OR), `addMask` and `remMask` (keyboard edits as bits for offsets −12…+51 from the root), and `octShift` (−3…+3).
+- **Cell** (one slot): `root` (−1 means a rest, 0–11 is C–B), `mask` (a 64-bit set of chord types; stacking is OR), `addMask` and `remMask` (keyboard edits as bits for offsets −12…+51 from the root), and `octShift` (−3…+3), and optional per-slot `vel` (0 = follow), `voicing` and `inversion` (−1 = follow). `Cell::notes()` and `Cell::velocity()` resolve these against the sequence `Settings`.
 - **Pattern**: `numMeasures` (1–8), `division[8]` (1, 2 or 4 slots per bar) and `cells[32]` (4 per bar). A half-bar division uses cells 0 and 2 of the bar, and a whole bar uses cell 0.
 - **SharedPattern**: the same data stored as atomics. The editor writes and the audio thread reads, with no locks.
 - **Settings** come from parameters: octave, velocity, voicing, inversion and channel.

@@ -27,8 +27,14 @@ struct Cell
     uint64_t addMask = 0;  // notes added on the keyboard (offsets from root)
     uint64_t remMask = 0;  // chord tones removed on the keyboard
     int octShift = 0;      // per-slot octave shift, -3..+3, added to the global octave
+    int vel = 0;           // per-slot velocity, 1..127; 0 = follow the sequence
+    int voicing = -1;      // per-slot voicing; -1 = follow the sequence
+    int inversion = -1;    // per-slot inversion; -1 = follow the sequence
     bool isRest() const { return root < 0 || (mask == 0 && addMask == 0); }
+    bool hasOverrides() const { return octShift != 0 || vel > 0 || voicing >= 0 || inversion >= 0; }
+    void clearOverrides() { octShift = 0; vel = 0; voicing = -1; inversion = -1; }
     std::vector<int> notes (const struct Settings& s) const;
+    int velocity (const struct Settings& s) const;
 };
 
 struct Pattern
@@ -57,10 +63,16 @@ struct SharedPattern
     std::atomic<uint64_t> addMask[kCells];
     std::atomic<uint64_t> remMask[kCells];
     std::atomic<int> octShift[kCells];
+    std::atomic<int> vel[kCells];
+    std::atomic<int> voicing[kCells];
+    std::atomic<int> inversion[kCells];
 
     SharedPattern()
     {
         for (auto& o : octShift) o.store (0);
+        for (auto& v : vel) v.store (0);
+        for (auto& v : voicing) v.store (-1);
+        for (auto& v : inversion) v.store (-1);
         for (auto& d : division) d.store (1);
         for (auto& r : root) r.store (-1);
         for (auto& m : mask) m.store (0);
@@ -78,6 +90,7 @@ struct SharedPattern
             p.cells[i].root = root[i].load(); p.cells[i].mask = mask[i].load();
             p.cells[i].addMask = addMask[i].load(); p.cells[i].remMask = remMask[i].load();
             p.cells[i].octShift = octShift[i].load();
+            p.cells[i].vel = vel[i].load(); p.cells[i].voicing = voicing[i].load(); p.cells[i].inversion = inversion[i].load();
         }
         return p;
     }
@@ -91,6 +104,7 @@ struct SharedPattern
             root[i].store (p.cells[i].root); mask[i].store (p.cells[i].mask);
             addMask[i].store (p.cells[i].addMask); remMask[i].store (p.cells[i].remMask);
             octShift[i].store (p.cells[i].octShift);
+            vel[i].store (p.cells[i].vel); voicing[i].store (p.cells[i].voicing); inversion[i].store (p.cells[i].inversion);
         }
     }
 };
@@ -137,8 +151,11 @@ inline int pumpValue (double phase, const Settings& s)
 
 inline std::vector<int> Cell::notes (const Settings& s) const
 {
-    return chordNotes (root, mask, s.octave + octShift, s.voicing, s.inversion, addMask, remMask);
+    return chordNotes (root, mask, s.octave + octShift, voicing >= 0 ? voicing : s.voicing,
+                       inversion >= 0 ? inversion : s.inversion, addMask, remMask);
 }
+
+inline int Cell::velocity (const Settings& s) const { return vel > 0 ? vel : s.velocity; }
 
 struct Transport
 {
@@ -270,7 +287,7 @@ public:
                 if (changed || (open && (newStep || ! gateOpen)))
                 {
                     allOff (samplePos, out);
-                    if (open) play (samplePos, p.cells[cell], s, s.velocity, out);
+                    if (open) play (samplePos, p.cells[cell], s, p.cells[cell].velocity (s), out);
                     gateOpen = open;
                 }
                 else if (! open && gateOpen)
@@ -328,6 +345,9 @@ private:
         h ^= c.addMask * 0x9E3779B97F4A7C15ull;
         h ^= c.remMask * 0xC2B2AE3D27D4EB4Full;
         h ^= static_cast<uint64_t> (c.octShift + 8) << 44u;
+        h ^= (uint64_t) (c.vel + 1) * 0xD6E8FEB86659FD93ull;
+        h ^= (uint64_t) (c.voicing + 2) << 38;
+        h ^= (uint64_t) (c.inversion + 2) << 41;
         h ^= (uint64_t) (c.root + 2) * 2654435761ull;
         h ^= (uint64_t) (s.octave + 16) << 50;
         h ^= (uint64_t) (s.voicing + 1) << 56;
@@ -420,7 +440,7 @@ private:
             for (int n : previewNotes) out.push_back ({ 0, false, n, 0, previewChannel });
             previewNotes = pendingCell.notes (s);
             previewChannel = s.channel;
-            for (int n : previewNotes) out.push_back ({ 0, true, n, s.velocity, previewChannel });
+            for (int n : previewNotes) out.push_back ({ 0, true, n, pendingCell.velocity (s), previewChannel });
             previewLeft = (long) (pendingSeconds * t.sampleRate);
         }
         if (! previewNotes.empty())

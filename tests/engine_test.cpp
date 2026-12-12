@@ -18,7 +18,7 @@ static uint64_t bit (const char* name)
 }
 
 // Runs the engine over `seconds` of transport and returns note-on events with absolute ppq.
-struct Hit { double ppq; int note; };
+struct Hit { double ppq; int note; int velocity = 0; };
 static std::vector<Hit> run (Pattern& p, Settings s, double bpm, double seconds, int block, std::vector<NoteEvent>* all = nullptr, double startPpq = 0.0)
 {
     Engine e; std::vector<NoteEvent> ev; std::vector<Hit> hits;
@@ -31,7 +31,7 @@ static std::vector<Hit> run (Pattern& p, Settings s, double bpm, double seconds,
         e.process (p, s, t, ev);
         for (auto& x : ev)
         {
-            if (x.on) hits.push_back ({ t.ppq + x.sample * pps, x.note });
+            if (x.on) hits.push_back ({ t.ppq + x.sample * pps, x.note, x.velocity });
             if (all) { auto y = x; y.sample += (int) pos; all->push_back (y); }
         }
     }
@@ -374,6 +374,39 @@ int main()
         tr = { { 5, false, 60, 0 } }; e.process (p, s, t, tr, ev);
         int offs = 0; for (auto& x : ev) offs += ! x.on;
         CHECK (offs == 3, "trigger while stopped: key up releases");
+    }
+
+
+    // ================= per-slot settings =================
+    {
+        Pattern p; p.numMeasures = 2;
+        p.cells[0] = { 0, bit ("maj") };
+        p.cells[4] = { 0, bit ("maj") };
+        p.cells[4].vel = 40; p.cells[4].voicing = 2; p.cells[4].inversion = 1;   // bar 2: soft, Bass+, 1st inversion
+        Settings s; s.velocity = 100; s.voicing = 0; s.inversion = 0;
+        std::vector<NoteEvent> all;
+        auto hits = run (p, s, 120.0, 4.0 - 1e-4, 512, &all);
+        std::set<int> bar1, bar2; int v1 = -1, v2 = -1;
+        for (auto& h : hits) { if (h.ppq < 3.999) { bar1.insert (h.note); v1 = h.velocity; } else if (h.ppq < 7.999) { bar2.insert (h.note); v2 = h.velocity; } }
+        CHECK (bar1 == std::set<int> ({ 60, 64, 67 }) && v1 == 100, "slot settings: an untouched slot follows the sequence");
+        CHECK (v2 == 40, "slot settings: per-slot velocity");
+        // 1st inversion of C (E G C) then Bass+ adds the root an octave below
+        std::set<int> want; for (int n : chordNotes (0, bit ("maj"), 3, 2, 1, 0, 0)) want.insert (n);
+        CHECK (bar2 == want, "slot settings: per-slot voicing + inversion");
+        // changing the sequence settings leaves the slot's own settings alone
+        s.velocity = 90; s.inversion = 2;
+        hits = run (p, s, 120.0, 4.0 - 1e-4, 512);
+        int vv1 = -1, vv2 = -1; for (auto& h : hits) (h.ppq < 3.999 ? vv1 : vv2) = h.velocity;
+        CHECK (vv1 == 90 && vv2 == 40, "slot settings: sequence change doesn't touch slot overrides");
+        Cell c = p.cells[4]; CHECK (c.hasOverrides(), "slot settings: hasOverrides");
+        c.clearOverrides(); CHECK (! c.hasOverrides() && c.velocity (s) == 90, "slot settings: reset to follow the sequence");
+    }
+    // the shared (lock-free) copy carries the per-slot settings
+    {
+        Pattern p; p.cells[3] = { 7, bit ("m7") }; p.cells[3].vel = 77; p.cells[3].voicing = 1; p.cells[3].inversion = 3; p.cells[3].octShift = -1;
+        SharedPattern sp; sp.write (p); auto q = sp.read();
+        CHECK (q.cells[3].vel == 77 && q.cells[3].voicing == 1 && q.cells[3].inversion == 3 && q.cells[3].octShift == -1 && q.cells[0].voicing == -1,
+               "slot settings: survive the UI -> audio handoff");
     }
 
     std::printf ("%d/%d checks passed\n", checks - fails, checks);

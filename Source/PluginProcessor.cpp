@@ -192,6 +192,9 @@ juce::ValueTree Crimson8Processor::buildState()
         c.setProperty ("add", juce::String::toHexString ((juce::int64) p.cells[i].addMask), nullptr);
         c.setProperty ("rem", juce::String::toHexString ((juce::int64) p.cells[i].remMask), nullptr);
         c.setProperty ("oct", p.cells[i].octShift, nullptr);
+        if (p.cells[i].vel > 0)        c.setProperty ("vel", p.cells[i].vel, nullptr);
+        if (p.cells[i].voicing >= 0)   c.setProperty ("voi", p.cells[i].voicing, nullptr);
+        if (p.cells[i].inversion >= 0) c.setProperty ("inv", p.cells[i].inversion, nullptr);
         seq.appendChild (c, nullptr);
     }
     state.removeChild (state.getChildWithName ("SEQ"), nullptr);
@@ -230,6 +233,9 @@ void Crimson8Processor::applyState (juce::ValueTree state)
             p.cells[i].addMask = (uint64_t) child.getProperty ("add", "0").toString().getHexValue64();
             p.cells[i].remMask = (uint64_t) child.getProperty ("rem", "0").toString().getHexValue64();
             p.cells[i].octShift = juce::jlimit (-3, 3, (int) child.getProperty ("oct", 0));
+            p.cells[i].vel = juce::jlimit (0, 127, (int) child.getProperty ("vel", 0));
+            p.cells[i].voicing = juce::jlimit (-1, 2, (int) child.getProperty ("voi", -1));
+            p.cells[i].inversion = juce::jlimit (-1, 3, (int) child.getProperty ("inv", -1));
         }
     }
     shared.write (p);

@@ -17,6 +17,7 @@ A MIDI FX plugin that writes chord progressions for whatever instrument is alrea
 - **Follows your DAW's transport.** It locks to the host tempo, time signature and playhead, loops the sequence, and retriggers cleanly when the cycle jumps or you edit the playing slot.
 - **Preview:** clicking chords while the transport is stopped auditions them through your instrument.
 - **Space** holds the current chord, and stops the sequence if it's playing. **⌃ Control-Space** (or **⇧ Space**) plays the whole sequence from the top of the loop, at the host tempo, without starting the DAW's transport. Press it again to restart from the top. The ▶ CHORD and ▶ SEQUENCE buttons do the same, for hosts that keep the space bar for themselves.
+- **Apply to sequence or slot:** the APPLY TO switch (bottom left) sets whether octave, velocity, voicing and inversion change every slot or just the selected one. In SLOT mode, right-click a value to make it follow the sequence again, or click RESET SLOT.
 - **Sidechain** (dropdown under the chord grid):
   - **Gate** chops chords into rhythmic stabs (1/4 to 1/32, dotted and triplet values, adjustable gate length).
   - **Pump** ducks and swells the instrument with MIDI CC11 (expression) or CC7 (volume), with rate, depth and release.

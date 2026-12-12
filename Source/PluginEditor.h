@@ -42,6 +42,16 @@ private:
     bool seqKeyDown = false;
     void toggleKey (int note);
     void shiftSlotOctave (int delta);
+    // APPLY TO: the octave / velocity / voicing / inversion controls edit the whole sequence or just the selected slot
+    bool slotScope = false;
+public:
+    void setSlotScope (bool b) { slotScope = b; repaint(); }
+private:
+    juce::Rectangle<int> scopeR[3];   // SEQUENCE, SLOT, RESET SLOT
+    bool isSlotParam (const juce::String& id) const { return id == "octave" || id == "velocity" || id == "voicing" || id == "inversion"; }
+    void stepSlot (const juce::String& id, int delta);
+    void resetSlotField (const juce::String& id);
+    juce::String slotValueText (const juce::String& id, const c8::Cell&, bool& overridden) const;
     int keyboardLowNote() const;
 
     // drawing helpers

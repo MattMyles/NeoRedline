@@ -155,8 +155,9 @@ void Crimson8Editor::resized()
     timelineR = { 24, 672, W - 48, 210 };
     {
         auto r = slotOctR.withTrimmedTop (34);
-        octUpR   = { r.getX(), r.getY() + 34, r.getWidth() / 2 - 2, 46 };
-        octDownR = { r.getX() + r.getWidth() / 2 + 2, r.getY() + 34, r.getWidth() / 2 - 2, 46 };
+        scopeR[0] = { r.getX(), r.getY() - 2, r.getWidth(), 26 };
+        scopeR[1] = { r.getX(), r.getY() + 28, r.getWidth(), 26 };
+        scopeR[2] = { r.getX(), r.getY() + 58, r.getWidth(), 24 };
     }
     {
         // keys are laid out relative to keyboardLowNote() at paint time; here we only build geometry
@@ -596,11 +597,25 @@ void Crimson8Editor::drawReadout (juce::Graphics& g, const c8::Pattern& pat)
         juce::String val = prm->getCurrentValueAsText();
         if (st.param == "octave") val = "C" + val;
         if (st.param == "length") val << (val == "1" ? " BAR" : " BARS");
+        const bool slotParam = slotScope && isSlotParam (st.param);
+        bool overridden = false;
+        if (slotParam) val = slotValueText (st.param, pat.cells[selected], overridden);
+        const bool dimmed = slotScope && ! slotParam;          // length / channel always apply to the whole sequence
         g.setColour (kBg);
         g.fillRect (st.value.toFloat());
-        g.setColour (kRedDim);
-        g.drawRect (st.value.toFloat(), 1.f);
-        g.setColour (kInk);
+        g.setColour (slotParam ? kRed : kRedDim);
+        g.drawRect (st.value.toFloat(), slotParam ? 1.5f : 1.f);
+        if (slotParam)
+        {
+            // a small SLOT tag so it's obvious which slot this edits; hot when the slot has its own value
+            auto tag = st.value.toFloat().withWidth (30.f).withHeight (11.f).translated (2.f, 2.f);
+            g.setColour (overridden ? kRedHot : kRedDim);
+            g.fillRect (tag);
+            g.setColour (kBg);
+            g.setFont (mono (7.5f));
+            g.drawText ("SLOT", tag, juce::Justification::centred);
+        }
+        g.setColour (overridden ? kRedHot : (dimmed ? kGrey : kInk));
         g.setFont (mono (13.f));
         g.drawText (val.toUpperCase(), st.value, juce::Justification::centred);
         for (int k = 0; k < 2; ++k)
@@ -688,10 +703,11 @@ void Crimson8Editor::drawTimeline (juce::Graphics& g, const c8::Pattern& pat)
             }
             else
             {
-                // bottom tags: octave shift and keyboard edits
+                // bottom tags: octave shift, keyboard edits, and the slot's own velocity / voicing / inversion
                 juce::String tag;
                 if (c.octShift) tag << (c.octShift > 0 ? "+" : "") << c.octShift << (narrow ? "" : " OCT");
                 if (c.addMask || c.remMask) tag << (tag.isEmpty() ? "" : " ") << (narrow ? "*" : "EDIT");
+                if (c.vel > 0 || c.voicing >= 0 || c.inversion >= 0) tag << (tag.isEmpty() ? "" : " ") << (narrow ? "S" : "SET");
                 if (tag.isNotEmpty())
                 {
                     auto tagR = tr.removeFromBottom (14.f);
@@ -762,8 +778,7 @@ Crimson8Editor::Hit Crimson8Editor::hitTest (juce::Point<int> p) const
     }
     for (int i = 0; i < (int) buttons.size(); ++i) if (buttons[(size_t) i].r.contains (p)) return { HitKind::Button, i, 0 };
     for (int i = (int) keys.size() - 1; i >= 0; --i) if (keys[(size_t) i].r.contains (p)) return { HitKind::Key, keyboardLowNote() + keys[(size_t) i].note, 0 };
-    if (octUpR.contains (p))   return { HitKind::SlotOct, 1, 0 };
-    if (octDownR.contains (p)) return { HitKind::SlotOct, -1, 0 };
+    for (int i = 0; i < 3; ++i) if (scopeR[i].contains (p)) return { HitKind::SlotOct, i, 0 };
     if (scMenuR.contains (p)) return { HitKind::ScMenu, 0, 0 };
     {
         const auto ctl = sidechainControls();
@@ -823,7 +838,17 @@ void Crimson8Editor::mouseDown (const juce::MouseEvent& e)
             else if (id == "paste" && hasClip) { p.cells[selected] = clip; proc.setPattern (p); audition (clip); }
             break;
         }
-        case HitKind::Step: step (steppers[(size_t) h.a].param, h.b); break;
+        case HitKind::Step:
+        {
+            const auto& id = steppers[(size_t) h.a].param;
+            if (slotScope && isSlotParam (id))
+            {
+                if (e.mods.isPopupMenu()) resetSlotField (id);   // right-click: this setting follows the sequence again
+                else stepSlot (id, h.b);
+            }
+            else step (id, h.b);
+            break;
+        }
         case HitKind::ScMenu: showSidechainMenu(); break;
         case HitKind::Lamp: proc.setPrinted (false); say ("LIVE AGAIN  //  NEO // REDLINE IS PLAYING THE SEQUENCE"); break;
         case HitKind::PresetPrev: stepPreset (-1); break;
@@ -850,7 +875,18 @@ void Crimson8Editor::mouseDown (const juce::MouseEvent& e)
             break;
         }
         case HitKind::Key: toggleKey (h.a); break;
-        case HitKind::SlotOct: shiftSlotOctave (h.a); break;
+        case HitKind::SlotOct:
+            if (h.a == 0) slotScope = false;
+            else if (h.a == 1) slotScope = true;
+            else
+            {
+                auto p = proc.getPattern();
+                p.cells[selected].clearOverrides();
+                proc.setPattern (p);
+                say ("SLOT RESET  //  IT FOLLOWS THE SEQUENCE AGAIN");
+                audition (p.cells[selected]);
+            }
+            break;
         case HitKind::None: break;
     }
     repaint();
@@ -945,8 +981,8 @@ void Crimson8Editor::setDivision (int m, int div)
 
 void Crimson8Editor::step (const juce::String& id, int delta)
 {
-    if (id.startsWith ("sc") && (id == "scGate" || id == "scDepth" || id == "scRelease"))
-        delta *= 5;   // percentages move in 5% steps
+    if (id == "scGate" || id == "scDepth" || id == "scRelease" || id == "velocity")
+        delta *= 5;   // percentages and velocity move in steps of 5
     auto* prm = dynamic_cast<juce::RangedAudioParameter*> (proc.params.getParameter (id));
     if (prm == nullptr) return;
     const auto range = prm->getNormalisableRange();
@@ -1014,30 +1050,29 @@ void Crimson8Editor::shiftSlotOctave (int delta)
 
 void Crimson8Editor::drawKeyboard (juce::Graphics& g, const c8::Cell& cell)
 {
-    // slot octave panel
-    sectionHeader (g, slotOctR.withHeight (26), "SLOT OCT", "", "");
+    // APPLY TO panel: do the octave / velocity / voicing / inversion controls edit the sequence or this slot?
+    sectionHeader (g, slotOctR.withHeight (26), "APPLY TO", "", "");
     {
-        auto v = slotOctR.withTrimmedTop (34).withHeight (30).toFloat();
-        g.setColour (kBg); g.fillRect (v);
-        brackets (g, v, kRed, 7.f, 2.f);
-        g.setColour (kInk);
-        g.setFont (mono (17.f));
-        const int o = cell.octShift;
-        g.drawText ((o > 0 ? "+" : "") + juce::String (o), v.withTrimmedRight (40.f), juce::Justification::centred);
-        g.setFont (jp (11.f));
-        g.setColour (kRed);
-        g.drawText (juce::String::fromUTF8 ("音域"), v.withTrimmedLeft (66.f), juce::Justification::centred);
-        for (int k = 0; k < 2; ++k)
+        const char* lbl[] = { "SEQUENCE", "SLOT", "RESET SLOT" };
+        const char* sub[] = { "全体", "選択", "" };
+        for (int i = 0; i < 3; ++i)
         {
-            auto br = (k == 0 ? octUpR : octDownR).toFloat();
-            const bool hov = hover.kind == HitKind::SlotOct && hover.a == (k == 0 ? 1 : -1);
-            g.setColour (hov ? kRed : kPanel2); g.fillRect (br);
-            g.setColour (hov ? kBg : kInk);
-            g.setFont (latin (16.f).withExtraKerningFactor (0.1f));
-            g.drawText (k == 0 ? "UP" : "DOWN", br.withTrimmedBottom (14.f), juce::Justification::centredBottom);
-            g.setFont (jp (9.f, false));
-            g.setColour (hov ? kBg : kGrey);
-            g.drawText (juce::String::fromUTF8 (k == 0 ? "上げ" : "下げ"), br.withTrimmedTop (28.f), juce::Justification::centred);
+            auto br = scopeR[i].toFloat();
+            const bool on = i < 2 && (i == 1) == slotScope;
+            const bool can = i < 2 || cell.hasOverrides();
+            const bool hov = hover.kind == HitKind::SlotOct && hover.a == i && can;
+            g.setColour (on ? kRed : (hov ? kPanel2.brighter (0.25f) : kPanel2));
+            g.fillRect (br);
+            if (i == 2) { g.setColour (can ? (hov ? kRed : kRedDim) : kGreyDim); g.drawRect (br, 1.f); }
+            g.setColour (on ? kBg : (can ? kInk : kGrey));
+            g.setFont (latin (i < 2 ? 13.f : 11.f).withExtraKerningFactor (0.1f));
+            g.drawText (lbl[i], br.withTrimmedLeft (10.f), juce::Justification::centredLeft);
+            if (*sub[i])
+            {
+                g.setFont (jp (9.f, false));
+                g.setColour (on ? kBg.withAlpha (0.75f) : kRed);
+                g.drawText (juce::String::fromUTF8 (sub[i]), br.withTrimmedRight (8.f), juce::Justification::centredRight);
+            }
         }
     }
 
@@ -1504,4 +1539,48 @@ void Crimson8Editor::drawPresetBar (juce::Graphics& g)
     tri.addTriangle (arrow.getCentreX() - 5.f, arrow.getCentreY() - 3.f, arrow.getCentreX() + 5.f, arrow.getCentreY() - 3.f, arrow.getCentreX(), arrow.getCentreY() + 4.f);
     g.setColour (kRed);
     g.fillPath (tri);
+}
+
+
+// ---------------- APPLY TO: per-slot settings ----------------
+juce::String Crimson8Editor::slotValueText (const juce::String& id, const c8::Cell& c, bool& overridden) const
+{
+    const auto s = proc.currentSettings();
+    auto* prm = dynamic_cast<juce::RangedAudioParameter*> (proc.params.getParameter (id));
+    if (id == "octave")    { overridden = c.octShift != 0; return "C" + juce::String (s.octave + c.octShift); }
+    if (id == "velocity")  { overridden = c.vel > 0;       return juce::String (c.velocity (s)); }
+    if (id == "voicing")   { overridden = c.voicing >= 0;  const int v = c.voicing >= 0 ? c.voicing : s.voicing; return prm->getText (prm->convertTo0to1 ((float) v), 32); }
+    if (id == "inversion") { overridden = c.inversion >= 0; return juce::String (c.inversion >= 0 ? c.inversion : s.inversion); }
+    return {};
+}
+
+void Crimson8Editor::stepSlot (const juce::String& id, int delta)
+{
+    auto p = proc.getPattern();
+    auto& c = p.cells[selected];
+    const auto s = proc.currentSettings();
+    if (id == "octave")
+    {
+        // the slot's octave is an offset from the sequence octave (-3..+3), kept inside the plugin's range
+        const int next = juce::jlimit (-1, 7, s.octave + c.octShift + delta);
+        c.octShift = juce::jlimit (-3, 3, next - s.octave);
+    }
+    else if (id == "velocity")  c.vel = juce::jlimit (1, 127, c.velocity (s) + delta * 5);
+    else if (id == "voicing")   c.voicing = juce::jlimit (0, 2, (c.voicing >= 0 ? c.voicing : s.voicing) + delta);
+    else if (id == "inversion") c.inversion = juce::jlimit (0, 3, (c.inversion >= 0 ? c.inversion : s.inversion) + delta);
+    proc.setPattern (p);
+    audition (c);
+}
+
+void Crimson8Editor::resetSlotField (const juce::String& id)
+{
+    auto p = proc.getPattern();
+    auto& c = p.cells[selected];
+    if (id == "octave") c.octShift = 0;
+    else if (id == "velocity") c.vel = 0;
+    else if (id == "voicing") c.voicing = -1;
+    else if (id == "inversion") c.inversion = -1;
+    proc.setPattern (p);
+    say (id.toUpperCase() + " FOLLOWS THE SEQUENCE AGAIN");
+    audition (c);
 }
