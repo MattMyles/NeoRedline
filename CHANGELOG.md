@@ -36,7 +36,11 @@ All notable changes to NEO // REDLINE. The format follows [Keep a Changelog](htt
 - **PRINTED state:** using DROP MIDI switches the plugin to standby while Logic plays, so the dropped region isn't doubled and the loop doesn't run on past it. Click the PRINTED lamp in the status block to go live again. It's an automatable parameter and is saved with the project.
 - 25 new engine tests (122 in total).
 
+### Fixed
+- The macOS installer could "update" a copy of the plugin in the build folder instead of the one in `/Library/Audio/Plug-Ins/Components`, so Logic kept the old version. The installer now always installs to the Audio Units folder.
+
 ### Changed
+- Version 1.1.0 (Audio Unit and installer), so macOS and Logic pick it up as a new version.
 - The velocity control moves in steps of 5.
 - The SLOT OCT box is gone; per-slot octave is now OCTAVE in SLOT mode. The keyboard runs the full width and shows 6 octaves (C2–C8).
 - **Space** now stops the sequence while it plays. When the sequence isn't playing, Space still holds the current chord.

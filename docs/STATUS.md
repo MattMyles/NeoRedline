@@ -34,6 +34,8 @@
 
 ## Known issues and gotchas
 
+- **Fixed 11 Dec: the installer could install into the wrong copy.** Installer packages are relocatable by default, so Installer updated the freshly built copy in `build/` instead of `/Library/Audio/Plug-Ins/Components`. `scripts/make_installer.sh` now sets `BundleIsRelocatable = false`. To check what Logic will load, look at the date of `/Library/Audio/Plug-Ins/Components/NEO REDLINE.component`.
+
 - **CI macOS job sometimes hits the 15-minute timeout.** Two runs were cancelled on 11 Dec; later runs passed unchanged. If it repeats, raise `timeout-minutes` for the macOS job in `.github/workflows/build.yml`.
 - **Dragging out of the plugin window** depends on how Logic hosts the plugin (out of process), and didn't drop reliably from the release plugin. That's why the click path through the helper exists.
 - **The helper drives Logic's UI.** It relies on Logic's Accessibility tree: track headers `Track N “name”`, regions with help text `Region starts at X bars … ends at Y`, the control-bar "Playhead Position" sliders, the File → Import → MIDI File… dialog and its Go To sheet. A Logic update could change these; check `~/Library/Logs/NEO REDLINE Helper.log` first. It only sends keys while Logic's Import dialog has keyboard focus, and it gives up after 60 seconds.
