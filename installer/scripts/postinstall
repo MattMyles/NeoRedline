@@ -1,4 +1,14 @@
 #!/bin/bash
+# Put NEO // REDLINE where Logic loads Audio Units, replacing any older copy.
+set -e
+ZIP="/Library/Application Support/Fisher Dynamics/NEO REDLINE/NEO REDLINE.component.zip"
+DEST="/Library/Audio/Plug-Ins/Components"
+mkdir -p "$DEST"
+rm -rf "$DEST/NEO REDLINE.component"
+ditto -x -k "$ZIP" "$DEST"
+chown -R root:wheel "$DEST/NEO REDLINE.component"
+chmod -R a+rX "$DEST/NEO REDLINE.component"
+xattr -dr com.apple.quarantine "$DEST/NEO REDLINE.component" 2>/dev/null || true
 # Make macOS / Logic notice the new Audio Unit right away.
 killall -9 AudioComponentRegistrar >/dev/null 2>&1 || true
 exit 0

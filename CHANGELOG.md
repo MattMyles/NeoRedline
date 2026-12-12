@@ -37,7 +37,7 @@ All notable changes to NEO // REDLINE. The format follows [Keep a Changelog](htt
 - 25 new engine tests (122 in total).
 
 ### Fixed
-- The macOS installer could "update" a copy of the plugin in the build folder instead of the one in `/Library/Audio/Plug-Ins/Components`, so Logic kept the old version. The installer now always installs to the Audio Units folder.
+- The macOS installer could "update" a copy of the plugin in the build folder instead of the one in `/Library/Audio/Plug-Ins/Components`, so Logic kept the old version. The installer now carries the plugin as a zip and unpacks it into the Audio Units folder after installing, replacing any older copy.
 
 ### Changed
 - Version 1.1.0 (Audio Unit and installer), so macOS and Logic pick it up as a new version.

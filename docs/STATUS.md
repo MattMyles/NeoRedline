@@ -34,7 +34,7 @@
 
 ## Known issues and gotchas
 
-- **Fixed 11 Dec: the installer could install into the wrong copy.** Installer packages are relocatable by default, so Installer updated the freshly built copy in `build/` instead of `/Library/Audio/Plug-Ins/Components`. `scripts/make_installer.sh` now sets `BundleIsRelocatable = false`. To check what Logic will load, look at the date of `/Library/Audio/Plug-Ins/Components/NEO REDLINE.component`.
+- **Fixed 11 Dec: the installer could install into the wrong copy.** Installer packages are relocatable by default, so Installer updated the freshly built copy in `build/` instead of `/Library/Audio/Plug-Ins/Components`. A non-relocatable package then failed with "no software found to install". The installer now ships the plugin as a zip in `/Library/Application Support/Fisher Dynamics/NEO REDLINE/`, and `installer/scripts/postinstall` unpacks it into `/Library/Audio/Plug-Ins/Components`, so Installer's bundle logic is out of the way. To check what Logic will load, look at the date of `/Library/Audio/Plug-Ins/Components/NEO REDLINE.component`.
 
 - **CI macOS job sometimes hits the 15-minute timeout.** Two runs were cancelled on 11 Dec; later runs passed unchanged. If it repeats, raise `timeout-minutes` for the macOS job in `.github/workflows/build.yml`.
 - **Dragging out of the plugin window** depends on how Logic hosts the plugin (out of process), and didn't drop reliably from the release plugin. That's why the click path through the helper exists.
