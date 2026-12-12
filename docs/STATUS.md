@@ -16,7 +16,7 @@
 | Space stops the sequence preview; ⌃ Space (or ⇧ Space) restarts it from the top | n/a | ✅ | not yet |
 | DROP MIDI **drag** onto the timeline | ✅ (export) | ✅ | ✅ worked from the DEV build; unreliable from some plugin windows |
 | DROP MIDI **click** via NEO REDLINE Helper (playhead, or after an existing region) | n/a | ✅ | ✅ dropped on Inst 1 at bar 1, 11 Dec 12:36 |
-| PRINTED standby after DROP MIDI; always-visible LIVE / PRINTED switch next to SAVE (12 Dec) | ✅ | ✅ | not yet |
+| ON TIMELINE standby (was PRINTED) after DROP MIDI or a live recording; any edit wakes it; REC shown while Logic records (12 Dec) | ✅ | pending | not yet. REC detection depends on Logic answering `transportStateProc2` |
 | APPLY TO: SEQUENCE / SLOT / ↺ (octave, velocity, voicing, inversion per slot) | ✅ | ✅ | not yet |
 | Full-width 6-octave keyboard (SLOT OCT box removed) | n/a | ✅ | not yet |
 | OUTPUT column: MIX (wet/dry), LEVEL (VIA VEL/CC7/CC11), CHANNEL; window 1280×900 | ✅ (mix maths) | ✅ (MIX/LEVEL commit); VIA switch commit `748366c` was running at handoff | MIX and the faders seen by Matt; LEVEL via CC7 did nothing on Massive X, which led to VIA VEL. VIA VEL not yet tried |
@@ -40,8 +40,9 @@
   - CC7 and CC11 only work on instruments that respond to them. Massive X, Serum and Vital ignore them unless MIDI-learned.
   - Matt doesn't want a companion audio plugin (12 Dec): NEO stays a single MIDI FX plugin. For a pure volume change, use Logic's channel fader.
 - **Plugin settings "not changing" when switching tracks** is Logic's plugin-window **Link** button (the chain icon at the top right of the plugin window), not a bug. With Link off, the window stays on the track it was opened from. Turned on for Matt on 11 Dec, and confirmed working.
-- **Recording with R:** Logic never records MIDI FX output by default. The user picks **Record MIDI to Track Here** on NEO's slot once per track, presses R, then sets NEO to PRINTED so the region doesn't double. Matt expected R to just work. A virtual MIDI port, which would let R record NEO directly, was offered on 12 Dec. Not built: unclear whether Logic's sandboxed plugin host allows it, and it needs loop protection.
-- **Looping:** the sequence already loops for as long as Logic (or the ⌃ Space preview) plays. It only stops when it's PRINTED (after DROP MIDI, or set with the LIVE / PRINTED switch) or when Logic stops. A "play once" mode was offered on 12 Dec but not requested.
+- **Recording with R:** Logic never records MIDI FX output by default. The user picks **Record MIDI to Track Here** on NEO's slot once per track, then presses R. NEO detects the end of the recording (if it played notes into it) and goes quiet (ON TIMELINE). The detection needs `cmake/patch_juce.cmake`, which is applied at configure time to the local or fetched JUCE. If Logic doesn't report recording, REC never lights and the user clicks ON TIMELINE by hand. A virtual MIDI port was offered on 12 Dec but not built: it's unclear whether Logic's sandboxed host allows it, and it needs loop protection.
+- **The flow is "build it, drop it, or record it live"** (Matt, 12 Dec). Keep it that simple; no extra switches. The parameter is still called `printed` internally, for saved-state compatibility.
+- **Looping:** the sequence already loops for as long as Logic (or the ⌃ Space preview) plays. It only stops when it's PRINTED (ON TIMELINE, after DROP MIDI or a live recording) or when Logic stops. A "play once" mode was offered on 12 Dec but not requested.
 
 - **Fixed 11 Dec: the installer could install into the wrong copy.** Installer packages are relocatable by default, so Installer updated the freshly built copy in `build/` instead of `/Library/Audio/Plug-Ins/Components`. A non-relocatable package then failed with "no software found to install". The installer now ships the plugin as a zip in `/Library/Application Support/Fisher Dynamics/NEO REDLINE/`, and `installer/scripts/postinstall` unpacks it into `/Library/Audio/Plug-Ins/Components`, so Installer's bundle logic is out of the way. To check what Logic will load, look at the date of `/Library/Audio/Plug-Ins/Components/NEO REDLINE.component`.
 

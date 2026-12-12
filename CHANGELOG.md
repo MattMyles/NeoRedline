@@ -43,7 +43,9 @@ All notable changes to NEO // REDLINE. The format follows [Keep a Changelog](htt
   - Slots with their own velocity, voicing or inversion are tagged SET on the timeline.
   - Per-slot settings are saved with the project, in `.nrseq` files, and in MIDI exports.
 - **One-click DROP MIDI** using the new **NEO REDLINE Helper** app: the region lands on the selected track at the playhead, or right after a region that's in the way. Dragging the handle still works.
-- **PRINTED state:** using DROP MIDI switches the plugin to standby while Logic plays, so the dropped region isn't doubled and the loop doesn't run on past it. A **LIVE / PRINTED** switch next to SAVE is always visible; click it to switch either way (for example, to PRINTED after recording with Record MIDI to Track Here). The status block also shows PRINTED. It's an automatable parameter and is saved with the project.
+- **ON TIMELINE state:** using DROP MIDI switches the plugin to standby while Logic plays, so the dropped region isn't doubled and the loop doesn't run on past it. The status box shows **ON TIMELINE** (formerly PRINTED). Any edit in NEO wakes it again, as does clicking ON TIMELINE.
+- **Record it live:** NEO reads Logic's recording state, shows **REC** in the status box, and goes quiet (ON TIMELINE) when a recording it played into stops. This needs a small build-time patch to JUCE's AUv2 wrapper (`cmake/patch_juce.cmake`), which asks the host for `transportStateProc2` and reports `isRecording`.
+- The **?** guide is laid out as 1 Build it / 2 Drop it / 3 Record it live. It's an automatable parameter and is saved with the project.
 - 25 new engine tests (122 in total).
 
 ### Fixed
