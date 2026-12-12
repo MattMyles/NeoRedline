@@ -40,6 +40,7 @@ The project started as an attempt to transcribe a short Logic Pro bounce (`hello
 |---|---|
 | 00:05 | OUTPUT column on the right edge (window now 1280×900): MIX (wet/dry) and LEVEL faders, plus CHANNEL moved there. Matt picked this placement from three options. |
 | 00:07 | Matt asked for a loop button. The sequence already loops while Logic plays; it stops only when PRINTED. A "play once" mode was offered but not requested. |
+| 00:5x | R didn't record NEO's chords: Logic only records MIDI FX output with Record MIDI to Track Here. Explained the steps, and offered a virtual MIDI port (not built). Matt couldn't find PRINTED: it only appeared after DROP MIDI and couldn't be switched on manually, so an always-visible LIVE / PRINTED switch was added next to SAVE. |
 | 00:13 | LEVEL did nothing on Massive X, which ignores CC7. Added the VIA switch under LEVEL: VEL (velocity, default), CC7, CC11. Matt declined a companion audio plugin. |
 
 ## Key decisions

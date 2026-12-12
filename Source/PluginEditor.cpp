@@ -309,6 +309,8 @@ void Crimson8Editor::resized()
         row.removeFromRight (6);
         const int w[3] = { 64, 64, 104 };
         for (int i = 2; i >= 0; --i) { seqBtnR[i] = row.removeFromRight (w[i]); row.removeFromRight (5); }
+        row.removeFromRight (7);
+        liveR = row.removeFromRight (96);   // LIVE / PRINTED switch, always visible
     }
 
     // timeline
@@ -854,6 +856,7 @@ Crimson8Editor::Hit Crimson8Editor::hitTest (juce::Point<int> p) const
     if (presetNextR.contains (p)) return { HitKind::PresetNext, 0, 0 };
     if (presetNameR.contains (p)) return { HitKind::PresetMenu, 0, 0 };
     if (infoR.contains (p)) return { HitKind::DropInfo, 0, 0 };
+    if (liveR.contains (p)) return { HitKind::LiveSwitch, 0, 0 };
     if (levelModeR.contains (p)) return { HitKind::LevelMode, 0, 0 };
     for (int i = 0; i < 2; ++i) if (faderR[i].expanded (14, 8).contains (p)) return { HitKind::Fader, i, 0 };
     if (dragR.contains (p)) return { HitKind::DragMidi, 0, 0 };
@@ -980,6 +983,11 @@ void Crimson8Editor::mouseDown (const juce::MouseEvent& e)
         case HitKind::Transition:
             if (e.getNumberOfClicks() < 2) say ("DOUBLE-CLICK A DIAMOND TO SET THE TRANSITION INTO THAT SLOT");
             break;
+        case HitKind::LiveSwitch:
+            if (proc.isPrinted()) { proc.setPrinted (false); say ("LIVE  //  NEO // REDLINE IS PLAYING THE SEQUENCE"); }
+            else { proc.setPrinted (true); say ("PRINTED  //  STANDBY - RECORDED OR DROPPED REGIONS PLAY WITHOUT DOUBLING"); }
+            repaint();
+            break;
         case HitKind::Lamp: proc.setPrinted (false); say ("LIVE AGAIN  //  NEO // REDLINE IS PLAYING THE SEQUENCE"); break;
         case HitKind::PresetPrev: stepPreset (-1); break;
         case HitKind::PresetNext: stepPreset (1); break;
@@ -1029,7 +1037,7 @@ void Crimson8Editor::mouseDrag (const juce::MouseEvent& e)
     dragArmed = false;
     // the region will play the chords from now on: stop generating so they don't double or loop on
     proc.setPrinted (true);
-    say ("DROPPED  //  PLUGIN IS NOW PRINTED - CLICK THE LAMP TO GO LIVE");
+    say ("DROPPED  //  PLUGIN IS NOW PRINTED - CLICK PRINTED TO GO LIVE");
     juce::DragAndDropContainer::performExternalDragDropOfFiles ({ dragFile.getFullPathName() }, false, this);
 }
 
@@ -1511,7 +1519,26 @@ void Crimson8Editor::exportMidiAs()
 void Crimson8Editor::drawSequenceTools (juce::Graphics& g)
 {
     // hint, or a short status message after saving / exporting
-    auto hintR = juce::Rectangle<int> (timelineR.getX() + 230, timelineR.getY(), seqBtnR[0].getX() - timelineR.getX() - 240, 26);
+    auto hintR = juce::Rectangle<int> (timelineR.getX() + 230, timelineR.getY(), liveR.getX() - timelineR.getX() - 240, 26);
+
+    // LIVE / PRINTED switch: LIVE = NEO plays the sequence; PRINTED = standby, so a recorded or dropped region doesn't double
+    {
+        auto lr = liveR.toFloat();
+        const bool pr = proc.isPrinted();
+        const bool lh = hover.kind == HitKind::LiveSwitch;
+        g.setColour (pr ? (lh ? kRedHot : kInk) : (lh ? kPanel2.brighter (0.25f) : kPanel2));
+        g.fillRect (lr);
+        g.setColour (pr ? kInk : (lh ? kRed : kGreyDim));
+        g.drawRect (lr, 1.f);
+        if (! pr)
+        {
+            g.setColour (kRed);
+            g.fillEllipse (lr.getX() + 10.f, lr.getCentreY() - 4.f, 8.f, 8.f);
+        }
+        g.setColour (pr ? kBg : kInk);
+        g.setFont (latin (12.f).withExtraKerningFactor (0.1f));
+        g.drawText (pr ? "PRINTED" : "LIVE", pr ? lr : lr.withTrimmedLeft (14.f), juce::Justification::centred);
+    }
     const bool showToast = toast.isNotEmpty() && juce::Time::getMillisecondCounter() < toastUntil;
     g.setFont (mono (10.f));
     g.setColour (showToast ? kRedHot : kGrey);
@@ -1905,7 +1932,7 @@ struct DropInfoPanel : juce::Component
         };
         heading ("DROP MIDI", "書き出し");
         line ("CLICK: puts this sequence on the SELECTED track at the PLAYHEAD as a normal MIDI region. If a region is already there, it goes straight after it.", 28);
-        line ("It plays through that track's instrument and effects. The plugin then switches to PRINTED so it doesn't play on top. Click the PRINTED lamp to make it live again.", 40);
+        line ("It plays through that track's instrument and effects. The plugin then switches to PRINTED so it doesn't play on top. Click PRINTED (next to SAVE) to make it live again.", 40);
         line ("Includes chords, keyboard edits, per-slot settings, transitions, gate rhythms and pump curves. Trigger mode drops as held chords.", 28);
         line ("Uses NEO REDLINE Helper, which drives Logic's own menus. Allow it once in System Settings > Privacy & Security > Accessibility. Leave the mouse and keyboard alone for the few seconds it takes.", 40);
         line ("DRAG: you can also drag the handle onto any track and bar.", 14);

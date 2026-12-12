@@ -27,7 +27,7 @@ public:
 private:
     void timerCallback() override;
 
-    enum class HitKind { None, Root, Chord, Cell, Division, Button, Step, Key, SlotOct, PlayChord, PlaySeq, ScMenu, ScStep, SeqFile, DragMidi, PresetPrev, PresetNext, PresetMenu, Lamp, Transition, DropInfo, Fader, LevelMode };
+    enum class HitKind { None, Root, Chord, Cell, Division, Button, Step, Key, SlotOct, PlayChord, PlaySeq, ScMenu, ScStep, SeqFile, DragMidi, PresetPrev, PresetNext, PresetMenu, Lamp, Transition, DropInfo, Fader, LevelMode, LiveSwitch };
     struct Hit { HitKind kind = HitKind::None; int a = 0; int b = 0; };
     Hit hitTest (juce::Point<int>) const;
 
@@ -90,7 +90,7 @@ private:
     std::unique_ptr<juce::LookAndFeel> menuLook;
 
     // sequence files and MIDI export
-    juce::Rectangle<int> seqBtnR[3], dragR, infoR;
+    juce::Rectangle<int> seqBtnR[3], dragR, infoR, liveR;
     // OUTPUT column: MIX and LEVEL faders (and CHANNEL)
     juce::Rectangle<int> outputR, faderR[2], levelModeR;
     int draggingFader = -1;
