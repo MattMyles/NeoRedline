@@ -19,7 +19,7 @@
 | PRINTED standby after DROP MIDI (click the lamp to go live) | ✅ | ✅ | not yet |
 | APPLY TO: SEQUENCE / SLOT / ↺ (octave, velocity, voicing, inversion per slot) | ✅ | ✅ | not yet |
 | Full-width 6-octave keyboard (SLOT OCT box removed) | n/a | ✅ | not yet |
-| OUTPUT column: MIX (wet/dry), LEVEL (CC7), CHANNEL | ✅ (mix maths) | pending | not yet |
+| OUTPUT column: MIX (wet/dry), LEVEL (VIA VEL/CC7/CC11), CHANNEL | ✅ (mix maths) | pending | not yet |
 | Transitions: CUT, GLITCH, SLIDE, FADE, STRUM, TAPE STOP (double-click the diamond) | ✅ | ✅ | not yet |
 | "?" info popup next to DROP MIDI | n/a | ✅ | not yet |
 
@@ -33,7 +33,9 @@
 4. Cut release v1.1.0 once Matt is happy: move CHANGELOG "Unreleased" to `[1.1.0]`, then publish a GitHub release tagged `v1.1.0` on `main`.
 5. Other ideas are listed in `ROADMAP.md`.
 
-## Known issues and gotchas
+## Known issues
+
+- NEO only outputs MIDI, so LEVEL can't change audio volume directly. VEL mode also makes some sounds darker, and it does nothing on patches with velocity turned off (organs, some pads). Matt doesn't want a companion audio plugin (12 Dec): NEO stays a single MIDI FX plugin. For a pure volume change, use Logic's channel fader. and gotchas
 
 - **Fixed 11 Dec: the installer could install into the wrong copy.** Installer packages are relocatable by default, so Installer updated the freshly built copy in `build/` instead of `/Library/Audio/Plug-Ins/Components`. A non-relocatable package then failed with "no software found to install". The installer now ships the plugin as a zip in `/Library/Application Support/Fisher Dynamics/NEO REDLINE/`, and `installer/scripts/postinstall` unpacks it into `/Library/Audio/Plug-Ins/Components`, so Installer's bundle logic is out of the way. To check what Logic will load, look at the date of `/Library/Audio/Plug-Ins/Components/NEO REDLINE.component`.
 

@@ -167,7 +167,8 @@ void Crimson8Editor::resized()
         // two tall faders, MIX above LEVEL, with CHANNEL at the bottom
         const int fw = 26, cx = outputR.getCentreX();
         faderR[0] = { cx - fw / 2, outputR.getY() + 80, fw, 120 };
-        faderR[1] = { cx - fw / 2, outputR.getY() + 250, fw, 104 };
+        faderR[1] = { cx - fw / 2, outputR.getY() + 250, fw, 74 };
+        levelModeR = { outputR.getX() + 8, faderR[1].getBottom() + 7, outputR.getWidth() - 16, 18 };
     }
     keyboardR = { 24, 534, W - 48, 118 };
     timelineR = { 24, 672, W - 48, 210 };
@@ -853,6 +854,7 @@ Crimson8Editor::Hit Crimson8Editor::hitTest (juce::Point<int> p) const
     if (presetNextR.contains (p)) return { HitKind::PresetNext, 0, 0 };
     if (presetNameR.contains (p)) return { HitKind::PresetMenu, 0, 0 };
     if (infoR.contains (p)) return { HitKind::DropInfo, 0, 0 };
+    if (levelModeR.contains (p)) return { HitKind::LevelMode, 0, 0 };
     for (int i = 0; i < 2; ++i) if (faderR[i].expanded (14, 8).contains (p)) return { HitKind::Fader, i, 0 };
     if (dragR.contains (p)) return { HitKind::DragMidi, 0, 0 };
     for (int i = 0; i < 3; ++i) if (seqBtnR[i].contains (p)) return { HitKind::SeqFile, i, 0 };
@@ -947,6 +949,20 @@ void Crimson8Editor::mouseDown (const juce::MouseEvent& e)
         }
         case HitKind::ScMenu: showSidechainMenu(); break;
         case HitKind::DropInfo: showDropInfo(); break;
+        case HitKind::LevelMode:
+        {
+            // VEL -> CC7 -> CC11 -> VEL (right-click goes backwards)
+            auto* prm = proc.params.getParameter ("levelMode");
+            const int cur = (int) proc.params.getRawParameterValue ("levelMode")->load();
+            const int nxt = (cur + (e.mods.isPopupMenu() ? 2 : 1)) % 3;
+            prm->beginChangeGesture(); prm->setValueNotifyingHost (prm->convertTo0to1 ((float) nxt)); prm->endChangeGesture();
+            const char* tips[] = { "LEVEL VIA VELOCITY - WORKS WITH ANY VELOCITY-SENSITIVE SOUND",
+                                   "LEVEL VIA CC7 VOLUME - ONLY IF THE INSTRUMENT RESPONDS TO CC7",
+                                   "LEVEL VIA CC11 EXPRESSION - ONLY IF THE INSTRUMENT RESPONDS TO CC11" };
+            say (tips[nxt]);
+            repaint();
+            break;
+        }
         case HitKind::Fader:
         {
             auto* prm = proc.params.getParameter (h.a == 0 ? "mix" : "level");
@@ -2058,6 +2074,17 @@ void Crimson8Editor::drawOutput (juce::Graphics& g)
         else
         {
             hazard (g, juce::Rectangle<float> (r.getX() + 1.f, yv, r.getWidth() - 2.f, r.getBottom() - yv - 1.f), kRed, kRedDim, 6.f);
+        }
+        if (i == 1)
+        {
+            // what LEVEL drives: click to cycle
+            const int lm = (int) proc.params.getRawParameterValue ("levelMode")->load();
+            const bool mh = hover.kind == HitKind::LevelMode;
+            auto mr = levelModeR.toFloat();
+            g.setColour (mh ? kRed : kPanel2); g.fillRect (mr);
+            g.setColour (kRedDim); g.drawRect (mr, 1.f);
+            g.setColour (mh ? kBg : kInk); g.setFont (mono (9.f));
+            g.drawText (lm == 0 ? "VIA VEL" : lm == 1 ? "VIA CC7" : "VIA CC11", mr, juce::Justification::centred);
         }
         // thumb
         g.setColour (kInk);

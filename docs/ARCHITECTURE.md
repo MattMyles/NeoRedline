@@ -54,7 +54,8 @@ The processor runs its own ppq clock when the sequence preview (⌃ Space) is on
 | `inversion` | 0–3 | |
 | `channel` | 1–16 | output MIDI channel |
 | `mix` | 0–100 | wet/dry: 50 = both full; below 50 the chords fade (velocity), above 50 the incoming notes fade |
-| `level` | 0–100 % | output volume as CC7; only sent once moved from 100 %. Combined with Pump on CC7 |
+| `level` | 0–100 % | output level, sent the way `levelMode` says |
+| `levelMode` | Velocity / CC7 / CC11 | how LEVEL reaches the instrument. Velocity (default) scales every note-on, dry and wet, and works on almost any instrument. CC7/CC11 are sent only once moved from 100 % and combine with Pump on the same CC. Switching away from a CC sends 127 on it so nothing stays quiet |
 | `scMode` | Off / Gate / Pump (CC11) / Pump (CC7) / Trigger | sidechain mode (the dropdown) |
 | `scRate` | 1/4. … 1/32 (10 steps) | grid for gate and pump |
 | `scGate` | 5–100 % | gate: how much of each step sounds |

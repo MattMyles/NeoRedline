@@ -20,7 +20,11 @@ All notable changes to NEO // REDLINE. The format follows [Keep a Changelog](htt
   Pick them from **LOAD → DEMO SEQUENCES**, or from Logic's plug-in settings menu. They also ship as `.nrseq` files in `presets/`.
 - **OUTPUT column** (right edge, window now 1280 px wide):
   - **MIX** (wet/dry) balances NEO's chords against the notes coming into the plugin. In the middle you get both at full; toward the ends each side's velocity fades out.
-  - **LEVEL** sets output volume via MIDI CC7.
+  - **LEVEL** sets output level. A **VIA** switch under it picks the method:
+    - **VEL** (default) scales note velocity, so it works on almost any instrument.
+    - **CC7** sends volume.
+    - **CC11** sends expression.
+    - Many synths (Massive X, Serum, Vital) ignore CC7/CC11 unless you MIDI-learn them, which is why VEL is the default.
   - Double-click either fader to reset it.
   - CHANNEL moves here.
   - Both apply to DROP MIDI too.

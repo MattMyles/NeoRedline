@@ -110,7 +110,7 @@ private:
     std::atomic<bool> internalPlay { false };
     std::atomic<bool> internalRestart { false };
     int currentProgram = 0;
-    int lastLevelSent = -1;   // CC7 we last sent for LEVEL (-1 = never)
+    int lastLevelSent = -1, lastLevelCC = -1;   // CC7 we last sent for LEVEL (-1 = never)
     bool internalRunning = false;
     double internalPpq = 0.0;
     int previewSeen = 0;
