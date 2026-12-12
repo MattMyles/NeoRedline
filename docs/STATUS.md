@@ -19,10 +19,11 @@
 | PRINTED standby after DROP MIDI (click the lamp to go live) | ✅ | ✅ | not yet |
 | APPLY TO: SEQUENCE / SLOT / ↺ (octave, velocity, voicing, inversion per slot) | ✅ | ✅ | not yet |
 | Full-width 6-octave keyboard (SLOT OCT box removed) | n/a | ✅ | not yet |
+| OUTPUT column: MIX (wet/dry), LEVEL (CC7), CHANNEL | ✅ (mix maths) | pending | not yet |
 | Transitions: CUT, GLITCH, SLIDE, FADE, STRUM, TAPE STOP (double-click the diamond) | ✅ | ✅ | not yet |
 | "?" info popup next to DROP MIDI | n/a | ✅ | not yet |
 
-"Verified in Logic" means seen working in Matt's Logic, not just compiled. The latest plugin build on his Mac is from 11 Dec ~12:35 (before APPLY TO and transitions). He needs to run `build.command` and restart Logic to get the rest.
+"Verified in Logic" means seen working in Matt's Logic, not just compiled. Installed on his Mac at the time of writing: 1.1.0 from 11 Dec 23:5x (APPLY TO, transitions, ? guide). It doesn't have the OUTPUT column yet. To update: run `build.command`, then restart Logic.
 
 ## Next steps
 

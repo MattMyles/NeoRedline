@@ -20,7 +20,7 @@ Crimson8Editor ──writes──► SharedPattern ──reads──► Crimson8
 | `Source/ChordTable.h` | The 52 chord types (name, family, intervals); note naming in Logic numbering; `chordNotes()`, which applies inversion → voicing → keyboard removals → additions, then sorts, removes duplicates and clamps to 0–127. |
 | `Source/SeqEngine.h` | `Cell`, `Pattern`, `SharedPattern`, `Settings`, `Transport`, `NoteEvent`, `Engine`. |
 | `Source/PluginProcessor.*` | Parameters (APVTS), playhead reading, the internal preview clock, MIDI assembly, state save/load, and UI/diagnostic atomics. |
-| `Source/PluginEditor.*` | One custom-painted 1180×900 component. Hit-testing, layout and drawing are all hand-written. |
+| `Source/PluginEditor.*` | One custom-painted 1280×900 component. Hit-testing, layout and drawing are all hand-written. |
 | `tests/engine_test.cpp` | Engine and chord unit tests (97 checks). |
 | `tools/Snapshot.cpp` | Renders the editor to PNG with no host (`-DC8_SNAPSHOT=ON`). |
 
@@ -53,6 +53,8 @@ The processor runs its own ppq clock when the sequence preview (⌃ Space) is on
 | `voicing` | Close / Spread / Bass+ | |
 | `inversion` | 0–3 | |
 | `channel` | 1–16 | output MIDI channel |
+| `mix` | 0–100 | wet/dry: 50 = both full; below 50 the chords fade (velocity), above 50 the incoming notes fade |
+| `level` | 0–100 % | output volume as CC7; only sent once moved from 100 %. Combined with Pump on CC7 |
 | `scMode` | Off / Gate / Pump (CC11) / Pump (CC7) / Trigger | sidechain mode (the dropdown) |
 | `scRate` | 1/4. … 1/32 (10 steps) | grid for gate and pump |
 | `scGate` | 5–100 % | gate: how much of each step sounds |

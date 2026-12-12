@@ -130,7 +130,7 @@ const char* kRootJp[] = { "ハ", "嬰ハ", "ニ", "嬰ニ", "ホ", "ヘ", "嬰�
 Crimson8Editor::Crimson8Editor (Crimson8Processor& p) : AudioProcessorEditor (p), proc (p)
 {
     familyOrder = { "TRIAD", "6TH", "7TH", "ADD", "9TH", "11TH", "13TH" };
-    setSize (1180, 900);
+    setSize (1280, 900);
     setWantsKeyboardFocus (true);
     // 10% transparency: Logic's window background shows through slightly
     setOpaque (false);
@@ -161,7 +161,14 @@ void Crimson8Editor::resized()
     rootsR    = { 24, 114, 120, 404 };
     chordsR   = { 160, 114, 676, 354 };
     sidechainR = { 160, 476, 676, 46 };
-    readoutR  = { 852, 114, W - 852 - 24, 404 };
+    readoutR  = { 852, 114, 304, 404 };
+    outputR   = { readoutR.getRight() + 12, 114, W - readoutR.getRight() - 12 - 24, 404 };
+    {
+        // two tall faders, MIX above LEVEL, with CHANNEL at the bottom
+        const int fw = 26, cx = outputR.getCentreX();
+        faderR[0] = { cx - fw / 2, outputR.getY() + 80, fw, 120 };
+        faderR[1] = { cx - fw / 2, outputR.getY() + 250, fw, 104 };
+    }
     keyboardR = { 24, 534, W - 48, 118 };
     timelineR = { 24, 672, W - 48, 210 };
     {
@@ -266,6 +273,19 @@ void Crimson8Editor::resized()
         int y = btnRow.getBottom() + 14;
         for (int i = 0; i < 6; ++i)
         {
+            if (i == 5)
+            {
+                // CHANNEL lives at the bottom of the OUTPUT column
+                Stepper s;
+                s.param = pids[i]; s.label = plb[i]; s.jp = juce::String::fromUTF8 (pjp[i]);
+                auto row = juce::Rectangle<int> (outputR.getX() + 4, outputR.getBottom() - 30, outputR.getWidth() - 8, 26);
+                s.minus = row.removeFromLeft (22);
+                s.plus  = row.removeFromRight (22);
+                row.reduce (2, 0);
+                s.value = row;
+                steppers.push_back (s);
+                continue;
+            }
             juce::Rectangle<int> row (r.getX(), y, r.getWidth(), 30);
             Stepper s;
             s.param = pids[i]; s.label = plb[i]; s.jp = juce::String::fromUTF8 (pjp[i]);
@@ -321,6 +341,7 @@ void Crimson8Editor::paint (juce::Graphics& g)
     drawRoots (g, cell);
     drawChords (g, cell);
     drawSidechain (g);
+    drawOutput (g);
     drawReadout (g, pat);
     drawKeyboard (g, cell);
     drawTimeline (g, pat);
@@ -634,6 +655,26 @@ void Crimson8Editor::drawReadout (juce::Graphics& g, const c8::Pattern& pat)
 
     for (auto& st : steppers)
     {
+        if (st.param == "channel")
+        {
+            // compact: label above, [-] n [+]
+            g.setColour (kInk);
+            g.setFont (latin (10.f).withExtraKerningFactor (0.1f));
+            g.drawText ("CHANNEL", st.value.withY (st.value.getY() - 16).withHeight (14).expanded (30, 0), juce::Justification::centred);
+            g.setColour (kBg); g.fillRect (st.value.toFloat());
+            g.setColour (kRedDim); g.drawRect (st.value.toFloat(), 1.f);
+            g.setColour (slotScope ? kGrey : kInk); g.setFont (mono (12.f));
+            g.drawText (proc.params.getParameter ("channel")->getCurrentValueAsText(), st.value, juce::Justification::centred);
+            for (int k = 0; k < 2; ++k)
+            {
+                auto br = (k == 0 ? st.minus : st.plus).toFloat();
+                const bool hov = hover.kind == HitKind::Step && &steppers[(size_t) hover.a] == &st && hover.b == (k == 0 ? -1 : 1);
+                g.setColour (hov ? kRed : kPanel2); g.fillRect (br);
+                g.setColour (hov ? kBg : kInk); g.setFont (latin (15.f));
+                g.drawText (k == 0 ? "-" : "+", br, juce::Justification::centred);
+            }
+            continue;
+        }
         auto row = juce::Rectangle<float> (readoutR.getX(), (float) st.value.getY(), (float) (st.minus.getX() - readoutR.getX()), 30.f);
         g.setColour (kInk);
         g.setFont (latin (13.f).withExtraKerningFactor (0.1f));
@@ -812,6 +853,7 @@ Crimson8Editor::Hit Crimson8Editor::hitTest (juce::Point<int> p) const
     if (presetNextR.contains (p)) return { HitKind::PresetNext, 0, 0 };
     if (presetNameR.contains (p)) return { HitKind::PresetMenu, 0, 0 };
     if (infoR.contains (p)) return { HitKind::DropInfo, 0, 0 };
+    for (int i = 0; i < 2; ++i) if (faderR[i].expanded (14, 8).contains (p)) return { HitKind::Fader, i, 0 };
     if (dragR.contains (p)) return { HitKind::DragMidi, 0, 0 };
     for (int i = 0; i < 3; ++i) if (seqBtnR[i].contains (p)) return { HitKind::SeqFile, i, 0 };
     for (int i = 0; i < 12; ++i) if (rootRects[(size_t) i].contains (p)) return { HitKind::Root, i, 0 };
@@ -905,6 +947,20 @@ void Crimson8Editor::mouseDown (const juce::MouseEvent& e)
         }
         case HitKind::ScMenu: showSidechainMenu(); break;
         case HitKind::DropInfo: showDropInfo(); break;
+        case HitKind::Fader:
+        {
+            auto* prm = proc.params.getParameter (h.a == 0 ? "mix" : "level");
+            if (e.getNumberOfClicks() >= 2 || e.mods.isAltDown())
+            {
+                // double-click (or option-click) resets: MIX to 50 (both), LEVEL to 100
+                prm->beginChangeGesture(); prm->setValueNotifyingHost (prm->getDefaultValue()); prm->endChangeGesture();
+                break;
+            }
+            draggingFader = h.a;
+            prm->beginChangeGesture();
+            setFaderFromY (h.a, e.getPosition().y);
+            break;
+        }
         case HitKind::Transition:
             if (e.getNumberOfClicks() < 2) say ("DOUBLE-CLICK A DIAMOND TO SET THE TRANSITION INTO THAT SLOT");
             break;
@@ -952,6 +1008,7 @@ void Crimson8Editor::mouseDown (const juce::MouseEvent& e)
 
 void Crimson8Editor::mouseDrag (const juce::MouseEvent& e)
 {
+    if (draggingFader >= 0) { setFaderFromY (draggingFader, e.getPosition().y); return; }
     if (! dragArmed || e.getDistanceFromDragStart() < 5) return;
     dragArmed = false;
     // the region will play the chords from now on: stop generating so they don't double or loop on
@@ -962,6 +1019,12 @@ void Crimson8Editor::mouseDrag (const juce::MouseEvent& e)
 
 void Crimson8Editor::mouseUp (const juce::MouseEvent&)
 {
+    if (draggingFader >= 0)
+    {
+        proc.params.getParameter (draggingFader == 0 ? "mix" : "level")->endChangeGesture();
+        draggingFader = -1;
+        return;
+    }
     // DROP MIDI clicked (not dragged): the helper places it at the playhead on the selected track
     if (! dragArmed) return;
     dragArmed = false;
@@ -1932,4 +1995,74 @@ void Crimson8Editor::showTransitionPopup (int cell, juce::Point<float> at)
     };
     auto* w = new Watch(); w->ed = safe;
     box.addComponentListener (w);
+}
+
+
+// ---------------- OUTPUT column ----------------
+void Crimson8Editor::setFaderFromY (int which, int y)
+{
+    const auto r = faderR[which];
+    const float x = juce::jlimit (0.f, 1.f, (float) (r.getBottom() - y) / (float) r.getHeight());
+    auto* prm = proc.params.getParameter (which == 0 ? "mix" : "level");
+    prm->setValueNotifyingHost (x);   // both run 0..100, so the fader position is the normalised value
+    repaint();
+}
+
+void Crimson8Editor::drawOutput (juce::Graphics& g)
+{
+    // section header, narrow: just the title bar and the red rail
+    auto hr = outputR.withHeight (26).toFloat();
+    g.setColour (kRed); g.fillRect (hr.withWidth (5.f));
+    g.setColour (kInk); g.setFont (latin (15.f).withExtraKerningFactor (0.1f));
+    g.drawText ("OUTPUT", hr.withTrimmedLeft (10.f), juce::Justification::centredLeft);
+    g.setColour (kGreyDim); g.drawLine (hr.getX(), hr.getBottom(), hr.getRight(), hr.getBottom(), 1.f);
+    g.setColour (kRed); g.setFont (jp (9.f));
+    g.drawText (juce::String::fromUTF8 ("出力"), outputR.withY (outputR.getY() + 28).withHeight (14), juce::Justification::centred);
+
+    const int mix = (int) proc.params.getRawParameterValue ("mix")->load();
+    const int level = (int) proc.params.getRawParameterValue ("level")->load();
+    for (int i = 0; i < 2; ++i)
+    {
+        const auto r = faderR[i].toFloat();
+        const bool hov = (hover.kind == HitKind::Fader && hover.a == i) || draggingFader == i;
+        const float v = (i == 0 ? mix : level) / 100.f;
+
+        // label + value above the fader
+        g.setColour (kInk); g.setFont (latin (12.f).withExtraKerningFactor (0.12f));
+        g.drawText (i == 0 ? "MIX" : "LEVEL", juce::Rectangle<float> ((float) outputR.getX(), r.getY() - 30.f, (float) outputR.getWidth(), 14.f), juce::Justification::centred);
+        juce::String val = i == 0 ? (mix == 50 ? juce::String ("BOTH") : (mix > 50 ? "WET " + juce::String (100 - (100 - mix) * 2) : "DRY " + juce::String (100 - mix * 2)))
+                                  : juce::String (level) + "%";
+        if (i == 0 && mix > 50) val = "WET " + juce::String ((mix - 50) * 2) + "%";
+        if (i == 0 && mix < 50) val = "DRY " + juce::String ((50 - mix) * 2) + "%";
+        g.setColour (hov ? kRedHot : kRed); g.setFont (mono (9.5f));
+        g.drawText (val, juce::Rectangle<float> ((float) outputR.getX(), r.getY() - 16.f, (float) outputR.getWidth(), 12.f), juce::Justification::centred);
+
+        // track
+        g.setColour (kBg); g.fillRect (r);
+        g.setColour (hov ? kRed : kRedDim); g.drawRect (r, 1.f);
+        // tick marks
+        g.setColour (kGreyDim);
+        for (int k = 1; k < 10; ++k) { const float ty = r.getBottom() - r.getHeight() * k / 10.f; g.drawLine (r.getX() + 3.f, ty, r.getX() + 7.f, ty, 1.f); }
+        const float yv = r.getBottom() - r.getHeight() * v;
+        if (i == 0)
+        {
+            // MIX is bipolar: fill from the centre towards the side that's winning
+            const float yc = r.getCentreY();
+            g.setColour (kRed.withAlpha (0.85f));
+            g.fillRect (juce::Rectangle<float> (r.getX() + 1.f, std::min (yc, yv), r.getWidth() - 2.f, std::abs (yc - yv)));
+            g.setColour (kGrey); g.drawLine (r.getX(), yc, r.getRight(), yc, 1.f);
+            g.setFont (mono (8.f)); g.setColour (kGrey);
+            g.drawText ("WET", r.withY (r.getY() - 0.f).withHeight (11.f).translated (0.f, 2.f), juce::Justification::centred);
+            g.drawText ("DRY", r.withY (r.getBottom() - 13.f).withHeight (11.f), juce::Justification::centred);
+        }
+        else
+        {
+            hazard (g, juce::Rectangle<float> (r.getX() + 1.f, yv, r.getWidth() - 2.f, r.getBottom() - yv - 1.f), kRed, kRedDim, 6.f);
+        }
+        // thumb
+        g.setColour (kInk);
+        g.fillRect (juce::Rectangle<float> (r.getX() - 6.f, yv - 3.f, r.getWidth() + 12.f, 6.f));
+        g.setColour (kBg);
+        g.drawLine (r.getX() - 4.f, yv, r.getRight() + 4.f, yv, 1.f);
+    }
 }

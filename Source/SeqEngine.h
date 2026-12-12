@@ -120,6 +120,12 @@ struct SharedPattern
 
 enum ScMode { ScOff = 0, ScGate = 1, ScPump = 2, ScTrigger = 3 };
 
+// MIX (wet/dry, 0..100): 50 = both full; towards 0 the chords fade out, towards 100 the incoming notes do
+inline double mixDry (int mix) { return std::min (1.0, std::max (0.0, 2.0 * (100 - mix) / 100.0)); }
+inline double mixWet (int mix) { return std::min (1.0, std::max (0.0, 2.0 * mix / 100.0)); }
+// scale a note-on velocity; 0 means "don't send it"
+inline int scaleVelocity (int v, double f) { return f <= 0.0 ? 0 : std::max (1, std::min (127, (int) std::lround (v * f))); }
+
 // transitions between slots
 enum TrType { TrCut = 0, TrGlitch, TrSlide, TrFade, TrStrum, TrTapeStop, TrNumTypes };
 inline const char* trName (int t)

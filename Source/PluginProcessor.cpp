@@ -40,6 +40,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout Crimson8Processor::createLay
     l.add (std::make_unique<AudioParameterInt> (ParameterID { "scDepth", 2 }, "Pump Depth %", 0, 100, 80));
     l.add (std::make_unique<AudioParameterInt> (ParameterID { "scRelease", 2 }, "Pump Release %", 5, 100, 60));
 
+    // output: MIX = wet (NEO's chords) / dry (incoming notes), LEVEL = MIDI volume (CC7)
+    l.add (std::make_unique<AudioParameterInt> (ParameterID { "mix", 3 }, "Mix (dry/wet)", 0, 100, 50));
+    l.add (std::make_unique<AudioParameterInt> (ParameterID { "level", 3 }, "Level", 0, 100, 100));
+
     // "printed": the sequence has been dropped onto the timeline, so stop generating while the host plays
     l.add (std::make_unique<AudioParameterBool> (ParameterID { "printed", 2 }, "Printed (standby)", false));
     return l;
@@ -139,19 +143,45 @@ void Crimson8Processor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
 
     // keep incoming MIDI (so the track stays playable) and add the chords
     juce::MidiBuffer out;
+    const int mix = (int) params.getRawParameterValue ("mix")->load();
+    const double dry = c8::mixDry (mix), wet = c8::mixWet (mix);
+    const int level = (int) params.getRawParameterValue ("level")->load();
+
+    // LEVEL as MIDI volume: only sent once it's been moved from 100%, so the instrument's own volume is left alone
+    if (level != lastLevelSent && (level < 100 || lastLevelSent >= 0))
+    {
+        out.addEvent (juce::MidiMessage::controllerEvent (settings.channel, 7, (int) std::lround (127.0 * level / 100.0)), 0);
+        lastLevelSent = level;
+    }
+
     for (const auto meta : midi)
     {
         const auto m = meta.getMessage();
         if (triggerMode && m.isNoteOnOrOff()) continue;
+        if (m.isNoteOn())
+        {
+            const int v = c8::scaleVelocity (m.getVelocity(), dry);   // dry side of MIX
+            if (v > 0) out.addEvent (juce::MidiMessage::noteOn (m.getChannel(), m.getNoteNumber(), (juce::uint8) v), meta.samplePosition);
+            continue;
+        }
         out.addEvent (m, meta.samplePosition);
     }
     for (const auto& e : events)
     {
         const int s = juce::jlimit (0, t.numSamples - 1, e.sample);
         if (e.bend) out.addEvent (juce::MidiMessage::pitchWheel (e.channel, e.velocity), s);
-        else if (e.cc) out.addEvent (juce::MidiMessage::controllerEvent (e.channel, e.note, e.velocity), s);
-        else out.addEvent (e.on ? juce::MidiMessage::noteOn (e.channel, e.note, (juce::uint8) e.velocity)
-                                : juce::MidiMessage::noteOff (e.channel, e.note), s);
+        else if (e.cc)
+        {
+            // Pump on CC7 shares the volume controller with LEVEL: combine them
+            const int v = e.note == 7 ? (int) std::lround (e.velocity * level / 100.0) : e.velocity;
+            out.addEvent (juce::MidiMessage::controllerEvent (e.channel, e.note, v), s);
+        }
+        else if (e.on)
+        {
+            const int v = c8::scaleVelocity (e.velocity, wet);       // wet side of MIX
+            if (v > 0) out.addEvent (juce::MidiMessage::noteOn (e.channel, e.note, (juce::uint8) v), s);
+        }
+        else out.addEvent (juce::MidiMessage::noteOff (e.channel, e.note), s);   // note-offs always pass, so nothing hangs
     }
     midi.swapWith (out);
     diagEventsOut.fetch_add ((juce::uint64) midi.getNumEvents());
@@ -353,12 +383,15 @@ juce::MidiFile Crimson8Processor::renderMidi (int loops) const
 
     c8::Engine e;
     std::vector<c8::NoteEvent> ev;
+    const double wet = c8::mixWet ((int) params.getRawParameterValue ("mix")->load());
+    const int level = (int) params.getRawParameterValue ("level")->load();
+    if (level < 100) seq.addEvent (juce::MidiMessage::controllerEvent (s.channel, 7, (int) std::lround (127.0 * level / 100.0)), 0.0);
     auto add = [&] (const c8::NoteEvent& x, long tick)
     {
         if (x.bend) seq.addEvent (juce::MidiMessage::pitchWheel (x.channel, x.velocity), (double) tick);
-        else if (x.cc) seq.addEvent (juce::MidiMessage::controllerEvent (x.channel, x.note, x.velocity), (double) tick);
-        else seq.addEvent (x.on ? juce::MidiMessage::noteOn (x.channel, x.note, (juce::uint8) x.velocity)
-                                : juce::MidiMessage::noteOff (x.channel, x.note), (double) tick);
+        else if (x.cc) seq.addEvent (juce::MidiMessage::controllerEvent (x.channel, x.note, x.note == 7 ? (int) std::lround (x.velocity * level / 100.0) : x.velocity), (double) tick);
+        else if (x.on) { const int v = c8::scaleVelocity (x.velocity, wet); if (v > 0) seq.addEvent (juce::MidiMessage::noteOn (x.channel, x.note, (juce::uint8) v), (double) tick); }
+        else seq.addEvent (juce::MidiMessage::noteOff (x.channel, x.note), (double) tick);
     };
     for (long pos = 0; pos < totalTicks; pos += tpq)
     {

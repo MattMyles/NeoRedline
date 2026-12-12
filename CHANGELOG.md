@@ -18,6 +18,12 @@ All notable changes to NEO // REDLINE. The format follows [Keep a Changelog](htt
   - **Demo 2 - Rhythm Variation:** the same progression with split bars (quarters, halves, quarters, halves).
 
   Pick them from **LOAD → DEMO SEQUENCES**, or from Logic's plug-in settings menu. They also ship as `.nrseq` files in `presets/`.
+- **OUTPUT column** (right edge, window now 1280 px wide):
+  - **MIX** (wet/dry) balances NEO's chords against the notes coming into the plugin. In the middle you get both at full; toward the ends each side's velocity fades out.
+  - **LEVEL** sets output volume via MIDI CC7.
+  - Double-click either fader to reset it.
+  - CHANNEL moves here.
+  - Both apply to DROP MIDI too.
 - **Transitions between segments.** Each segment has a diamond at its start on the timeline (the first one is the loop wrap). Double-click it to open a popup; click outside or press Esc to close it.
   - **CUT:** a straight change, the default.
   - **GLITCH:** stutters the outgoing chord. Length, Rate.

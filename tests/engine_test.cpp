@@ -512,6 +512,14 @@ int main()
         CHECK (q.cells[4].trType == TrFade && q.cells[4].trLen == 8 && q.cells[4].trA == 60 && q.cells[4].trB == 1, "transitions: survive the UI -> audio handoff");
     }
 
+
+    // ================= output mix =================
+    CHECK (mixDry (50) == 1.0 && mixWet (50) == 1.0, "mix 50: both dry and wet at full");
+    CHECK (mixWet (0) == 0.0 && mixDry (0) == 1.0, "mix 0: only the incoming notes");
+    CHECK (mixDry (100) == 0.0 && mixWet (100) == 1.0, "mix 100: only NEO's chords");
+    CHECK (std::abs (mixWet (25) - 0.5) < 1e-9 && mixDry (25) == 1.0, "mix 25: chords at half velocity");
+    CHECK (scaleVelocity (100, 0.5) == 50 && scaleVelocity (1, 0.2) == 1 && scaleVelocity (90, 0.0) == 0, "velocity scaling never drops a note by rounding, only at zero");
+
     std::printf ("%d/%d checks passed\n", checks - fails, checks);
     return fails ? 1 : 0;
 }

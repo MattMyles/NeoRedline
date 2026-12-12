@@ -18,7 +18,7 @@ Instructions for AI coding agents (OpenCode, Claude Code, Cursor, Codex and othe
 | `Source/SeqEngine.h` | JUCE-free engine: `Cell`, `Pattern`, `SharedPattern`, `Settings`, `Engine`, sidechain, transitions |
 | `Source/FactoryPresets.h` | Built-in demo sequences (XML strings) |
 | `Source/PluginProcessor.*` | Parameters, playhead, MIDI in/out, state, `.nrseq` save/load, MIDI rendering |
-| `Source/PluginEditor.*` | The whole UI: one custom-painted 1180×900 component, popups via `CallOutBox` |
+| `Source/PluginEditor.*` | The whole UI: one custom-painted 1280×900 component, popups via `CallOutBox` |
 | `tests/engine_test.cpp` | Engine unit tests (148 checks); must stay green |
 | `tools/Snapshot.cpp` | Headless renderer of the UI to PNG, including popups (`-DC8_SNAPSHOT=ON`) |
 | `helper/` | NEO REDLINE Helper (Swift, macOS): `neoredline://` URL handler that drives Logic via Accessibility |

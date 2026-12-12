@@ -17,6 +17,7 @@ A MIDI FX plugin that writes chord progressions for whatever instrument is alrea
 - **Follows your DAW's transport.** It locks to the host tempo, time signature and playhead, loops the sequence, and retriggers cleanly when the cycle jumps or you edit the playing slot.
 - **Preview:** clicking chords while the transport is stopped auditions them through your instrument.
 - **Space** holds the current chord, and stops the sequence if it's playing. **⌃ Control-Space** (or **⇧ Space**) plays the whole sequence from the top of the loop, at the host tempo, without starting the DAW's transport. Press it again to restart from the top. The ▶ CHORD and ▶ SEQUENCE buttons do the same, for hosts that keep the space bar for themselves.
+- **Output:** the OUTPUT column on the right has **MIX** (wet/dry between NEO's chords and the notes coming into the track) and **LEVEL** (volume, sent as MIDI CC7). Double-click a fader to reset it. The output MIDI channel is set there too.
 - **Transitions:** double-click the diamond at the start of a segment to choose CUT, GLITCH, SLIDE, FADE, STRUM or TAPE STOP, each with a couple of settings. SLIDE and TAPE STOP use pitch bend, so set Bend range to match your synth's pitch-bend range.
 - **Apply to sequence or slot:** the APPLY TO switch (SLOT panel title bar) sets whether octave, velocity, voicing and inversion change every slot or just the selected one. In SLOT mode, right-click a value to make it follow the sequence again, or click ↺ to reset the whole slot.
 - **Sidechain** (dropdown under the chord grid):
