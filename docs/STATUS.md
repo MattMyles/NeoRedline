@@ -19,8 +19,8 @@
 | PRINTED standby after DROP MIDI (click the lamp to go live) | ✅ | ✅ | not yet |
 | APPLY TO: SEQUENCE / SLOT / ↺ (octave, velocity, voicing, inversion per slot) | ✅ | ✅ | not yet |
 | Full-width 6-octave keyboard (SLOT OCT box removed) | n/a | ✅ | not yet |
-| Transitions: CUT, GLITCH, SLIDE, FADE, STRUM, TAPE STOP (double-click the diamond) | ✅ | in progress at time of writing | not yet |
-| "?" info popup next to DROP MIDI | n/a | in progress at time of writing | not yet |
+| Transitions: CUT, GLITCH, SLIDE, FADE, STRUM, TAPE STOP (double-click the diamond) | ✅ | ✅ | not yet |
+| "?" info popup next to DROP MIDI | n/a | ✅ | not yet |
 
 "Verified in Logic" means seen working in Matt's Logic, not just compiled. The latest plugin build on his Mac is from 11 Dec ~12:35 (before APPLY TO and transitions). He needs to run `build.command` and restart Logic to get the rest.
 
