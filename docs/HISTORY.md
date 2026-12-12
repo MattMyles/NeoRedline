@@ -6,7 +6,7 @@ How NEO // REDLINE came to be, and the decisions made along the way. For the rel
 
 The project started as an attempt to transcribe a short Logic Pro bounce (`hellomidi.mp3`, about 9.5 s) into MIDI and rebuild its sound with Logic instruments. The automatic transcription couldn't reliably separate the chords from a distorted bass, so pitch and timing came out wrong. Rather than keep chasing the transcription, the decision was to build a tool for *writing* chord progressions quickly inside Logic. That tool became NEO // REDLINE.
 
-## Timeline (11 December 2026)
+## Timeline (11 December 2026, New York time)
 
 | Time | Milestone |
 |---|---|
@@ -21,6 +21,16 @@ The project started as an attempt to transcribe a short Logic Pro bounce (`hello
 | 02:49 | DEV diagnostic build with on-screen counters. |
 | 03:01 | README troubleshooting section. |
 | 03:03 | CI attaches downloads to GitHub releases. **v1.0.0 published.** |
+| 03:12 | Project moved to `~/Documents/DEV/NeoRedLine`, with docs added: changelog, history, architecture, roadmap. |
+| 03:20 | Sidechain dropdown (Gate, Pump, Trigger); SAVE/LOAD sequences; MIDI export and drag-to-timeline; Space / ⌃ Space behaviour. |
+| 03:29 | Matt's sequence saved as a built-in preset; at 03:40 both of his sequences become the demos "Demo 1 – Test Sequence" and "Demo 2 – Rhythm Variation". |
+| 03:43 | Preset bar in the header (◀ name ▼ ▶). |
+| 04:11 | DROP MIDI and the PRINTED standby state. |
+| 04:17–04:52 | NEO REDLINE Helper built to place regions at the playhead through Logic's Accessibility interface. |
+| 12:36 | First successful one-click DROP MIDI in Logic: the region landed on Inst 1 at bar 1. |
+| 23:29 | APPLY TO: SEQUENCE / SLOT (per-slot octave, velocity, voicing, inversion). |
+| 23:33 | Full-width 6-octave keyboard. |
+| 23:45 | Transitions between segments (glitch, slide, fade, strum, tape stop) and the DROP MIDI ? guide. AGENTS.md and STATUS.md added for other IDEs and agents. |
 
 ## Key decisions
 
@@ -30,6 +40,8 @@ The project started as an attempt to transcribe a short Logic Pro bounce (`hello
 - **Logic octave numbering** (C3 = MIDI 60), to match what Logic users see.
 - **Space-bar shortcuts with on-screen buttons as a fallback.** Some hosts keep the space bar for their own transport, so ▶ CHORD / ▶ SEQUENCE buttons do the same thing.
 - **Internal clock for sequence preview.** ⇧/⌘ Space plays the pattern at the host tempo without starting Logic's transport.
+- **DROP MIDI uses a helper app.** Logic gives plugins no way to add regions or press Record. One-click placement therefore goes through NEO REDLINE Helper, which drives Logic's own Import, Cut and Paste through Accessibility. Recording a performance is left to Logic's *Record MIDI to Track Here*.
+- **Transitions are MIDI-only** (note timing, CC11 and pitch bend), so they work with any instrument.
 - **AGPL-3.0 licence**, to match JUCE's open-source licence.
 - **Other platforms come later.** VST3 builds for Windows and Linux are already in CI, but Logic is the primary target.
 

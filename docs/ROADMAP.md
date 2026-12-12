@@ -1,6 +1,10 @@
 # Roadmap
 
-## Done for v1.1.0: Sidechain, save/load and MIDI export
+## Done for v1.1.0 (on main, unreleased)
+
+Sidechain; save/load and presets; DROP MIDI with NEO REDLINE Helper; PRINTED state; APPLY TO sequence or slot; full-width keyboard; transitions between segments. See `CHANGELOG.md` and `docs/STATUS.md`.
+
+### Sidechain details
 
 Logic gives MIDI FX plugins no audio sidechain input, so the sidechain works on the MIDI the plugin sends. A **SIDECHAIN dropdown menu** picks the mode:
 
@@ -14,6 +18,9 @@ Logic gives MIDI FX plugins no audio sidechain input, so the sidechain works on 
 Also in v1.1.0: SAVE / LOAD of `.nrseq` sequence files, DRAG MIDI / EXPORT .MID to put the sequence on the timeline, and Space / ⌃ Space transport changes.
 
 ## Next
+
+- Test v1.1.0 features in Logic, then release v1.1.0.
+- More transition types (for example filter sweep using a CC, or reverse), and per-transition curve shapes.
 
 - Universal macOS binary (Apple Silicon + Intel) for the local `build.command` build. CI builds are already universal.
 - Signed and notarised installer, so macOS stops warning on first open.

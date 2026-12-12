@@ -106,7 +106,8 @@ Logic gives plugins no way to add regions to the timeline, so a click on DROP MI
 | [docs/HISTORY.md](docs/HISTORY.md) | How the project came about, and the key decisions |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Threads, data model, engine timing, parameters, build targets |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | In progress and planned |
-| [CLAUDE.md](CLAUDE.md) | Build, test and conventions for AI-assisted work |
+| [AGENTS.md](AGENTS.md) | Instructions for AI coding agents and IDEs (OpenCode, Claude Code, Cursor and others) |
+| [docs/STATUS.md](docs/STATUS.md) | What's released, what's on main, what's verified in Logic, known issues, next steps |
 
 ## Licence
 

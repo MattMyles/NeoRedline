@@ -1,0 +1,49 @@
+# Status — where things stand
+
+*Last updated: 11 December 2026, late evening (New York time).*
+
+## Released
+
+**v1.0.0**, published 11 Dec 2026: https://github.com/MattMyles/NeoRedline/releases/tag/v1.0.0
+
+## On `main`, not yet released (planned v1.1.0)
+
+| Feature | Engine tests | Built in CI | Verified in Logic |
+|---|---|---|---|
+| Sidechain dropdown: Gate / Pump (CC11, CC7) / Trigger | ✅ | ✅ | not yet |
+| SAVE / LOAD `.nrseq` sequences, preset bar (top middle) with demos | ✅ (save/load round trip in Snapshot) | ✅ | not yet |
+| Demo 1 – Test Sequence, Demo 2 – Rhythm Variation (Matt's own sequences) | ✅ | ✅ | not yet |
+| Space stops the sequence preview; ⌃ Space (or ⇧ Space) restarts it from the top | n/a | ✅ | not yet |
+| DROP MIDI **drag** onto the timeline | ✅ (export) | ✅ | ✅ worked from the DEV build; unreliable from some plugin windows |
+| DROP MIDI **click** via NEO REDLINE Helper (playhead, or after an existing region) | n/a | ✅ | ✅ dropped on Inst 1 at bar 1, 11 Dec 12:36 |
+| PRINTED standby after DROP MIDI (click the lamp to go live) | ✅ | ✅ | not yet |
+| APPLY TO: SEQUENCE / SLOT / ↺ (octave, velocity, voicing, inversion per slot) | ✅ | ✅ | not yet |
+| Full-width 6-octave keyboard (SLOT OCT box removed) | n/a | ✅ | not yet |
+| Transitions: CUT, GLITCH, SLIDE, FADE, STRUM, TAPE STOP (double-click the diamond) | ✅ | in progress at time of writing | not yet |
+| "?" info popup next to DROP MIDI | n/a | in progress at time of writing | not yet |
+
+"Verified in Logic" means seen working in Matt's Logic, not just compiled. The latest plugin build on his Mac is from 11 Dec ~12:35 (before APPLY TO and transitions). He needs to run `build.command` and restart Logic to get the rest.
+
+## Next steps
+
+1. Matt runs `build.command`, restarts Logic, and tries APPLY TO, transitions and the ? popup. Fix whatever comes up.
+2. Check that the transition popup (a `CallOutBox` inside the plugin window) opens, closes on Esc and on clicking outside, inside Logic's out-of-process plugin window.
+3. Check SLIDE and TAPE STOP with an instrument whose pitch-bend range is known (Logic's instruments default to ±2; many synths can be set to ±12).
+4. Cut release v1.1.0 once Matt is happy: move CHANGELOG "Unreleased" to `[1.1.0]`, then publish a GitHub release tagged `v1.1.0` on `main`.
+5. Other ideas are listed in `ROADMAP.md`.
+
+## Known issues and gotchas
+
+- **CI macOS job sometimes hits the 15-minute timeout.** Two runs were cancelled on 11 Dec; later runs passed unchanged. If it repeats, raise `timeout-minutes` for the macOS job in `.github/workflows/build.yml`.
+- **Dragging out of the plugin window** depends on how Logic hosts the plugin (out of process), and didn't drop reliably from the release plugin. That's why the click path through the helper exists.
+- **The helper drives Logic's UI.** It relies on Logic's Accessibility tree: track headers `Track N “name”`, regions with help text `Region starts at X bars … ends at Y`, the control-bar "Playhead Position" sliders, the File → Import → MIDI File… dialog and its Go To sheet. A Logic update could change these; check `~/Library/Logs/NEO REDLINE Helper.log` first. It only sends keys while Logic's Import dialog has keyboard focus, and it gives up after 60 seconds.
+- **The Accessibility permission for the helper** is tied to its signature. It's signed with the local "NEO REDLINE Local Signing" certificate, so rebuilds keep it. If it breaks: `helper/reset-permission.command`, then Matt switches the helper on.
+- **Pitch bend range:** SLIDE and TAPE STOP send pitch bend. The plugin can't read the instrument's bend range, so the user sets "Bend range" to match.
+- **FADE and Pump share the controller** (CC11, or CC7 with Pump CC7); their levels multiply.
+- **Transitions are skipped in sidechain Trigger mode.** DROP MIDI renders Trigger mode as held chords.
+
+## Matt's environment
+
+- Mac: Apple Silicon MacBook Pro running macOS 26, with Logic Pro and Xcode installed. There's no Apple Developer signing identity, so the helper uses the local self-signed one.
+- Logic test project: `~/Music/Logic/Project 2.logicx`. Track 1 "Inst 1" uses Native Instruments Super 8, which isn't activated, so it's silent. Track 2 "Deluxe Classic" has NEO // REDLINE on it.
+- Plugins install to `/Library/Audio/Plug-Ins/Components/NEO REDLINE.component` (release, via the installer) and `~/Library/Audio/Plug-Ins/Components` (DEV build).
