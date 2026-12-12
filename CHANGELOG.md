@@ -18,6 +18,16 @@ All notable changes to NEO // REDLINE. The format follows [Keep a Changelog](htt
   - **Demo 2 - Rhythm Variation:** the same progression with split bars (quarters, halves, quarters, halves).
 
   Pick them from **LOAD → DEMO SEQUENCES**, or from Logic's plug-in settings menu. They also ship as `.nrseq` files in `presets/`.
+- **Transitions between segments.** Each segment has a diamond at its start on the timeline (the first one is the loop wrap). Double-click it to open a popup; click outside or press Esc to close it.
+  - **CUT:** a straight change, the default.
+  - **GLITCH:** stutters the outgoing chord. Length, Rate.
+  - **SLIDE:** pitch-bends toward the next root. Length, Bend range.
+  - **FADE:** fades out and back in on CC11. Length, Depth.
+  - **STRUM:** rolls the next chord's notes in. Speed, Up/Down.
+  - **TAPE STOP:** pitch and volume dive into the change. Length, Bend range.
+
+  Transitions are saved with the project and included in DROP MIDI. They're not applied in sidechain Trigger mode. Fade multiplies with Pump when both are on.
+- **?** next to DROP MIDI explains what it does, and how to record a performance with Logic's *Record MIDI to Track Here*.
 - **APPLY TO: SEQUENCE | SLOT | ↺** in the SLOT panel's title bar: choose whether the OCTAVE, VELOCITY, VOICING and INVERSION controls change the whole sequence or only the selected slot.
   - In SLOT mode, a slot's own values show a SLOT tag. Right-click one to make it follow the sequence again, or use ↺ to reset all of them.
   - Slots with their own velocity, voicing or inversion are tagged SET on the timeline.

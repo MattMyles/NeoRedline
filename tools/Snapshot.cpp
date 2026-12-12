@@ -86,5 +86,25 @@ int main (int argc, char** argv)
     proc.setPrinted (true);
     save (*e, out + "/redline_printed.png");
     proc.setPrinted (false);
+    // transitions
+    {
+        proc.setCurrentProgram (2);   // Demo 2: split bars
+        auto pt = proc.getPattern();
+        pt.cells[4].trType = c8::TrGlitch; pt.cells[8].trType = c8::TrSlide; pt.cells[12].trType = c8::TrFade; pt.cells[0].trType = c8::TrTapeStop;
+        pt.cells[2].trType = c8::TrStrum;
+        proc.setPattern (pt);
+        e->selectCell (8);
+        save (*e, out + "/redline_transitions.png");
+        e->openTransitionPopupFor (8);
+        save (*e, out + "/redline_transition_popup.png");
+        auto closeBoxes = [&] {
+            for (int i = e->getNumChildComponents() - 1; i >= 0; --i)
+                if (auto* b = dynamic_cast<juce::CallOutBox*> (e->getChildComponent (i))) b->setVisible (false);
+        };
+        closeBoxes();
+        e->openDropInfo();
+        save (*e, out + "/redline_dropinfo.png");
+        closeBoxes();
+    }
     return 0;
 }

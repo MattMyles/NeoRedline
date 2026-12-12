@@ -13,6 +13,7 @@ public:
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
+    void mouseDoubleClick (const juce::MouseEvent&) override;
     bool dropViaHelper();   // click on DROP MIDI: hand the MIDI to NEO REDLINE Helper
     void mouseMove (const juce::MouseEvent&) override;
     void mouseExit (const juce::MouseEvent&) override;
@@ -26,7 +27,7 @@ public:
 private:
     void timerCallback() override;
 
-    enum class HitKind { None, Root, Chord, Cell, Division, Button, Step, Key, SlotOct, PlayChord, PlaySeq, ScMenu, ScStep, SeqFile, DragMidi, PresetPrev, PresetNext, PresetMenu, Lamp };
+    enum class HitKind { None, Root, Chord, Cell, Division, Button, Step, Key, SlotOct, PlayChord, PlaySeq, ScMenu, ScStep, SeqFile, DragMidi, PresetPrev, PresetNext, PresetMenu, Lamp, Transition, DropInfo };
     struct Hit { HitKind kind = HitKind::None; int a = 0; int b = 0; };
     Hit hitTest (juce::Point<int>) const;
 
@@ -52,6 +53,20 @@ private:
     void stepSlot (const juce::String& id, int delta);
     void resetSlotField (const juce::String& id);
     juce::String slotValueText (const juce::String& id, const c8::Cell&, bool& overridden) const;
+
+    // transitions: a diamond at the start of every slot in the loop; double-click opens the popup
+    struct TrIcon { int cell; juce::Point<float> centre; bool wrap; };
+    std::vector<TrIcon> transitionIcons (const c8::Pattern&) const;
+    void drawTransitionIcons (juce::Graphics&, const c8::Pattern&);
+    void showTransitionPopup (int cell, juce::Point<float> at);
+    void showDropInfo();
+    int popupCell = -1;
+public:
+    Crimson8Processor& processor() { return proc; }
+    // used by the snapshot tool to render the popups
+    void openTransitionPopupFor (int cell) { for (const auto& ic : transitionIcons (proc.getPattern())) if (ic.cell == cell) { showTransitionPopup (cell, ic.centre); break; } }
+    void openDropInfo() { showDropInfo(); }
+private:
     int keyboardLowNote() const;
 
     // drawing helpers
@@ -75,7 +90,7 @@ private:
     std::unique_ptr<juce::LookAndFeel> menuLook;
 
     // sequence files and MIDI export
-    juce::Rectangle<int> seqBtnR[3], dragR;   // SAVE, LOAD, EXPORT .MID / DRAG MIDI
+    juce::Rectangle<int> seqBtnR[3], dragR, infoR;   // SAVE, LOAD, EXPORT .MID / DRAG MIDI
     std::unique_ptr<juce::FileChooser> chooser;
     bool dragArmed = false;
     juce::File dragFile;

@@ -30,6 +30,11 @@ struct Cell
     int vel = 0;           // per-slot velocity, 1..127; 0 = follow the sequence
     int voicing = -1;      // per-slot voicing; -1 = follow the sequence
     int inversion = -1;    // per-slot inversion; -1 = follow the sequence
+    // transition INTO this slot (from the slot before it; for the first slot, from the end of the loop)
+    int trType = 0;        // TrCut, TrGlitch, TrSlide, TrFade, TrStrum, TrTapeStop
+    int trLen = 4;         // length in 16th notes (1..16), before the boundary (fade also after it)
+    int trA = -1;          // type setting A (-1 = that type's default)
+    int trB = -1;          // type setting B
     bool isRest() const { return root < 0 || (mask == 0 && addMask == 0); }
     bool hasOverrides() const { return octShift != 0 || vel > 0 || voicing >= 0 || inversion >= 0; }
     void clearOverrides() { octShift = 0; vel = 0; voicing = -1; inversion = -1; }
@@ -66,9 +71,11 @@ struct SharedPattern
     std::atomic<int> vel[kCells];
     std::atomic<int> voicing[kCells];
     std::atomic<int> inversion[kCells];
+    std::atomic<int> trType[kCells], trLen[kCells], trA[kCells], trB[kCells];
 
     SharedPattern()
     {
+        for (int i = 0; i < kCells; ++i) { trType[i].store (0); trLen[i].store (4); trA[i].store (-1); trB[i].store (-1); }
         for (auto& o : octShift) o.store (0);
         for (auto& v : vel) v.store (0);
         for (auto& v : voicing) v.store (-1);
@@ -91,6 +98,7 @@ struct SharedPattern
             p.cells[i].addMask = addMask[i].load(); p.cells[i].remMask = remMask[i].load();
             p.cells[i].octShift = octShift[i].load();
             p.cells[i].vel = vel[i].load(); p.cells[i].voicing = voicing[i].load(); p.cells[i].inversion = inversion[i].load();
+            p.cells[i].trType = trType[i].load(); p.cells[i].trLen = trLen[i].load(); p.cells[i].trA = trA[i].load(); p.cells[i].trB = trB[i].load();
         }
         return p;
     }
@@ -105,11 +113,28 @@ struct SharedPattern
             addMask[i].store (p.cells[i].addMask); remMask[i].store (p.cells[i].remMask);
             octShift[i].store (p.cells[i].octShift);
             vel[i].store (p.cells[i].vel); voicing[i].store (p.cells[i].voicing); inversion[i].store (p.cells[i].inversion);
+            trType[i].store (p.cells[i].trType); trLen[i].store (p.cells[i].trLen); trA[i].store (p.cells[i].trA); trB[i].store (p.cells[i].trB);
         }
     }
 };
 
 enum ScMode { ScOff = 0, ScGate = 1, ScPump = 2, ScTrigger = 3 };
+
+// transitions between slots
+enum TrType { TrCut = 0, TrGlitch, TrSlide, TrFade, TrStrum, TrTapeStop, TrNumTypes };
+inline const char* trName (int t)
+{
+    static const char* n[] = { "CUT", "GLITCH", "SLIDE", "FADE", "STRUM", "TAPE STOP" };
+    return n[std::max (0, std::min (TrNumTypes - 1, t))];
+}
+// glitch stutter rates in quarter notes: 1/16, 1/32, 1/64, 1/16T, 1/32T
+inline double trGlitchRate (int a) { static const double r[] = { 0.25, 0.125, 0.0625, 1.0 / 6.0, 1.0 / 12.0 }; return r[std::max (0, std::min (4, a < 0 ? 1 : a))]; }
+inline const char* trGlitchRateName (int a) { static const char* r[] = { "1/16", "1/32", "1/64", "1/16T", "1/32T" }; return r[std::max (0, std::min (4, a < 0 ? 1 : a))]; }
+// pitch-bend range of the instrument (semitones); set it to match the synth
+inline int trBendRange (int a) { static const int r[] = { 2, 12, 24 }; return r[std::max (0, std::min (2, a < 0 ? 0 : a))]; }
+inline int trFadeDepth (int a) { return a < 0 ? 80 : std::max (10, std::min (100, a)); }     // percent
+inline int trStrumMs (int a)   { return a < 0 ? 40 : std::max (10, std::min (200, a)); }     // ms between notes
+inline bool trStrumDown (int b) { return b == 1; }
 
 struct Settings
 {
@@ -175,6 +200,7 @@ struct NoteEvent
     int velocity;     // for a CC event: the controller value
     int channel;
     bool cc = false;  // true: a controller change (note = controller number)
+    bool bend = false; // true: pitch bend, value 0..16383 in velocity (8192 = centre)
 };
 
 // an incoming note used by the Trigger sidechain mode
@@ -190,7 +216,7 @@ class Engine
 {
 public:
     // Where is ppq inside the loop? Returns the cell index and the absolute ppq of the next slot boundary.
-    static void locate (const Pattern& p, double ppq, double barLen, int& cellOut, double& nextBoundaryOut)
+    static void locate (const Pattern& p, double ppq, double barLen, int& cellOut, double& nextBoundaryOut, double* slotLenOut = nullptr)
     {
         const int nm = std::max (1, std::min (kMaxMeasures, p.numMeasures));
         const double loopLen = barLen * nm;
@@ -205,6 +231,15 @@ public:
         if (sub >= div) sub = div - 1;
         cellOut = m * 4 + sub * (4 / div);
         nextBoundaryOut = ppq + ((sub + 1) * slotLen - within);
+        if (slotLenOut) *slotLenOut = slotLen;
+    }
+
+    // the transition window before the boundary at `next` (into nextCell); returns its start (or next if none)
+    static double windowStart (const Pattern& p, int nextCell, double next, double slotLen)
+    {
+        const auto& c = p.cells[nextCell];
+        if (c.trType == TrCut || c.trType == TrStrum) return next;
+        return next - std::min (slotLen, std::max (1, std::min (16, c.trLen)) * 0.25);
     }
 
     void process (const Pattern& p, const Settings& s, const Transport& t, std::vector<NoteEvent>& out)
@@ -227,7 +262,9 @@ public:
             wasPlaying = false;
             currentCell = -1;
             gateOpen = false;
+            pendingStrum.clear();
             resetPump (s, out);
+            if (lastBend != 8192 && lastBend != -1) sendBend (0, 8192, ccChannel, out);
             if (trigger)
                 for (const auto& e : trig)
                     handleTrigger (e, e.sample, p.cells[std::max (0, std::min (kCells - 1, s.stoppedCell))], s, out);
@@ -246,14 +283,21 @@ public:
         const double rate = std::max (1.0 / 64.0, s.scRate);
         const double gateLen = std::min (1.0, std::max (0.02, s.scGate)) * rate;
 
+        // strummed notes still to come from the previous block
+        flushStrum (t.numSamples, s, out);
+
         int samplePos = 0;
         double ppqNow = t.ppq;
         size_t ti = 0;
         int guard = 0;
         while (samplePos < t.numSamples && guard++ < 8192)
         {
-            int cell; double next;
-            locate (p, ppqNow, barLen, cell, next);
+            int cell; double next, slotLen;
+            locate (p, ppqNow, barLen, cell, next, &slotLen);
+            int nextCell; double dummy;
+            locate (p, next + 1e-6, barLen, nextCell, dummy);
+            const double wStart = trigger ? next : windowStart (p, nextCell, next, slotLen);
+            const bool glitching = ! trigger && p.cells[nextCell].trType == TrGlitch && ppqNow >= wStart - 1e-7;
 
             const uint64_t h = hashCell (p.cells[cell], s);
             const bool changed = jump || cell != currentCell || h != currentHash;
@@ -275,19 +319,32 @@ public:
             {
                 bool open = true;
                 long long idx = lastGridIdx;
-                if (gate)
+                if (gate || glitching)
                 {
-                    idx = (long long) std::floor (ppqNow / rate);
-                    double ph = ppqNow - (double) idx * rate;
-                    if (rate - ph < 1e-7) { ++idx; ph = 0.0; }
-                    open = ph < gateLen - 1e-7;
-                    nextEvent = std::min (next, ppqNow - ph + (open ? gateLen : rate));
+                    // GLITCH: inside its window, stutter on its own grid (50% gate) anchored to the window start
+                    const double r  = glitching ? trGlitchRate (p.cells[nextCell].trA) : rate;
+                    const double gl = glitching ? r * 0.5 : gateLen;
+                    const double anchor = glitching ? wStart : 0.0;
+                    idx = (long long) std::floor ((ppqNow - anchor) / r);
+                    double ph = (ppqNow - anchor) - (double) idx * r;
+                    if (r - ph < 1e-7) { ++idx; ph = 0.0; }
+                    open = ph < gl - 1e-7;
+                    nextEvent = std::min (next, ppqNow - ph + (open ? gl : r));
+                    if (glitching) idx += 1000000000LL;     // its own step numbers, so the window start retriggers
                 }
-                const bool newStep = gate && idx != lastGridIdx;
+                if (! glitching && p.cells[nextCell].trType == TrGlitch) nextEvent = std::min (nextEvent, wStart);
+                const bool newStep = (gate || glitching) && idx != lastGridIdx;
                 if (changed || (open && (newStep || ! gateOpen)))
                 {
                     allOff (samplePos, out);
-                    if (open) play (samplePos, p.cells[cell], s, p.cells[cell].velocity (s), out);
+                    if (cell != currentCell && lastBend != 8192 && lastBend != -1) sendBend (samplePos, 8192, s.channel, out);
+                    if (open)
+                    {
+                        const auto& c = p.cells[cell];
+                        if (cell != currentCell && c.trType == TrStrum)
+                            strum (samplePos, t.numSamples, t.sampleRate, c, s, out);
+                        else play (samplePos, c, s, c.velocity (s), out);
+                    }
                     gateOpen = open;
                 }
                 else if (! open && gateOpen)
@@ -317,7 +374,8 @@ public:
             handleTrigger (e, e.sample, p.cells[cell], s, out);
         }
 
-        if (s.scMode == ScPump) runPump (s, t, ppqPerSample, out);
+        if (! trigger) runShapes (p, s, t, barLen, ppqPerSample, out);   // pump + fade / tape stop + slide
+        else if (s.scMode == ScPump) runPump (s, t, ppqPerSample, out);
         else resetPump (s, out);
 
         expectedPpq = t.ppq + t.numSamples * ppqPerSample;
@@ -336,7 +394,7 @@ public:
     int playingCell() const { return wasPlaying ? currentCell : -1; }
     const std::vector<int>& soundingNotes() const { return sounding; }
 
-    void reset() { sounding.clear(); previewNotes.clear(); wasPlaying = false; currentCell = -1; previewLeft = 0; held = false; gateOpen = false; lastGridIdx = -1; lastCC = -1; lastCCNum = -1; }
+    void reset() { sounding.clear(); previewNotes.clear(); wasPlaying = false; currentCell = -1; previewLeft = 0; held = false; gateOpen = false; lastGridIdx = -1; lastCC = -1; lastCCNum = -1; lastBend = -1; pendingStrum.clear(); }
 
 private:
     static uint64_t hashCell (const Cell& c, const Settings& s)
@@ -358,6 +416,7 @@ private:
 
     void allOff (int sample, std::vector<NoteEvent>& out)
     {
+        pendingStrum.clear();
         for (int n : sounding) out.push_back ({ sample, false, n, 0, soundingChannel });
         sounding.clear();
     }
@@ -388,6 +447,130 @@ private:
         {
             allOff (sample, out);
             held = false;
+        }
+    }
+
+    // STRUM: note k starts k * speed ms after the first (low to high, or high to low)
+    void strum (int sample, int numSamples, double sampleRate, const Cell& c, const Settings& s, std::vector<NoteEvent>& out)
+    {
+        soundingChannel = s.channel;
+        if (c.isRest()) return;
+        auto notes = c.notes (s);
+        if (trStrumDown (c.trB)) std::reverse (notes.begin(), notes.end());
+        const long gap = (long) std::lround (trStrumMs (c.trA) * 0.001 * sampleRate);
+        const int vel = c.velocity (s);
+        for (size_t k = 0; k < notes.size(); ++k)
+        {
+            const long at = sample + (long) k * gap;
+            if (at < numSamples) { out.push_back ({ (int) at, true, notes[k], vel, s.channel }); sounding.push_back (notes[k]); }
+            else pendingStrum.push_back ({ at - numSamples, notes[k], vel });
+        }
+    }
+    void flushStrum (int numSamples, const Settings& s, std::vector<NoteEvent>& out)
+    {
+        std::vector<PendingNote> keep;
+        for (auto& pn : pendingStrum)
+        {
+            if (pn.at < numSamples) { out.push_back ({ (int) pn.at, true, pn.note, pn.vel, soundingChannel }); sounding.push_back (pn.note); }
+            else keep.push_back ({ pn.at - numSamples, pn.note, pn.vel });
+        }
+        pendingStrum.swap (keep);
+        (void) s;
+    }
+
+    void sendBend (int sample, int value, int channel, std::vector<NoteEvent>& out)
+    {
+        NoteEvent e { sample, false, 0, value, channel };
+        e.bend = true;
+        out.push_back (e);
+        lastBend = value;
+    }
+
+    // expression (0..1) and pitch bend (semitones) shaped by transitions at a position
+    void shapeAt (const Pattern& p, double ppq, double barLen, double& expr, double& semis, int& range) const
+    {
+        expr = 1.0; semis = 0.0; range = 2;
+        int cell; double next, slotLen;
+        locate (p, ppq, barLen, cell, next, &slotLen);
+        int nextCell; double dummy;
+        locate (p, next + 1e-6, barLen, nextCell, dummy);
+        const auto& out = p.cells[nextCell];   // transition leaving this slot
+        const auto& in  = p.cells[cell];       // transition that brought us into this slot
+        const double w0 = windowStart (p, nextCell, next, slotLen);
+        if (ppq >= w0 - 1e-9 && next > w0)
+        {
+            const double x = std::min (1.0, std::max (0.0, (ppq - w0) / (next - w0)));   // 0 -> 1 across the window
+            if (out.trType == TrFade) expr *= 1.0 - x * trFadeDepth (out.trA) / 100.0;
+            if (out.trType == TrTapeStop)
+            {
+                range = trBendRange (out.trA);
+                expr *= 1.0 - x * x;
+                semis = -std::min (12, range) * x * x;                       // slows down: pitch dives faster at the end
+            }
+            if (out.trType == TrSlide && ! in.isRest() && ! out.isRest())
+            {
+                range = trBendRange (out.trA);
+                int iv = ((out.root - in.root) % 12 + 12) % 12;              // nearest way to the next root
+                if (iv > 6) iv -= 12;
+                iv = std::max (-range, std::min (range, iv));
+                semis = iv * x;
+            }
+        }
+        // FADE also brings the next slot back in over the same length
+        if (in.trType == TrFade)
+        {
+            const double start = next - slotLen;
+            const double len = std::min (slotLen, std::max (1, std::min (16, in.trLen)) * 0.25);
+            if (ppq < start + len)
+            {
+                const double x = std::min (1.0, std::max (0.0, (ppq - start) / len));
+                expr *= 1.0 - (1.0 - x) * trFadeDepth (in.trA) / 100.0;
+            }
+        }
+    }
+
+    static bool hasShapes (const Pattern& p)
+    {
+        for (int i = 0; i < kCells; ++i)
+        {
+            const int t = p.cells[i].trType;
+            if (t == TrFade || t == TrTapeStop || t == TrSlide) return true;
+        }
+        return false;
+    }
+
+    // one pass per block for the controller (pump x fade/tape stop) and pitch bend (slide/tape stop)
+    void runShapes (const Pattern& p, const Settings& s, const Transport& t, double barLen, double ppqPerSample, std::vector<NoteEvent>& out)
+    {
+        const bool pump = s.scMode == ScPump;
+        if (! pump && ! hasShapes (p))
+        {
+            resetPump (s, out);
+            if (lastBend != 8192 && lastBend != -1) sendBend (0, 8192, s.channel, out);
+            return;
+        }
+        const int ccNum = pump ? s.scCC : 11;
+        if (lastCCNum >= 0 && lastCCNum != ccNum && lastCC != 127) sendCC (0, lastCCNum, 127, ccChannel, out);
+        if (lastCCNum != ccNum) lastCC = -1;
+        lastCCNum = ccNum;
+        ccChannel = s.channel;
+        const double rate = std::max (1.0 / 64.0, s.scRate);
+        for (int i = 0; i < t.numSamples; i += kPumpStep)
+        {
+            const double q = t.ppq + i * ppqPerSample;
+            double expr, semis; int range;
+            shapeAt (p, q, barLen, expr, semis, range);
+            double level = 127.0 * expr;
+            if (pump)
+            {
+                double ph = q - std::floor (q / rate) * rate;
+                if (rate - ph < 1e-7) ph = 0.0;
+                level = pumpValue (ph, s) * expr;
+            }
+            const int v = (int) std::lround (std::max (0.0, std::min (127.0, level)));
+            if (v != lastCC) { sendCC (i, ccNum, v, s.channel, out); lastCC = v; }
+            const int b = std::max (0, std::min (16383, (int) std::lround (8192.0 + semis / std::max (1, range) * 8191.0)));
+            if (b != lastBend) sendBend (i, b, s.channel, out);
         }
     }
 
@@ -475,6 +658,9 @@ private:
     int heldNote = -1;
     int heldVelocity = 100;
     int lastCC = -1, lastCCNum = -1, ccChannel = 1;
+    int lastBend = -1;
+    struct PendingNote { long at; int note; int vel; };
+    std::vector<PendingNote> pendingStrum;
     int previewChannel = 1;
     long previewLeft = 0;
 };

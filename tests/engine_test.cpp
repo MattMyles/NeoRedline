@@ -409,6 +409,109 @@ int main()
                "slot settings: survive the UI -> audio handoff");
     }
 
+
+    // ================= transitions =================
+    auto twoBars = [&] (int type, int len, int a, int b) {
+        Pattern p; p.numMeasures = 2;
+        p.cells[0] = { 0, bit ("maj") };
+        p.cells[4] = { 7, bit ("maj") };
+        p.cells[4].trType = type; p.cells[4].trLen = len; p.cells[4].trA = a; p.cells[4].trB = b;
+        return p;
+    };
+    const double PPS = 120.0 / 60.0 / 48000.0;
+    // none: no controller or pitch-bend traffic at all
+    {
+        Pattern p = twoBars (TrCut, 4, -1, -1); Settings s; std::vector<NoteEvent> all;
+        run (p, s, 120.0, 4.0 - 1e-4, 512, &all);
+        bool extra = false; for (auto& e : all) extra |= e.cc || e.bend;
+        CHECK (! extra, "transition CUT: no CC / pitch bend");
+    }
+    // GLITCH: last quarter of bar 1 stutters in 16ths, then G lands on bar 2
+    for (int block : { 64, 512, 1000 })
+    {
+        Pattern p = twoBars (TrGlitch, 4, 0, -1); Settings s; std::vector<NoteEvent> all;
+        auto hits = run (p, s, 120.0, 4.0 - 1e-4, block, &all);
+        std::vector<double> c; double g = -1;
+        for (auto& h : hits) { if (h.note == 60 && h.ppq < 3.999) c.push_back (std::round (h.ppq * 100) / 100); if (h.note == 71 && g < 0) g = h.ppq; }
+        const std::vector<double> want { 0.0, 3.0, 3.25, 3.5, 3.75 };
+        CHECK (c == want && std::abs (g - 4.0) < 0.001, ("transition GLITCH: stutter grid before the change, block " + std::to_string (block)).c_str());
+        std::map<int, int> bal; bool bad = false;
+        for (auto& e : all) if (! e.cc && ! e.bend) { bal[e.note] += e.on ? 1 : -1; bad |= bal[e.note] < 0 || bal[e.note] > 1; }
+        CHECK (! bad, "transition GLITCH: note on/off alternate");
+    }
+    // STRUM: G's notes come in 50 ms apart, low to high, even across block boundaries
+    for (int dir : { 0, 1 })
+    {
+        Pattern p = twoBars (TrStrum, 4, 50, dir); Settings s; std::vector<NoteEvent> all;
+        run (p, s, 120.0, 4.0 - 1e-4, 512, &all);
+        std::vector<std::pair<int, int>> on;   // sample, note
+        for (auto& e : all) if (e.on && e.sample >= 96000 - 2 && e.sample < 101000) on.push_back ({ e.sample, e.note });
+        bool ok = on.size() == 3;
+        std::vector<int> wantNotes = { 67, 71, 74 }; if (dir) std::reverse (wantNotes.begin(), wantNotes.end());
+        for (size_t k = 0; ok && k < 3; ++k) ok = std::abs (on[k].first - (96000 + (int) k * 2400)) <= 1 && on[k].second == wantNotes[k];
+        CHECK (ok, dir ? "transition STRUM: down, 50 ms apart" : "transition STRUM: up, 50 ms apart, across blocks");
+    }
+    // FADE: CC11 falls to ~20% by the change, then rises back to full over the next quarter
+    {
+        Pattern p = twoBars (TrFade, 4, 80, -1); Settings s; std::vector<NoteEvent> all;
+        run (p, s, 120.0, 4.0 - 1e-4, 512, &all);
+        int minBefore = 127, at45 = -1, last = -1; bool only11 = true;
+        for (auto& e : all) if (e.cc)
+        {
+            only11 &= e.note == 11;
+            const double q = e.sample * PPS;
+            if (q < 4.0) minBefore = std::min (minBefore, e.velocity);
+            if (q <= 4.5) at45 = e.velocity;
+            last = e.velocity;
+        }
+        CHECK (only11, "transition FADE: uses CC11");
+        CHECK (minBefore <= 30 && minBefore >= 20, "transition FADE: fades out to the depth before the change");
+        CHECK (at45 > 60 && at45 < 110 && last == 127, "transition FADE: fades back in after the change");
+    }
+    // SLIDE: C -> G bends toward the nearest G (down 5, clamped to the +-2 range), then snaps back for G
+    {
+        Pattern p = twoBars (TrSlide, 4, 0, -1); Settings s; std::vector<NoteEvent> all;
+        run (p, s, 120.0, 4.0 - 1e-4, 512, &all);
+        int minBend = 8192; int resetSample = -1, gOn = -1; bool beforeWindow = false;
+        for (size_t i = 0; i < all.size(); ++i)
+        {
+            const auto& e = all[i];
+            if (e.bend) { if (e.sample * PPS < 3.0 - 0.01 && e.velocity != 8192) beforeWindow = true; if (e.sample * PPS < 4.0) minBend = std::min (minBend, e.velocity); if (e.velocity == 8192 && e.sample >= 95990 && resetSample < 0) resetSample = (int) i; }
+            if (e.on && e.note == 71 && gOn < 0) gOn = (int) i;
+        }
+        CHECK (! beforeWindow, "transition SLIDE: nothing before its window");
+        CHECK (minBend < 200, "transition SLIDE: bends a full range down toward G");
+        CHECK (resetSample >= 0 && resetSample < gOn, "transition SLIDE: bend resets before G's notes");
+    }
+    // TAPE STOP: pitch dives and volume drops before the change; both are back for bar 2
+    {
+        Pattern p = twoBars (TrTapeStop, 4, 1, -1); Settings s; std::vector<NoteEvent> all;
+        run (p, s, 120.0, 4.0 - 1e-4, 512, &all);
+        int minBend = 8192, minCC = 127, lastCC = -1, lastBend = -1;
+        for (auto& e : all)
+        {
+            if (e.bend) { if (e.sample * PPS < 4.0) minBend = std::min (minBend, e.velocity); lastBend = e.velocity; }
+            if (e.cc)   { if (e.sample * PPS < 4.0) minCC = std::min (minCC, e.velocity); lastCC = e.velocity; }
+        }
+        CHECK (minBend < 1000 && lastBend == 8192, "transition TAPE STOP: pitch dives, then resets");
+        CHECK (minCC < 15 && lastCC == 127, "transition TAPE STOP: volume dives, then resets");
+    }
+    // stopping the transport resets pitch bend
+    {
+        Pattern p = twoBars (TrSlide, 4, 0, -1); Settings s;
+        Engine e; std::vector<NoteEvent> ev;
+        Transport t; t.playing = true; t.bpm = 120; t.sampleRate = 48000; t.numSamples = 512;
+        for (double q = 3.5; q < 3.95; q += 512 * PPS) { t.ppq = q; e.process (p, s, t, ev); }
+        t.playing = false; e.process (p, s, t, ev);
+        bool reset = false; for (auto& x : ev) reset |= x.bend && x.velocity == 8192;
+        CHECK (reset, "transitions: stop resets pitch bend");
+    }
+    // the shared copy carries transitions
+    {
+        Pattern p = twoBars (TrFade, 8, 60, 1); SharedPattern sp; sp.write (p); auto q = sp.read();
+        CHECK (q.cells[4].trType == TrFade && q.cells[4].trLen == 8 && q.cells[4].trA == 60 && q.cells[4].trB == 1, "transitions: survive the UI -> audio handoff");
+    }
+
     std::printf ("%d/%d checks passed\n", checks - fails, checks);
     return fails ? 1 : 0;
 }

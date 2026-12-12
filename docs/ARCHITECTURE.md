@@ -67,6 +67,16 @@ All three modes live in the engine (`Settings::scMode`):
 - **Pump**: after the note pass, the engine adds a CC curve every 32 samples, sending a value only when it changes. It drops instantly at each grid step, then eases back to 127 (`pumpValue`). Stopping the transport or leaving pump mode resets the controller to 127.
 - **Trigger**: the processor takes incoming note on/off events out of the MIDI stream and passes them to the engine as `TriggerEvent`s. A note-on plays the chord under the playhead at the note's velocity; the matching note-off releases it. While stopped, it uses the selected slot (`Settings::stoppedCell`).
 
+## Transitions
+
+Each `Cell` stores the transition **into** it (`trType`, `trLen` in 16ths, and settings `trA` and `trB`). For the first slot, that's the loop wrap. While walking the block, the engine also finds the next slot and its transition window (`windowStart`):
+
+- **GLITCH** acts as a 50% gate on its own grid inside the window.
+- **STRUM** staggers the new chord's note-ons. Notes that fall past the end of the block wait in `pendingStrum`.
+- **FADE / TAPE STOP / SLIDE** are shaped once per block in `runShapes()`, every 32 samples. CC11 or the pump's CC carries the volume (pump × fade). Pitch bend carries slide and tape stop, and is reset to centre before the next chord's note-ons.
+
+Stopping the transport resets both.
+
 ## Sequence files and MIDI export
 
 - `.nrseq` is the same XML tree as the plugin state (parameters plus `SEQ`), with `format` and `version` attributes added.

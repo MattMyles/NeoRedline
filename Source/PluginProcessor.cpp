@@ -148,7 +148,8 @@ void Crimson8Processor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
     for (const auto& e : events)
     {
         const int s = juce::jlimit (0, t.numSamples - 1, e.sample);
-        if (e.cc) out.addEvent (juce::MidiMessage::controllerEvent (e.channel, e.note, e.velocity), s);
+        if (e.bend) out.addEvent (juce::MidiMessage::pitchWheel (e.channel, e.velocity), s);
+        else if (e.cc) out.addEvent (juce::MidiMessage::controllerEvent (e.channel, e.note, e.velocity), s);
         else out.addEvent (e.on ? juce::MidiMessage::noteOn (e.channel, e.note, (juce::uint8) e.velocity)
                                 : juce::MidiMessage::noteOff (e.channel, e.note), s);
     }
@@ -195,6 +196,13 @@ juce::ValueTree Crimson8Processor::buildState()
         if (p.cells[i].vel > 0)        c.setProperty ("vel", p.cells[i].vel, nullptr);
         if (p.cells[i].voicing >= 0)   c.setProperty ("voi", p.cells[i].voicing, nullptr);
         if (p.cells[i].inversion >= 0) c.setProperty ("inv", p.cells[i].inversion, nullptr);
+        if (p.cells[i].trType != 0)
+        {
+            c.setProperty ("tt", p.cells[i].trType, nullptr);
+            c.setProperty ("tl", p.cells[i].trLen, nullptr);
+            c.setProperty ("ta", p.cells[i].trA, nullptr);
+            c.setProperty ("tb", p.cells[i].trB, nullptr);
+        }
         seq.appendChild (c, nullptr);
     }
     state.removeChild (state.getChildWithName ("SEQ"), nullptr);
@@ -236,6 +244,10 @@ void Crimson8Processor::applyState (juce::ValueTree state)
             p.cells[i].vel = juce::jlimit (0, 127, (int) child.getProperty ("vel", 0));
             p.cells[i].voicing = juce::jlimit (-1, 2, (int) child.getProperty ("voi", -1));
             p.cells[i].inversion = juce::jlimit (-1, 3, (int) child.getProperty ("inv", -1));
+            p.cells[i].trType = juce::jlimit (0, (int) c8::TrNumTypes - 1, (int) child.getProperty ("tt", 0));
+            p.cells[i].trLen = juce::jlimit (1, 16, (int) child.getProperty ("tl", 4));
+            p.cells[i].trA = (int) child.getProperty ("ta", -1);
+            p.cells[i].trB = (int) child.getProperty ("tb", -1);
         }
     }
     shared.write (p);
@@ -343,7 +355,8 @@ juce::MidiFile Crimson8Processor::renderMidi (int loops) const
     std::vector<c8::NoteEvent> ev;
     auto add = [&] (const c8::NoteEvent& x, long tick)
     {
-        if (x.cc) seq.addEvent (juce::MidiMessage::controllerEvent (x.channel, x.note, x.velocity), (double) tick);
+        if (x.bend) seq.addEvent (juce::MidiMessage::pitchWheel (x.channel, x.velocity), (double) tick);
+        else if (x.cc) seq.addEvent (juce::MidiMessage::controllerEvent (x.channel, x.note, x.velocity), (double) tick);
         else seq.addEvent (x.on ? juce::MidiMessage::noteOn (x.channel, x.note, (juce::uint8) x.velocity)
                                 : juce::MidiMessage::noteOff (x.channel, x.note), (double) tick);
     };
