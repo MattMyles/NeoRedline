@@ -20,6 +20,7 @@ Also in v1.1.0: SAVE / LOAD of `.nrseq` sequence files, DRAG MIDI / EXPORT .MID 
 ## Next
 
 - Test v1.1.0 features in Logic, then release v1.1.0.
+- REDLINE SYNTH (built 19 Dec, not yet auditioned): the first 21 sounds were auditioned and liked (19 Dec); listen to the 15 added later (3 Synthwave sets, 2 Outrun sets) and tune them. Then: put the standalone app in the installer, user sound presets (save and load), and portamento if wanted.
 - More transition types (for example filter sweep using a CC, or reverse), and per-transition curve shapes.
 
 - Universal macOS binary (Apple Silicon + Intel) for the local `build.command` build. CI builds are already universal.
@@ -31,5 +32,5 @@ Also in v1.1.0: SAVE / LOAD of `.nrseq` sequence files, DRAG MIDI / EXPORT .MID 
 
 - Windows and Linux installers (VST3 builds already exist in CI).
 - CLAP format.
-- Strum and arpeggio options.
+- More strum options. (The arpeggiator was added 19 Dec.)
 - Scale and key filtering for the chord matrix.

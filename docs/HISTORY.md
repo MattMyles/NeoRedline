@@ -44,17 +44,34 @@ The project started as an attempt to transcribe a short Logic Pro bounce (`hello
 | 01:05 | Simplified to "build it, drop it, or record it live". The switch is gone and PRINTED is now **ON TIMELINE** in the status box; any edit wakes NEO. A **REC** state appears while Logic records, and NEO goes quiet when a recording it played into stops (JUCE AU patch). The ? guide was rewritten as 1/2/3. Matt approved from a preview first. |
 | 00:13 | LEVEL did nothing on Massive X, which ignores CC7. Added the VIA switch under LEVEL: VEL (velocity, default), CC7, CC11. Matt declined a companion audio plugin. |
 
+### 19 December 2026
+
+Matt also asked for a real arpeggiator, after noticing that a sound named "ARP" had nothing to arpeggiate it (the preset was renamed GLITTER PLUCK), and for a glide editor like a picture he showed: a smooth curve with draggable length and amount. The arpeggiator went into the sidechain dropdown, sharing its rate and gate, so it can't run together with Pump. SLIDE became the glide editor, and TAPE STOP and FADE got the same curve picture.
+
+Matt asked for a synth so NEO could work without another instrument, and possibly as a standalone app. A single plugin can't switch between MIDI FX and instrument, so it became a separate plugin, **REDLINE SYNTH** (his name), built from the same code. He also asked for 21 factory sounds: Lead, Chord and Bass for Synthwave, City Pop and Chip Tune, plus four related styles that he accepted (Italo Disco, Future Funk, Darksynth, Vaporwave). Names and Japanese sub-labels were written to match the app's look. The levels were matched by peak measurement; the sounds haven't been auditioned by ear. Matt listened to the previews of the first 21 and liked them, then asked for three more Synthwave sets and two Outrun sets (an OUTRUN style was added for those). They were designed from general sound-design guidance (sources: Music Production Wiki's synthwave guide, Syntorial's synthwave bass tutorial, Gelato Audio's pad starting points) and from what two open-source projects list publicly: the preset categories and names of the Ultramaster KR-106 (GPL-3.0, a Juno emulation with 240 factory presets: brass, strings, PWM string washes, plucks, basses) and the demo preset names of Open Synth (AGPL-3.0). Only those public lists were read; no preset data or code was copied from either. Their levels were matched by peak like the rest. New sounds are appended to the list, so a project saved earlier still shows the right sound. Along the way a test caught that loading a sequence reset the synth's sound, which is why the sound parameters are now kept out of sequence loads.
+
+Space now starts and stops the sequence preview. The separate Play Chord button was removed in favour of auditioning chord slots and piano keys directly. Selection during playback doesn't interrupt the loop or queue a chord to sound on stop.
+
+The Audio Unit now prefers Logic's recording-aware transport callback and falls back to the legacy one. In ON TIMELINE, the recorded MIDI passes through without reapplying Trigger, MIX or LEVEL.
+
+The new build was confirmed installed, but Matt's same-track recording test did not capture NEO's generated notes. Matt heard the chords and saw PLAY, not REC, during the take. Playing a key with Musical Typing put the key in the region but did not capture the audible sequence. No native same-track fix was verified.
+
+Matt then asked for the standalone macOS app to install into an Applications folder called Fisher Dynamics, together with the instructions, and for an app icon. The installer now unpacks a Fisher Dynamics folder holding REDLINE SYNTH.app and the PDF. The icon and the 15-page PDF were made from source files in `assets/` and `docs/tutorial/`. Finding on the way: `set(CMAKE_OSX_ARCHITECTURES ... CACHE)` in `CMakeLists.txt` never took effect, so default builds were for one architecture; the universal app was built with the flag passed explicitly, and CI now does the same.
+
+NEO now records its own live MIDI with REC TAKE, following host playback instead of relying on Logic's recording flag. A finished take can be placed through the existing helper or saved as a MIDI file. Standby is explicit after placement rather than assumed from a host stop.
+
 ## Key decisions
 
 - **MIDI FX, not an instrument.** The plugin drives whatever instrument the user has already chosen. In Logic it is an Audio Unit MIDI processor (`aumi`), which sits in the MIDI FX slot.
 - **A JUCE-free engine.** `SeqEngine.h` and `ChordTable.h` are plain C++, so the timing and chord logic can be unit-tested without a host.
 - **Chords stored as bitmasks.** Each slot stores a 64-bit mask of chord types, so stacking is just OR. Keyboard edits are add and remove masks relative to the root, so they follow the root when it changes.
 - **Logic octave numbering** (C3 = MIDI 60), to match what Logic users see.
-- **Space-bar shortcuts with on-screen buttons as a fallback.** Some hosts keep the space bar for their own transport, so ▶ CHORD / ▶ SEQUENCE buttons do the same thing.
-- **Internal clock for sequence preview.** ⇧/⌘ Space plays the pattern at the host tempo without starting Logic's transport.
+- **Space-bar shortcut with an on-screen fallback.** Some hosts keep the space bar for their own transport, so the SEQUENCE button also starts and stops the preview.
+- **Internal clock for sequence preview.** The pattern plays at the host tempo without starting Logic's transport.
 - **DROP MIDI uses a helper app.** Logic gives plugins no way to add regions or press Record. One-click placement therefore goes through NEO REDLINE Helper, which drives Logic's own Import, Cut and Paste through Accessibility. Recording a performance is left to Logic's *Record MIDI to Track Here*.
 - **Transitions are MIDI-only** (note timing, CC11 and pitch bend), so they work with any instrument.
-- **Output stays MIDI-only, with no companion audio plugin** (Matt, 12 Dec). MIX scales velocity on each side. LEVEL defaults to velocity because many synths ignore CC7, and CC7/CC11 remain options.
+- **The MIDI FX plugin stays MIDI-only.** MIX scales velocity on each side. LEVEL defaults to velocity because many synths ignore CC7, and CC7/CC11 remain options.
+- **A separate synth instrument is planned** (Matt, 19 Dec), replacing his 12 Dec decision against a companion audio plugin. NEO // REDLINE stays the MIDI FX plugin. The synth is a second plugin built from the same code, with a Juno-style synth built in. It can also run as a standalone app. It must be a separate plugin because JUCE sets one AU type per plugin build: `aumi` for MIDI effects, `aumu` for instruments.
 - **AGPL-3.0 licence**, to match JUCE's open-source licence.
 - **Other platforms come later.** VST3 builds for Windows and Linux are already in CI, but Logic is the primary target.
 

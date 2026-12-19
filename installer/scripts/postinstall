@@ -1,14 +1,37 @@
 #!/bin/bash
-# Put NEO // REDLINE where Logic loads Audio Units, replacing any older copy.
+# Put NEO // REDLINE (MIDI FX) and REDLINE SYNTH (instrument) where Logic loads Audio Units, replacing any older copy.
+# Also installs the standalone REDLINE SYNTH app and its instructions into /Applications/Fisher Dynamics.
 set -e
-ZIP="/Library/Application Support/Fisher Dynamics/NEO REDLINE/NEO REDLINE.component.zip"
+DIR="/Library/Application Support/Fisher Dynamics/NEO REDLINE"
 DEST="/Library/Audio/Plug-Ins/Components"
 mkdir -p "$DEST"
-rm -rf "$DEST/NEO REDLINE.component"
-ditto -x -k "$ZIP" "$DEST"
-chown -R root:wheel "$DEST/NEO REDLINE.component"
-chmod -R a+rX "$DEST/NEO REDLINE.component"
-xattr -dr com.apple.quarantine "$DEST/NEO REDLINE.component" 2>/dev/null || true
-# Make macOS / Logic notice the new Audio Unit right away.
+for NAME in "NEO REDLINE" "REDLINE SYNTH"; do
+    ZIP="$DIR/$NAME.component.zip"
+    [ -f "$ZIP" ] || continue
+    rm -rf "$DEST/$NAME.component"
+    ditto -x -k "$ZIP" "$DEST"
+    chown -R root:wheel "$DEST/$NAME.component"
+    chmod -R a+rX "$DEST/$NAME.component"
+    xattr -dr com.apple.quarantine "$DEST/$NAME.component" 2>/dev/null || true
+done
+# The standalone app and the instructions go into /Applications/Fisher Dynamics. Only our own files are replaced.
+APPZIP="$DIR/Fisher Dynamics.zip"
+if [ -f "$APPZIP" ]; then
+    TMP="$(mktemp -d)"
+    ditto -x -k "$APPZIP" "$TMP"
+    FD="/Applications/Fisher Dynamics"
+    mkdir -p "$FD"
+    for ITEM in "REDLINE SYNTH.app" "REDLINE SYNTH Instructions.pdf"; do
+        [ -e "$TMP/Fisher Dynamics/$ITEM" ] || continue
+        rm -rf "$FD/$ITEM"
+        ditto "$TMP/Fisher Dynamics/$ITEM" "$FD/$ITEM"
+        chown -R root:wheel "$FD/$ITEM"
+        chmod -R a+rX "$FD/$ITEM"
+        xattr -dr com.apple.quarantine "$FD/$ITEM" 2>/dev/null || true
+    done
+    chown root:admin "$FD"; chmod 775 "$FD"
+    rm -rf "$TMP"
+fi
+# Make macOS / Logic notice the new Audio Units right away.
 killall -9 AudioComponentRegistrar >/dev/null 2>&1 || true
 exit 0

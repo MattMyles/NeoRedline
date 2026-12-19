@@ -32,15 +32,17 @@ echo "Using $CMAKE"
 
 # 3. Build (downloads JUCE the first time)
 "$CMAKE" -B build -G Xcode -DNR_COPY_AFTER_BUILD=OFF
-"$CMAKE" --build build --config Release --target NeoRedline_AU -- -quiet
+"$CMAKE" --build build --config Release --target NeoRedline_AU RedlineSynth_AU RedlineSynth_Standalone -- -quiet
 
 # 4. NEO REDLINE Helper (one-click DROP MIDI): builds into ~/Applications, no password needed
 bash helper/build-helper.command || echo "(helper build failed - DROP MIDI still works by dragging)"
 
 # 5. Installer
-PKG="$(scripts/make_installer.sh "build/NeoRedline_artefacts/Release/AU/NEO REDLINE.component" dist)"
+PKG="$(scripts/make_installer.sh "build/NeoRedline_artefacts/Release/AU/NEO REDLINE.component" dist "" "build/RedlineSynth_artefacts/Release/AU/REDLINE SYNTH.component" "build/RedlineSynth_artefacts/Release/Standalone/REDLINE SYNTH.app")"
 echo ""
 echo "Built installer: $PKG"
 echo "Opening it now - follow the steps to install into Logic Pro."
 open "$PKG"
 echo "In Logic: MIDI FX slot -> Audio Units -> Fisher Dynamics -> NEO // REDLINE"
+echo "          Instrument slot -> AU Instruments -> Fisher Dynamics -> REDLINE SYNTH"
+echo "Standalone app and instructions: /Applications/Fisher Dynamics"

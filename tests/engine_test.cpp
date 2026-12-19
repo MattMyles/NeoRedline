@@ -1,5 +1,8 @@
 // Unit tests for the NEO // REDLINE sequencing engine.
 #include "../Source/SeqEngine.h"
+#include "../Source/LiveTake.h"
+#include "../Source/SynthPresets.h"
+#include <cmath>
 #include <algorithm>
 #include <cstdio>
 #include <map>
@@ -36,6 +39,52 @@ static std::vector<Hit> run (Pattern& p, Settings s, double bpm, double seconds,
         }
     }
     return hits;
+}
+
+
+namespace syn = c8::syn;
+
+// renders `seconds` of the synth in 64-sample chunks, returning the left channel
+static std::vector<float> renderSynth (syn::Synth& s, double seconds, double sr = 48000.0, std::vector<float>* right = nullptr)
+{
+    const int total = (int) (seconds * sr);
+    std::vector<float> l ((size_t) total), r ((size_t) total);
+    for (int pos = 0; pos < total; pos += 64)
+    {
+        const int n = std::min (64, total - pos);
+        s.render (l.data() + pos, r.data() + pos, n);
+    }
+    if (right) *right = r;
+    return l;
+}
+
+static float peakOf (const std::vector<float>& v, size_t from, size_t to)
+{
+    float m = 0.f;
+    for (size_t i = from; i < std::min (to, v.size()); ++i) { if (! std::isfinite (v[i])) return 99.f; m = std::max (m, std::abs (v[i])); }
+    return m;
+}
+
+// positive-going zero crossings per second between two sample indices
+static double crossingsPerSecond (const std::vector<float>& v, size_t from, size_t to, double sr)
+{
+    int n = 0;
+    for (size_t i = from + 1; i < std::min (to, v.size()); ++i) if (v[i - 1] <= 0.f && v[i] > 0.f) ++n;
+    return n / ((double) (to - from) / sr);
+}
+
+static syn::Synth makeSynth (const std::array<float, syn::NumParams>& v, double sr = 48000.0)
+{
+    syn::Synth s; s.prepare (sr); s.setParams (v.data()); return s;
+}
+
+// a plain open saw: no filter movement, no modulation, full sustain
+static std::array<float, syn::NumParams> plainSaw()
+{
+    auto v = syn::defaultValues();
+    v[syn::Cutoff] = 1.f; v[syn::Res] = 0.f; v[syn::EnvAmt] = 0.f; v[syn::KeyFol] = 0.f;
+    v[syn::AmpA] = 0.001f; v[syn::AmpS] = 1.f; v[syn::Vel] = 0.f;
+    return v;
 }
 
 int main()
@@ -198,17 +247,62 @@ int main()
         CHECK (offs == 4, "preview releases after its length");
     }
 
-    // --- held preview (space bar): plays until released
+    // --- switching slots or clicking a piano key replaces the audition, never layers it
     {
-        Engine e; std::vector<NoteEvent> ev; Transport t; t.playing = false; t.sampleRate = 48000; t.numSamples = 512; Pattern p;
-        e.requestPreview (Cell { 0, bit ("maj7") }, 30.0);
+        Engine e; std::vector<NoteEvent> ev; Transport t; t.sampleRate = 48000; t.numSamples = 512; Pattern p;
+        Cell c { 0, bit ("maj") }; c.vel = 63;
+        e.requestPreview (c, 0.7);
         e.process (p, Settings(), t, ev);
-        int ons = 0; for (auto& x : ev) ons += x.on;
-        int offs = 0; for (int i = 0; i < 50; ++i) { e.process (p, Settings(), t, ev); for (auto& x : ev) offs += ! x.on; }
-        CHECK (ons == 4 && offs == 0, "held chord keeps sounding while the key is down");
-        e.releasePreview(); e.process (p, Settings(), t, ev);
-        offs = 0; for (auto& x : ev) offs += ! x.on;
-        CHECK (offs == 4, "releasing the key stops the chord");
+        CHECK (ev.size() == 3 && ev[0].on && ev[0].velocity == 63, "slot audition uses its velocity override");
+        e.requestPreview (Cell { 7, bit ("maj") }, 0.7);
+        e.process (p, Settings(), t, ev);
+        CHECK (ev.size() == 6 && ! ev[2].on && ev[3].on && ev[3].note == 67, "selecting another slot releases C before playing G");
+        e.requestNotePreview (84, 0.35);
+        e.process (p, Settings(), t, ev);
+        CHECK (ev.size() == 4 && ! ev[2].on && ev[3].on && ev[3].note == 84, "piano key auditions only the clicked MIDI note");
+        e.requestPreview ({}, 0.7);
+        e.process (p, Settings(), t, ev);
+        CHECK (ev.size() == 1 && ! ev[0].on && ev[0].note == 84, "selecting a rest silences the previous audition");
+    }
+
+    // --- switching selections during the loop must not steal output or delay an audition
+    {
+        Pattern p; p.numMeasures = 1; p.division[0] = 2;
+        p.cells[0] = { 0, bit ("maj") }; p.cells[2] = { 7, bit ("maj") };
+        Engine e; std::vector<NoteEvent> ev; Transport t; t.sampleRate = 48000; t.bpm = 120; t.numSamples = 512;
+        e.requestNotePreview (60, 0.35);
+        e.process (p, Settings(), t, ev);
+        t.playing = true; t.ppq = 2.0 - 256.0 / 24000.0;
+        e.requestPreview (Cell { 5, bit ("maj") }, 0.7);
+        e.process (p, Settings(), t, ev);
+        CHECK (ev.size() == 10 && ! ev[0].on && ev[0].note == 60 && ev[1].on && ev[1].note == 60,
+               "sequence start releases the prior audition before starting its first chord");
+        CHECK (ev.size() == 10 && ev[7].on && ev[7].note == 67 && ev[7].sample == 256 && e.playingCell() == 2,
+               "the sequence still advances to the next chord on time");
+        t.playing = false;
+        e.process (p, Settings(), t, ev);
+        CHECK (ev.size() == 3 && std::none_of (ev.begin(), ev.end(), [] (const auto& x) { return x.on; }),
+               "stopping releases the loop chord without playing a stale audition");
+        e.requestPreview (p.cells[0], 0.7);
+        e.process (p, Settings(), t, ev);
+        CHECK (ev.size() == 3 && ev[0].on && ev[0].note == 60, "slot audition works again without restarting the sequence");
+    }
+
+    // --- Live capture follows Logic's playhead, not its recording flag.
+    {
+        LiveTake take;
+        CHECK (take.arm() && ! take.beginBlock (false, 0, 0, 4, 0.001, 100), "arming does not capture while the host is stopped");
+        CHECK (! take.beginBlock (true, -0.1, -4, 4, 0.001, 100) && take.state() == LiveTake::Armed, "negative count-in doesn't consume the arm");
+        CHECK (take.beginBlock (true, 5, 4, 4, 0.001, 100), "host playback starts a take mid-bar");
+        const uint8_t on[] { 0x90, 60, 100 };
+        take.add (25, on);
+        CHECK (! take.beginBlock (true, 4, 4, 4, 0.001, 100) && take.state() == LiveTake::Ready, "cycle wrap publishes the first pass only");
+        CHECK (take.end() - take.begin() == 1 && std::abs (take.begin()->tick - 984.0) < 1e-6
+               && take.lengthBars() == 1, "take stores the live sample offset and its leading beat");
+        CHECK (take.arm() && ! take.beginBlock (true, 4.1, 4, 4, 0.001, 100), "rearming waits for a fresh transport start");
+        take.beginBlock (false, 4.1, 4, 4, 0.001, 100);
+        take.beginBlock (true, 0, 0, 4, 0.001, 100);
+        CHECK (! take.beginBlock (false, 0.1, 0, 4, 0.001, 100) && take.state() == LiveTake::Empty, "empty takes are not offered for placement");
     }
 
     // --- 8 measures, every block size, onsets never drift
@@ -513,12 +607,316 @@ int main()
     }
 
 
+    // ================= glide curves, slide amount, previous slot =================
+    {
+        bool ok = true;
+        for (int c = 0; c < CurveCount; ++c)
+        {
+            ok &= std::abs (trCurve (c, 0.0)) < 1e-12 && std::abs (trCurve (c, 1.0) - 1.0) < 1e-12;
+            double prev = -1; for (int i = 0; i <= 100; ++i) { const double v = trCurve (c, i / 100.0); ok &= v >= prev - 1e-12; prev = v; }
+        }
+        CHECK (ok, "curves: every curve runs 0 -> 1 and never goes backwards");
+        const double q = 0.25;
+        CHECK (trCurve (CurveEarly, q) > trCurve (CurveLinear, q) && trCurve (CurveLinear, q) > trCurve (CurveSmooth, q) && trCurve (CurveSmooth, q) > trCurve (CurveLate, q),
+               "curves: early, linear, smooth and late order themselves a quarter of the way in");
+        CHECK (std::abs (trCurve (CurveSmooth, 0.5) - 0.5) < 1e-12 && std::abs (trCurve (CurveSharp, 0.5) - 0.5) < 1e-12 && trCurve (CurveSharp, q) < trCurve (CurveSmooth, q),
+               "curves: smooth and sharp are symmetrical, and sharp holds longer");
+        CHECK (trCurveOf (TrSlide, -1) == CurveSmooth && trCurveOf (TrTapeStop, -1) == CurveDive && trCurveOf (TrFade, -1) == CurveLinear && trCurveOf (TrFade, 99) == CurveLinear,
+               "curves: each transition has a default");
+    }
+    {
+        auto bendAt = [&] (Pattern p, double q)
+        {
+            Settings s; std::vector<NoteEvent> all; run (p, s, 120.0, 4.0 - 1e-4, 64, &all);
+            int v = 8192; for (auto& e : all) if (e.bend && e.sample * PPS <= q) v = e.velocity;
+            return v;
+        };
+        auto near = [] (int v, double want, double tol = 80.0) { return std::abs ((double) v - want) <= tol; };
+        // C -> G, nearest G is 5 down, clamped to the +-2 range: the full dive is 2 semitones = 8191 steps of the +-2 range
+        Pattern base = twoBars (TrSlide, 4, 0, -1);
+        CHECK (near (bendAt (base, 3.5), 4096.5), "slide: the default curve is smooth, half way at the middle");
+        Pattern lin = base; lin.cells[4].trC = CurveLinear;
+        Pattern late = base; late.cells[4].trC = CurveLate;
+        CHECK (near (bendAt (lin, 3.25), 8192 - 0.25 * 8191) && near (bendAt (base, 3.25), 8192 - 0.15625 * 8191) && near (bendAt (late, 3.25), 8192 - 0.015625 * 8191),
+               "slide: linear, smooth and late curves move differently");
+        // a fixed amount: +1 semitone on a +-12 range, ignoring the next chord
+        Pattern fixedUp = twoBars (TrSlide, 4, 1, -1); fixedUp.cells[4].trD = 1;
+        CHECK (near (bendAt (fixedUp, 3.99), 8192 + 8191.0 / 12.0, 120.0), "slide: a fixed amount rises by exactly that many semitones");
+        Pattern clamped = twoBars (TrSlide, 4, 0, -1); clamped.cells[4].trD = -7;
+        CHECK (bendAt (clamped, 3.99) < 150, "slide: a fixed amount is limited by the bend range");
+        Pattern sameRoot = twoBars (TrSlide, 4, 0, -1); sameRoot.cells[4].root = 0; sameRoot.cells[4].trD = 2;
+        CHECK (bendAt (sameRoot, 3.99) > 16000, "slide: a fixed amount works even when the next chord has the same root");
+        Pattern intoRest = twoBars (TrSlide, 4, 0, -1); intoRest.cells[4].root = -1; intoRest.cells[4].mask = 0; intoRest.cells[4].trD = -2;
+        CHECK (bendAt (intoRest, 3.99) < 150, "slide: a fixed amount works when the next slot is a rest");
+        Pattern autoSame = twoBars (TrSlide, 4, 0, -1); autoSame.cells[4].root = 0;
+        CHECK (bendAt (autoSame, 3.99) == 8192, "slide: gliding to the same root stays still");
+        // tape stop and fade take the curve too
+        Pattern tape = twoBars (TrTapeStop, 4, 1, -1), tapeLate = tape; tapeLate.cells[4].trC = CurveLate;
+        CHECK (near (bendAt (tape, 3.5), 8192 - 0.25 * 8191.0, 100.0) && near (bendAt (tapeLate, 3.5), 8192 - 0.125 * 8191.0, 100.0),
+               "tape stop: dives like x squared by default, and follows a chosen curve");
+        auto ccAt = [&] (Pattern p, double q)
+        {
+            Settings s; std::vector<NoteEvent> all; run (p, s, 120.0, 4.0 - 1e-4, 64, &all);
+            int v = 127; for (auto& e : all) if (e.cc && e.sample * PPS <= q) v = e.velocity;
+            return v;
+        };
+        Pattern fade = twoBars (TrFade, 4, 80, -1), fadeLate = fade; fadeLate.cells[4].trC = CurveLate;
+        CHECK (std::abs (ccAt (fade, 3.5) - 76) <= 3 && std::abs (ccAt (fadeLate, 3.5) - 114) <= 3, "fade: linear by default, and follows a chosen curve");
+        // the shared copy carries the new settings, and untouched slots keep their defaults
+        Pattern sp0 = twoBars (TrSlide, 8, 1, -1); sp0.cells[4].trC = CurveEarly; sp0.cells[4].trD = -7;
+        SharedPattern sp; sp.write (sp0); auto q = sp.read();
+        CHECK (q.cells[4].trC == CurveEarly && q.cells[4].trD == -7 && q.cells[0].trC == -1 && q.cells[0].trD == kSlideAuto, "slide: curve and amount survive the UI -> audio handoff");
+    }
+    {
+        Pattern p; p.numMeasures = 3; p.division[0] = 1; p.division[1] = 4; p.division[2] = 2;
+        CHECK (p.previousCell (0) == 10 && p.previousCell (4) == 0 && p.previousCell (5) == 4 && p.previousCell (8) == 7 && p.previousCell (10) == 8 && p.previousCell (7) == 6,
+               "previous slot: inside a bar, across bars, and around the loop");
+    }
+
+    // ================= arpeggiator =================
+    {
+        auto arpRun = [&] (Pattern p, int pattern, int octaves, double rate, double gate, int block, std::vector<NoteEvent>* all = nullptr, double seconds = 2.0 - 1e-4)
+        {
+            Settings s; s.scMode = ScArp; s.scRate = rate; s.scGate = gate; s.arpPattern = pattern; s.arpOctaves = octaves;
+            auto hits = run (p, s, 120.0, seconds, block, all);
+            hits.erase (std::remove_if (hits.begin(), hits.end(), [seconds] (const Hit& h) { return h.ppq >= seconds * 2.0; }), hits.end());   // the last block can run past the end
+            return hits;
+        };
+        Pattern oneBar; oneBar.numMeasures = 1; oneBar.cells[0] = { 0, bit ("maj7") };   // C E G B = 60 64 67 71
+        auto notesOf = [] (const std::vector<Hit>& h, size_t n) { std::vector<int> v; for (size_t i = 0; i < h.size() && i < n; ++i) v.push_back (h[i].note); return v; };
+        auto up = arpRun (oneBar, ArpUp, 1, 0.25, 0.5, 512);
+        CHECK (up.size() == 16 && notesOf (up, 8) == std::vector<int> ({ 60, 64, 67, 71, 60, 64, 67, 71 }), "arp up: one note per 16th, climbing and repeating");
+        bool timed = up.size() == 16; for (size_t i = 0; timed && i < up.size(); ++i) timed &= std::abs (up[i].ppq - 0.25 * (double) i) < 0.002;
+        CHECK (timed, "arp: notes land exactly on the grid");
+        CHECK (notesOf (arpRun (oneBar, ArpDown, 1, 0.25, 0.5, 512), 6) == std::vector<int> ({ 71, 67, 64, 60, 71, 67 }), "arp down");
+        CHECK (notesOf (arpRun (oneBar, ArpUpDown, 1, 0.25, 0.5, 512), 9) == std::vector<int> ({ 60, 64, 67, 71, 67, 64, 60, 64, 67 }), "arp up/down: the ends aren't repeated");
+        CHECK (notesOf (arpRun (oneBar, ArpUp, 2, 0.25, 0.5, 512), 9) == std::vector<int> ({ 60, 64, 67, 71, 72, 76, 79, 83, 60 }), "arp: two octaves climb into the next octave");
+        auto r1 = arpRun (oneBar, ArpRandom, 1, 0.25, 0.5, 512), r2 = arpRun (oneBar, ArpRandom, 1, 0.25, 0.5, 97);
+        std::set<int> distinct, chord { 60, 64, 67, 71 }; bool inChord = true;
+        for (auto& h : r1) { distinct.insert (h.note); inChord &= chord.count (h.note) > 0; }
+        bool same = r1.size() == r2.size(); for (size_t i = 0; same && i < r1.size(); ++i) same &= r1[i].note == r2[i].note;
+        CHECK (inChord && distinct.size() >= 3 && same, "arp random: only chord notes, varied, and the same every time");
+        // gate: each note ends half a step later; every note-on has its note-off
+        std::vector<NoteEvent> all; arpRun (oneBar, ArpUp, 1, 0.25, 0.5, 512, &all);
+        std::map<int, int> bal; bool balanced = true, gateOk = true; double onAt = 0;
+        for (auto& e : all)
+        {
+            if (e.cc || e.bend) continue;
+            bal[e.note] += e.on ? 1 : -1; balanced &= bal[e.note] >= 0 && bal[e.note] <= 1;
+            if (e.on) onAt = e.sample * PPS; else gateOk &= std::abs (e.sample * PPS - onAt - 0.125) < 0.003 || e.sample * PPS > 3.99;
+        }
+        CHECK (balanced && gateOk, "arp: one note at a time, each ending at the gate length");
+        // block size makes no difference
+        auto b1 = arpRun (oneBar, ArpUpDown, 2, 1.0 / 6.0, 0.7, 64), b2 = arpRun (oneBar, ArpUpDown, 2, 1.0 / 6.0, 0.7, 1000);
+        bool blocks = b1.size() == b2.size() && ! b1.empty(); for (size_t i = 0; blocks && i < b1.size(); ++i) blocks &= b1[i].note == b2[i].note && std::abs (b1[i].ppq - b2[i].ppq) < 0.002;
+        CHECK (blocks, "arp: identical for every block size, with triplet steps");
+        // each slot restarts the pattern from its own start; an odd step length leaves a short last step
+        Pattern two; two.numMeasures = 2; two.cells[0] = { 0, bit ("maj7") }; two.cells[4] = { 7, bit ("maj") };   // G B D = 67 71 74
+        auto h2 = arpRun (two, ArpUp, 1, 1.5, 0.5, 512, nullptr, 4.0 - 1e-4);
+        std::vector<std::pair<double, int>> got; for (auto& h : h2) got.push_back ({ std::round (h.ppq * 100) / 100, h.note });
+        const std::vector<std::pair<double, int>> want { { 0.0, 60 }, { 1.5, 64 }, { 3.0, 67 }, { 4.0, 67 }, { 5.5, 71 }, { 7.0, 74 } };
+        CHECK (got == want, "arp: every slot starts its pattern again, even when the step doesn't fit the slot");
+        // rests are silent; transitions that would stutter or strum are left out
+        Pattern rest = oneBar; rest.cells[0] = {};
+        CHECK (arpRun (rest, ArpUp, 1, 0.25, 0.5, 512).empty(), "arp: a rest slot is silent");
+        Pattern glitchy = two; glitchy.cells[4].trType = TrGlitch; glitchy.cells[4].trLen = 4;
+        auto hg = arpRun (glitchy, ArpUp, 1, 0.25, 0.5, 512, nullptr, 2.0 - 1e-4);
+        CHECK (hg.size() == 16, "arp: GLITCH is ignored while arpeggiating");
+        Pattern strummy = two; strummy.cells[4].trType = TrStrum;
+        auto hs = arpRun (strummy, ArpUp, 1, 1.0, 0.5, 512, nullptr, 4.0 - 1e-4);
+        bool oneAtTheBarline = 0; int atFour = 0; for (auto& h : hs) if (std::abs (h.ppq - 4.0) < 0.01) ++atFour; oneAtTheBarline = atFour == 1;
+        CHECK (oneAtTheBarline, "arp: STRUM is ignored while arpeggiating");
+        // turning the arp off gives back whole chords
+        Settings off; auto chords = run (oneBar, off, 120.0, 1.0, 512);
+        CHECK (chords.size() == 4, "arp off: the chord plays whole again");
+    }
+
+
     // ================= output mix =================
     CHECK (mixDry (50) == 1.0 && mixWet (50) == 1.0, "mix 50: both dry and wet at full");
     CHECK (mixWet (0) == 0.0 && mixDry (0) == 1.0, "mix 0: only the incoming notes");
     CHECK (mixDry (100) == 0.0 && mixWet (100) == 1.0, "mix 100: only NEO's chords");
     CHECK (std::abs (mixWet (25) - 0.5) < 1e-9 && mixDry (25) == 1.0, "mix 25: chords at half velocity");
     CHECK (scaleVelocity (100, 0.5) == 50 && scaleVelocity (1, 0.2) == 1 && scaleVelocity (90, 0.0) == 0, "velocity scaling never drops a note by rounding, only at zero");
+
+
+    // ================= REDLINE SYNTH =================
+    {
+        const auto* t = syn::paramTable();
+        std::set<std::string> ids; bool okRanges = true, okIds = true;
+        for (int i = 0; i < syn::NumParams; ++i)
+        {
+            ids.insert (t[i].id);
+            okIds &= std::string (t[i].id).rfind ("s_", 0) == 0;
+            okRanges &= t[i].min < t[i].max && t[i].def >= t[i].min && t[i].def <= t[i].max && t[i].skew > 0.f;
+            if (t[i].kind == syn::Kind::Choice) okRanges &= t[i].choices != nullptr;
+        }
+        CHECK ((int) ids.size() == syn::NumParams && okIds, "synth: parameter ids are unique and prefixed s_");
+        CHECK (okRanges, "synth: every default is inside its range");
+        CHECK (syn::paramIndex ("s_cutoff") == syn::Cutoff && syn::paramIndex ("s_bend") == syn::Bend && syn::paramIndex ("s_range") == syn::Range
+               && syn::paramIndex ("s_chorus2") == syn::Chorus2 && syn::paramIndex ("s_fr") == syn::FltR && syn::paramIndex ("s_lforate") == syn::LfoRate,
+               "synth: parameter table matches the enum order");
+        CHECK (syn::paramIndex ("nope") == -1, "synth: unknown parameter id");
+    }
+    {
+        // pitch: A4 on the 8' range is 440 Hz, 16' is 220, 4' is 880, +100 cents is one semitone, bend moves by the bend range
+        auto v = plainSaw();
+        auto freqOf = [&] (std::array<float, syn::NumParams> p, int note, int bendValue = 8192)
+        {
+            auto s = makeSynth (p);
+            s.pitchBend (bendValue);
+            s.noteOn (note, 100);
+            auto out = renderSynth (s, 1.2);
+            return crossingsPerSecond (out, 24000, 57600, 48000.0);
+        };
+        CHECK (std::abs (freqOf (v, 69) - 440.0) < 1.5, "synth: A4 sounds at 440 Hz");
+        auto low = v; low[syn::Range] = 0;
+        CHECK (std::abs (freqOf (low, 69) - 220.0) < 1.0, "synth: 16' range is an octave down");
+        auto high = v; high[syn::Range] = 2;
+        CHECK (std::abs (freqOf (high, 69) - 880.0) < 3.0, "synth: 4' range is an octave up");
+        auto tuned = v; tuned[syn::Tune] = 100.f;
+        CHECK (std::abs (freqOf (tuned, 69) - 440.0 * std::pow (2.0, 1.0 / 12.0)) < 2.0, "synth: tune +100 cents is one semitone");
+        CHECK (std::abs (freqOf (v, 69, 16383) - 440.0 * std::pow (2.0, 2.0 / 12.0 * 16383.0 / 16384.0 * 1.0)) < 3.0, "synth: pitch bend up by the bend range (2 st)");
+        auto wide = v; wide[syn::Bend] = 12.f;
+        CHECK (std::abs (freqOf (wide, 69, 16383) - 880.0) < 6.0, "synth: a 12 st bend range reaches the octave");
+    }
+    {
+        // the filter closes the sound: a low cutoff leaves much less high-frequency content than an open one
+        auto brightness = [&] (float cutoff)
+        {
+            auto v = plainSaw(); v[syn::Cutoff] = cutoff; v[syn::Range] = 1;
+            auto s = makeSynth (v); s.noteOn (57, 100);
+            auto out = renderSynth (s, 0.6);
+            double e = 0, d = 0;
+            for (size_t i = 9600; i + 1 < out.size(); ++i) { e += out[i] * out[i]; d += (out[i + 1] - out[i]) * (out[i + 1] - out[i]); }
+            return d / std::max (e, 1e-12);
+        };
+        CHECK (brightness (0.25f) < brightness (1.f) * 0.2, "synth: lowering the cutoff removes high frequencies");
+        // the high-pass thins the low end
+        auto bass = [&] (float hpf)
+        {
+            auto v = plainSaw(); v[syn::Hpf] = hpf; v[syn::Range] = 0;
+            auto s = makeSynth (v); s.noteOn (36, 100);
+            auto out = renderSynth (s, 0.6);
+            double e = 0; for (size_t i = 9600; i < out.size(); ++i) e += out[i] * out[i];
+            return std::sqrt (e / (double) (out.size() - 9600));
+        };
+        CHECK (bass (0.9f) < bass (0.f) * 0.4, "synth: the high-pass removes low frequencies");
+    }
+    {
+        // envelope shape: attack time, sustain level, release to silence, voices free themselves
+        auto v = plainSaw(); v[syn::AmpA] = 0.2f; v[syn::AmpS] = 0.5f; v[syn::AmpD] = 0.1f; v[syn::AmpR] = 0.2f; v[syn::Volume] = 1.f;
+        auto s = makeSynth (v); s.noteOn (60, 127);
+        auto out = renderSynth (s, 1.0);
+        const float early = peakOf (out, 0, 2400), mid = peakOf (out, 9000, 11000), sus = peakOf (out, 40000, 48000);
+        CHECK (early < mid * 0.5f && sus < mid && sus > mid * 0.2f, "synth: attack ramps in, then settles to the sustain level");
+        s.noteOff (60);
+        auto tail = renderSynth (s, 1.0);
+        CHECK (peakOf (tail, 0, 100) > 0.01f && peakOf (tail, 40000, 48000) < 1e-3f && s.activeVoices() == 0, "synth: release fades to silence and frees the voice");
+        // silence before any note
+        auto quiet = makeSynth (v);
+        CHECK (peakOf (renderSynth (quiet, 0.2), 0, 9600) == 0.f, "synth: silent with no notes");
+    }
+    {
+        // polyphony and stability
+        auto v = syn::defaultValues(); v[syn::Res] = 1.f; v[syn::EnvAmt] = 1.f; v[syn::Cutoff] = 0.1f; v[syn::Chorus1] = 1.f; v[syn::Spread] = 30.f;
+        v[syn::Pulse] = 1.f; v[syn::Sub] = 1.f; v[syn::Noise] = 1.f; v[syn::Tri] = 1.f; v[syn::Hpf] = 0.5f;
+        auto s = makeSynth (v);
+        for (int n = 30; n < 54; ++n) s.noteOn (n, 120);
+        CHECK (s.activeVoices() == syn::kMaxVoices, "synth: 24 notes are shared across 16 voices");
+        auto out = renderSynth (s, 2.0);
+        CHECK (peakOf (out, 0, out.size()) <= 1.0001f, "synth: full polyphony at maximum resonance stays finite and limited");
+        s.controller (123, 0);
+        auto tail = renderSynth (s, 3.0);
+        CHECK (peakOf (tail, 120000, tail.size()) < 1e-3f, "synth: all-notes-off lets everything release");
+        s.noteOn (60, 100); s.controller (120, 0);
+        CHECK (s.activeVoices() == 0, "synth: all-sound-off silences immediately");
+        // a repeated note reuses its voice
+        auto s2 = makeSynth (syn::defaultValues());
+        s2.noteOn (60, 100); s2.noteOn (60, 100);
+        CHECK (s2.activeVoices() == 1, "synth: the same note twice uses one voice");
+    }
+    {
+        // velocity, expression, volume, sustain pedal
+        auto v = plainSaw(); v[syn::Vel] = 1.f; v[syn::Volume] = 1.f;
+        auto level = [&] (int vel) { auto s = makeSynth (v); s.noteOn (60, vel); auto o = renderSynth (s, 0.4); return peakOf (o, 9600, o.size()); };
+        CHECK (level (127) > level (40) * 2.f, "synth: velocity changes the volume");
+        auto s = makeSynth (v); s.controller (11, 64); s.noteOn (60, 127);
+        auto half = renderSynth (s, 0.4);
+        auto s2 = makeSynth (v); s2.noteOn (60, 127);
+        auto full = renderSynth (s2, 0.4);
+        CHECK (peakOf (half, 9600, half.size()) < peakOf (full, 9600, full.size()) * 0.7f, "synth: CC11 expression lowers the level");
+        auto sp = makeSynth (v); sp.controller (64, 127); sp.noteOn (60, 100); sp.noteOff (60);
+        renderSynth (sp, 1.0);
+        CHECK (sp.activeVoices() == 1, "synth: the sustain pedal holds a released note");
+        sp.controller (64, 0);
+        renderSynth (sp, 2.0);
+        CHECK (sp.activeVoices() == 0, "synth: letting go of the pedal releases it");
+    }
+    {
+        // chorus makes the sound stereo; without it both sides match
+        auto v = plainSaw(); v[syn::Volume] = 1.f;
+        std::vector<float> r;
+        auto s = makeSynth (v); s.noteOn (60, 100);
+        auto l = renderSynth (s, 0.3, 48000.0, &r);
+        bool same = true; for (size_t i = 0; i < l.size(); ++i) same &= l[i] == r[i];
+        CHECK (same, "synth: no chorus gives identical left and right");
+        v[syn::Chorus1] = 1.f;
+        auto sc = makeSynth (v); sc.noteOn (60, 100);
+        l = renderSynth (sc, 0.5, 48000.0, &r);
+        double diff = 0; for (size_t i = 12000; i < l.size(); ++i) diff += std::abs (l[i] - r[i]);
+        CHECK (diff > 1.0, "synth: chorus spreads the sound across both sides");
+    }
+    {
+        // factory sounds: 7 styles x (lead, chord, bass), unique names, valid values, audible and well behaved
+        const auto& list = syn::presets();
+        // 8 styles: Synthwave has 4 sets and Outrun 2, the others 1, each a lead, a chord and a bass
+        int count[syn::NumStyles][syn::NumRoles] = {};
+        std::set<std::string> names, jpNames; bool valid = true;
+        const auto* t = syn::paramTable();
+        for (const auto& p : list)
+        {
+            names.insert (p.name); jpNames.insert (p.jp); ++count[p.style][p.role];
+            for (const auto& kv : p.set)
+                valid &= kv.first >= 0 && kv.first < syn::NumParams && kv.second >= t[kv.first].min && kv.second <= t[kv.first].max;
+        }
+        bool sets = true;
+        for (int st = 0; st < syn::NumStyles; ++st)
+        {
+            const int want = st == syn::Synthwave ? 4 : st == syn::Outrun ? 2 : 1;
+            for (int r = 0; r < syn::NumRoles; ++r) sets &= count[st][r] == want;
+        }
+        CHECK ((int) list.size() == 36, "synth presets: 36 factory sounds");
+        CHECK (names.size() == list.size() && jpNames.size() == list.size(), "synth presets: every name is unique");
+        CHECK (sets, "synth presets: every set has a lead, a chord and a bass (4 Synthwave sets, 2 Outrun, 1 for each other style)");
+        CHECK (valid, "synth presets: every setting is a real parameter inside its range");
+        // the original 21 sounds keep their positions, because projects remember a sound by position
+        CHECK (std::string (list[0].name) == "REDLINE CHASER" && std::string (list[20].name) == "SUBMARINE LOUNGE" && std::string (list[21].name) == "MIDNIGHT CRUISER",
+               "synth presets: new sounds are appended after the original 21");
+        const auto& order = syn::presetOrder();
+        std::set<int> seen (order.begin(), order.end());
+        bool grouped = order.size() == list.size() && seen.size() == list.size();
+        for (size_t i = 1; i < order.size(); ++i) grouped &= list[(size_t) order[i - 1]].style <= list[(size_t) order[i]].style;
+        CHECK (grouped, "synth presets: the display order covers every sound, grouped by style");
+
+        bool audible = true, tidy = true;
+        for (const auto& p : list)
+        {
+            auto s = makeSynth (syn::presetValues (p));
+            const int base = p.role == syn::Bass ? 36 : p.role == syn::Chord ? 48 : 72;
+            const int notes[] = { base, base + 4, base + 7, base + 11 };
+            const int count = p.role == syn::Chord ? 4 : 1;
+            for (int i = 0; i < count; ++i) s.noteOn (notes[i], 100);
+            auto hold = renderSynth (s, 1.5);
+            for (int i = 0; i < count; ++i) s.noteOff (notes[i]);
+            auto tail = renderSynth (s, 5.0);
+            const float pk = peakOf (hold, 0, hold.size());
+            if (! (pk > 0.04f && pk < 1.0001f)) { audible = false; std::printf ("  preset level: %s peak %.3f\n", p.name, (double) pk); }
+            if (! (peakOf (tail, tail.size() - 24000, tail.size()) < 2e-3f && s.activeVoices() == 0)) { tidy = false; std::printf ("  preset tail: %s\n", p.name); }
+        }
+        CHECK (audible, "synth presets: each plays at a sensible level");
+        CHECK (tidy, "synth presets: each releases to silence");
+    }
 
     std::printf ("%d/%d checks passed\n", checks - fails, checks);
     return fails ? 1 : 0;

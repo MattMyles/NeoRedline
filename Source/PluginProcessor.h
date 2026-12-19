@@ -1,7 +1,17 @@
 #pragma once
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "SeqEngine.h"
+#include "LiveTake.h"
 #include "FactoryPresets.h"
+
+// NR_SYNTH=1 builds REDLINE SYNTH: the same sequencer with a built-in synthesizer, as an instrument.
+// NR_SYNTH=0 builds NEO // REDLINE, the MIDI FX plugin.
+#ifndef NR_SYNTH
+ #define NR_SYNTH 0
+#endif
+#if NR_SYNTH
+ #include "SynthEngine.h"
+#endif
 
 class Crimson8Processor : public juce::AudioProcessor
 {
@@ -11,18 +21,34 @@ public:
 
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override {}
-    bool isBusesLayoutSupported (const BusesLayout&) const override { return true; }
+    bool isBusesLayoutSupported (const BusesLayout& layouts) const override
+    {
+       #if NR_SYNTH
+        return layouts.getMainInputChannelSet().isDisabled() && layouts.getMainOutputChannelSet() == juce::AudioChannelSet::stereo();
+       #else
+        juce::ignoreUnused (layouts);
+        return true;
+       #endif
+    }
     void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
     using AudioProcessor::processBlock;
 
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return true; }
 
+   #if NR_SYNTH
+    const juce::String getName() const override { return "REDLINE SYNTH"; }
+    bool acceptsMidi() const override { return true; }
+    bool producesMidi() const override { return false; }
+    bool isMidiEffect() const override { return false; }
+    double getTailLengthSeconds() const override { return 4.0; }
+   #else
     const juce::String getName() const override { return "NEO // REDLINE"; }
     bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return true; }
     bool isMidiEffect() const override { return true; }
     double getTailLengthSeconds() const override { return 0.0; }
+   #endif
 
     // program 0 is "Current" (does nothing); 1.. are the factory presets
     int getNumPrograms() override;
@@ -45,17 +71,9 @@ public:
     int getLength() const { return (int) params.getRawParameterValue ("length")->load(); }
     c8::Settings currentSettings() const;
 
-    void previewChord (const c8::Cell& c)
-    {
-        previewRoot.store (c.root); previewMask.store (c.mask);
-        previewAdd.store (c.addMask); previewRem.store (c.remMask); previewOct.store (c.octShift);
-        previewCounter.fetch_add (1);
-    }
-
-    // space bar: hold to hear the current chord
-    void holdChord (const c8::Cell& c) { previewSeconds.store (30.0); previewChord (c); }
-    void releaseChord() { releaseCounter.fetch_add (1); }
-    // shift/cmd + space: play the whole sequence without starting Logic's transport
+    void previewSlot (int slot) { queueAudition (slot); }
+    void previewKey (int midiNote) { queueAudition (c8::kCells + midiNote); }
+    // Space toggles the standalone sequence preview; Ctrl/Shift+Space restarts it.
     void toggleSequencePreview() { if (internalPlay.load()) stopSequencePreview(); else restartSequencePreview(); }
     void restartSequencePreview() { internalRestart.store (true); internalPlay.store (true); }
     void stopSequencePreview() { internalPlay.store (false); }
@@ -78,6 +96,18 @@ public:
     bool loadSequence (const juce::File&);
     juce::MidiFile renderMidi (int loops = 1) const;
     bool exportMidi (const juce::File&, int loops = 1) const;
+    bool armTake();
+    void cancelTake() { take.cancelArm(); }
+    c8::LiveTake::State takeState() const { return take.state(); }
+    int takeBars() const { return take.lengthBars(); }
+    juce::MidiFile renderTake() const;
+
+   #if NR_SYNTH
+    // REDLINE SYNTH: sound presets (c8::syn::presets) are plain parameter sets
+    bool applySynthPreset (int index);
+    int currentSynthPreset() const { return synthPresetIndex; }
+    bool synthEdited() const;   // a sound parameter differs from the loaded preset
+   #endif
 
     // diagnostics (shown on screen in NR_DIAG builds)
     std::atomic<juce::uint64> diagBlocks { 0 }, diagEventsOut { 0 }, diagNoteOns { 0 };
@@ -88,44 +118,40 @@ public:
     std::atomic<double> uiPpq { 0.0 }, uiBpm { 120.0 };
     std::atomic<bool> uiPlaying { false };
     std::atomic<bool> uiInternal { false };
+    std::atomic<bool> uiHostPlaying { false };
     std::atomic<bool> uiRecording { false };   // Logic is recording (needs the JUCE AU patch in cmake/patch_juce.cmake)
     std::atomic<int> uiTsNum { 4 }, uiTsDen { 4 };
 
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
+    static BusesProperties makeBuses();
     juce::ValueTree buildState();
     void applyState (juce::ValueTree);
 
     c8::Engine engine;
+    c8::LiveTake take;
+   #if NR_SYNTH
+    c8::syn::Synth synth;
+    std::array<std::atomic<float>*, c8::syn::NumParams> synthRaw {};
+    int synthPresetIndex = -1;
+    void renderSynth (juce::AudioBuffer<float>&, juce::MidiBuffer&);
+   #endif
     std::vector<c8::NoteEvent> events;
     std::vector<c8::TriggerEvent> triggers;
     double sr = 44100.0;
 
-    std::atomic<int> previewRoot { -1 };
-    std::atomic<uint64_t> previewMask { 0 }, previewAdd { 0 }, previewRem { 0 };
-    std::atomic<int> previewCounter { 0 };
-    std::atomic<int> previewOct { 0 };
-    std::atomic<double> previewSeconds { 0.7 };
-    std::atomic<int> releaseCounter { 0 };
-    int releaseSeen = 0;
+    // -1: none; [0, kCells): slot; kCells + MIDI note: keyboard key.
+    std::atomic<int> auditionRequest { -1 };
+    void queueAudition (int request)
+    {
+        if (! uiHostPlaying.load() && ! isSequencePreviewing()) auditionRequest.store (request);
+    }
     std::atomic<bool> internalPlay { false };
     std::atomic<bool> internalRestart { false };
     int currentProgram = 0;
-    // after a live recording (Record MIDI to Track Here), go quiet so the new region doesn't double
-    bool wasRecording = false;
-    int notesWhileRecording = 0;
-    std::atomic<bool> quietRequest { false };
-    struct QuietTimer : juce::Timer
-    {
-        Crimson8Processor& p;
-        explicit QuietTimer (Crimson8Processor& o) : p (o) { startTimerHz (5); }
-        void timerCallback() override { if (p.quietRequest.exchange (false)) p.setPrinted (true); }
-    };
-    std::unique_ptr<QuietTimer> quietTimer;
     int lastLevelSent = -1, lastLevelCC = -1;   // CC7 we last sent for LEVEL (-1 = never)
     bool internalRunning = false;
     double internalPpq = 0.0;
-    int previewSeen = 0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Crimson8Processor)
 };

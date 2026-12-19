@@ -41,7 +41,14 @@ jobs:
             libxcursor-dev libxext-dev libfreetype-dev libfontconfig1-dev
 
       - name: Configure
+        if: runner.os != 'macOS'
         run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DNR_COPY_AFTER_BUILD=OFF
+
+      # The architectures must be passed explicitly: the default in CMakeLists.txt does not take effect.
+      - name: Configure (universal)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DNR_COPY_AFTER_BUILD=OFF "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"
 
       - name: Build
         run: cmake --build build --config Release --parallel 4
@@ -59,20 +66,30 @@ jobs:
           killall -9 AudioComponentRegistrar || true
           auval -v aumi Nrdl Fsdy | tee auval.log
           grep -q "AU VALIDATION SUCCEEDED" auval.log
+          cp -R "build/RedlineSynth_artefacts/Release/AU/REDLINE SYNTH.component" ~/Library/Audio/Plug-Ins/Components/
+          killall -9 AudioComponentRegistrar || true
+          auval -v aumu Nrsy Fsdy | tee auval-synth.log
+          grep -q "AU VALIDATION SUCCEEDED" auval-synth.log
 
       - name: Package
         shell: bash
         run: |
           mkdir -p dist
-          cd build/NeoRedline_artefacts/Release
+          NEO="$GITHUB_WORKSPACE/build/NeoRedline_artefacts/Release"
+          SYN="$GITHUB_WORKSPACE/build/RedlineSynth_artefacts/Release"
           if [ "$RUNNER_OS" = "macOS" ]; then
-            "$GITHUB_WORKSPACE/scripts/make_installer.sh" "AU/NEO REDLINE.component" "$GITHUB_WORKSPACE/dist" "${GITHUB_REF_NAME#v}"
-            ditto -c -k --keepParent "AU/NEO REDLINE.component" "$GITHUB_WORKSPACE/dist/NEO-REDLINE-macOS-AU.zip"
-            ditto -c -k --keepParent "VST3/NEO REDLINE.vst3" "$GITHUB_WORKSPACE/dist/NEO-REDLINE-macOS-VST3.zip"
+            "$GITHUB_WORKSPACE/scripts/make_installer.sh" "$NEO/AU/NEO REDLINE.component" "$GITHUB_WORKSPACE/dist" "${GITHUB_REF_NAME#v}" "$SYN/AU/REDLINE SYNTH.component" "$SYN/Standalone/REDLINE SYNTH.app"
+            ditto -c -k --keepParent "$NEO/AU/NEO REDLINE.component" "$GITHUB_WORKSPACE/dist/NEO-REDLINE-macOS-AU.zip"
+            ditto -c -k --keepParent "$NEO/VST3/NEO REDLINE.vst3" "$GITHUB_WORKSPACE/dist/NEO-REDLINE-macOS-VST3.zip"
+            ditto -c -k --keepParent "$SYN/AU/REDLINE SYNTH.component" "$GITHUB_WORKSPACE/dist/REDLINE-SYNTH-macOS-AU.zip"
+            ditto -c -k --keepParent "$SYN/VST3/REDLINE SYNTH.vst3" "$GITHUB_WORKSPACE/dist/REDLINE-SYNTH-macOS-VST3.zip"
+            ditto -c -k --keepParent "$SYN/Standalone/REDLINE SYNTH.app" "$GITHUB_WORKSPACE/dist/REDLINE-SYNTH-macOS-Standalone.zip"
           elif [ "$RUNNER_OS" = "Windows" ]; then
-            7z a "$GITHUB_WORKSPACE/dist/NEO-REDLINE-Windows-VST3.zip" "VST3/NEO REDLINE.vst3"
+            7z a "$GITHUB_WORKSPACE/dist/NEO-REDLINE-Windows-VST3.zip" "$NEO/VST3/NEO REDLINE.vst3"
+            7z a "$GITHUB_WORKSPACE/dist/REDLINE-SYNTH-Windows-VST3.zip" "$SYN/VST3/REDLINE SYNTH.vst3"
           else
-            cd VST3 && zip -r "$GITHUB_WORKSPACE/dist/NEO-REDLINE-Linux-VST3.zip" "NEO REDLINE.vst3"
+            (cd "$NEO/VST3" && zip -r "$GITHUB_WORKSPACE/dist/NEO-REDLINE-Linux-VST3.zip" "NEO REDLINE.vst3")
+            (cd "$SYN/VST3" && zip -r "$GITHUB_WORKSPACE/dist/REDLINE-SYNTH-Linux-VST3.zip" "REDLINE SYNTH.vst3")
           fi
 
       - uses: actions/upload-artifact@v4

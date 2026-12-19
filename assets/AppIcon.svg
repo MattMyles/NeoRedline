@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- REDLINE SYNTH app icon: a crimson sunset over a grid, with the // from the wordmark in front.
+       Palette: kBg #09090b, kRed #d9506a, kRedHot #e87a8e, kRedDim #4a1a24, kInk #f2ede3 -->
+  <defs>
+    <clipPath id="body"><rect x="100" y="100" width="824" height="824" rx="184"/></clipPath>
+    <clipPath id="skyClip"><rect x="0" y="0" width="1024" height="690"/></clipPath>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1d1d24"/><stop offset="0.62" stop-color="#101014"/><stop offset="1" stop-color="#09090b"/>
+    </linearGradient>
+    <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f3a0ae"/><stop offset="0.35" stop-color="#e87a8e"/><stop offset="0.7" stop-color="#d9506a"/><stop offset="1" stop-color="#8a2c42"/>
+    </linearGradient>
+    <linearGradient id="floor" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a0f17"/><stop offset="1" stop-color="#09090b"/>
+    </linearGradient>
+    <linearGradient id="bar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fffaf0"/><stop offset="1" stop-color="#e9d9cf"/>
+    </linearGradient>
+    <mask id="slits">
+      <rect width="1024" height="1024" fill="#fff"/>
+      <rect x="0" y="548" width="1024" height="9"  fill="#000"/>
+      <rect x="0" y="588" width="1024" height="13" fill="#000"/>
+      <rect x="0" y="630" width="1024" height="18" fill="#000"/>
+      <rect x="0" y="668" width="1024" height="24" fill="#000"/>
+    </mask>
+    <pattern id="hazard" width="64" height="64" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
+      <rect width="64" height="64" fill="#09090b"/><rect width="32" height="64" fill="#d9506a"/>
+    </pattern>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%"><feGaussianBlur stdDeviation="22"/></filter>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="14"/></filter>
+  </defs>
+
+  <!-- soft shadow under the icon -->
+  <rect x="100" y="124" width="824" height="824" rx="184" fill="#000" opacity="0.55" filter="url(#shadow)"/>
+
+  <g clip-path="url(#body)">
+    <rect x="100" y="100" width="824" height="824" fill="url(#bg)"/>
+
+    <!-- the sun, sinking behind the horizon -->
+    <g clip-path="url(#skyClip)">
+      <circle cx="512" cy="500" r="250" fill="#d9506a" opacity="0.35" filter="url(#glow)"/>
+      <g mask="url(#slits)"><circle cx="512" cy="500" r="236" fill="url(#sun)"/></g>
+    </g>
+
+    <!-- the floor: horizon line and a perspective grid -->
+    <rect x="100" y="690" width="824" height="234" fill="url(#floor)"/>
+    <g stroke="#d9506a" stroke-width="3" opacity="0.65" fill="none">
+      <line x1="100" y1="690" x2="924" y2="690" stroke-width="5" opacity="1" stroke="#e87a8e"/>
+      <line x1="100" y1="716" x2="924" y2="716"/>
+      <line x1="100" y1="750" x2="924" y2="750"/>
+      <line x1="100" y1="796" x2="924" y2="796"/>
+      <line x1="100" y1="860" x2="924" y2="860"/>
+      <line x1="512" y1="690" x2="512" y2="924"/>
+      <line x1="512" y1="690" x2="372" y2="924"/><line x1="512" y1="690" x2="652" y2="924"/>
+      <line x1="512" y1="690" x2="232" y2="924"/><line x1="512" y1="690" x2="792" y2="924"/>
+      <line x1="512" y1="690" x2="92" y2="924"/><line x1="512" y1="690" x2="932" y2="924"/>
+      <line x1="512" y1="690" x2="-60" y2="924"/><line x1="512" y1="690" x2="1084" y2="924"/>
+    </g>
+
+    <!-- the // from the wordmark, in front -->
+    <g stroke-linejoin="round">
+      <path d="M 352 700 L 460 250 L 536 250 L 428 700 Z" fill="#d9506a" stroke="#09090b" stroke-width="16" transform="translate(18 14)" opacity="0.9"/>
+      <path d="M 526 700 L 634 250 L 710 250 L 602 700 Z" fill="#d9506a" stroke="#09090b" stroke-width="16" transform="translate(18 14)" opacity="0.9"/>
+      <path d="M 352 700 L 460 250 L 536 250 L 428 700 Z" fill="url(#bar)" stroke="#09090b" stroke-width="16"/>
+      <path d="M 526 700 L 634 250 L 710 250 L 602 700 Z" fill="url(#bar)" stroke="#09090b" stroke-width="16"/>
+    </g>
+
+    <!-- hazard band across the top, with the red rule under it -->
+    <rect x="100" y="100" width="824" height="62" fill="url(#hazard)"/>
+    <rect x="100" y="162" width="824" height="9" fill="#d9506a"/>
+  </g>
+
+</svg>

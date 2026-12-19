@@ -2,6 +2,10 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "PluginProcessor.h"
 
+#if NR_SYNTH
+class SynthPanel;
+#endif
+
 class Crimson8Editor : public juce::AudioProcessorEditor, private juce::Timer
 {
 public:
@@ -19,6 +23,7 @@ public:
     void mouseExit (const juce::MouseEvent&) override;
     bool keyPressed (const juce::KeyPress&) override;
     bool keyStateChanged (bool isKeyDown) override;
+    void focusLost (FocusChangeType) override;
 
     // for headless snapshot tests
     void selectCell (int c) { selected = c; proc.selectedCell.store (c); repaint(); }
@@ -27,7 +32,7 @@ public:
 private:
     void timerCallback() override;
 
-    enum class HitKind { None, Root, Chord, Cell, Division, Button, Step, Key, SlotOct, PlayChord, PlaySeq, ScMenu, ScStep, SeqFile, DragMidi, PresetPrev, PresetNext, PresetMenu, Lamp, Transition, DropInfo, Fader, LevelMode };
+    enum class HitKind { None, Root, Chord, Cell, Division, Button, Step, Key, SlotOct, PlaySeq, Take, Tab, ScMenu, ScStep, SeqFile, DragMidi, PresetPrev, PresetNext, PresetMenu, Lamp, Transition, DropInfo, Fader, LevelMode };
     struct Hit { HitKind kind = HitKind::None; int a = 0; int b = 0; };
     Hit hitTest (juce::Point<int>) const;
 
@@ -39,14 +44,9 @@ private:
     void applyChord (int type, bool stack);
     void setDivision (int measure, int div);
     void step (const juce::String& paramId, int delta);
-    void audition (const c8::Cell&);
-    void playChordHeld();
-    void stopChordHeld();
-    bool chordHeld = false;
     juce::uint64 uiTicks = 0;
     bool seqKeyDown = false;
     void toggleKey (int note);
-    void shiftSlotOctave (int delta);
     // APPLY TO: the octave / velocity / voicing / inversion controls edit the whole sequence or just the selected slot
     bool slotScope = false;
 public:
@@ -70,7 +70,16 @@ public:
     // used by the snapshot tool to render the popups
     void openTransitionPopupFor (int cell) { for (const auto& ic : transitionIcons (proc.getPattern())) if (ic.cell == cell) { showTransitionPopup (cell, ic.centre); break; } }
     void openDropInfo() { showDropInfo(); }
+   #if NR_SYNTH
+    void showSynthPage (bool on);
+    SynthPanel* synth() { return synthPanel.get(); }
+   #endif
 private:
+   #if NR_SYNTH
+    std::unique_ptr<SynthPanel> synthPanel;
+    juce::Rectangle<int> tabR[2];
+    int page = 0;   // 0 = sequencer, 1 = synth
+   #endif
     int keyboardLowNote() const;
 
     // drawing helpers
@@ -109,6 +118,10 @@ private:
     void saveSequenceAs();
     void loadSequenceFrom();
     void exportMidiAs();
+    void clickTake();
+    void armTake();
+    void saveTakeAs();
+    bool sendToHelper (const juce::MidiFile&, int bars, const juce::String& title);
     void drawSequenceTools (juce::Graphics&);
     static juce::File userFolder (const juce::String& sub);
     juce::String sequenceTitle() const;
@@ -133,7 +146,7 @@ private:
     Hit hover;
 
     // layout
-    juce::Rectangle<int> playChordR, playSeqR, headerR, rootsR, chordsR, readoutR, timelineR, keyboardR, slotOctR, octDownR, octUpR;
+    juce::Rectangle<int> playSeqR, takeR, headerR, rootsR, chordsR, readoutR, timelineR, keyboardR, slotOctR, octDownR, octUpR;
     struct Key { int note; bool black; juce::Rectangle<int> r; };
     std::vector<Key> keys; // black keys last so they win hit-tests when searched in reverse
     static constexpr int kKeyboardOctaves = 6;

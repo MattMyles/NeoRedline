@@ -5,6 +5,21 @@ All notable changes to NEO // REDLINE. The format follows [Keep a Changelog](htt
 ## [Unreleased]
 
 ### Added
+- **Arpeggiator**, in the sidechain dropdown (now titled SIDECHAIN + ARP): **Arp Up**, **Down**, **Up-Down** and **Random**, with RATE, GATE and OCTAVES (1 to 3). It plays the chord's notes one at a time, starts again at each slot, and is included in DROP MIDI and REC TAKE. In both plugins.
+- **Curve editor for transitions.** The transition popup now draws SLIDE, TAPE STOP and FADE as a curve with two draggable dots (left/right sets the length, up/down the amount or depth), and sketches GLITCH, STRUM and CUT.
+  - **SLIDE (glide):** a new **AMOUNT** (AUTO to the next root, or a fixed number of semitones, which also works into the same chord or a rest) and a new **CURVE** (Smooth, Linear, Sharp, Early, Late, Dive). Slots without a choice use **Smooth** for SLIDE, so slides now ease in and out; TAPE STOP and FADE keep the curves they had.
+  - **TAPE STOP** and **FADE** also take a CURVE.
+- **REDLINE SYNTH**, a second plugin: NEO // REDLINE's chord sequencer with a built-in synthesizer, as an Audio Unit instrument, a VST3 and (on macOS) a standalone app. NEO // REDLINE itself is unchanged and stays a MIDI FX plugin.
+  - **SEQUENCER | SYNTH** tabs in the header. The SYNTH page has a 16-voice Juno-style synth: saw, pulse, triangle, sub and noise; PWM from hand, LFO or envelope; detune SPREAD; high-pass and 24 dB/oct resonant low-pass; two ADSR envelopes; LFO; and chorus I, II and I+II.
+  - **36 factory sounds**, each with a Japanese sub-label, in sets of a Lead, a Chord and a Bass: four Synthwave sets, two Outrun sets, and one each for City Pop, Chip Tune, Italo Disco, Future Funk, Darksynth and Vaporwave. An EDITED tag shows when you've changed a loaded sound.
+  - Responds to velocity, pitch bend, mod wheel, sustain pedal, and CC7 and CC11 (so LEVEL via CC, FADE and PUMP work).
+  - Loading a sequence or demo leaves the sound alone. Sounds are saved with the project.
+  - The macOS installer now installs both Audio Units.
+  - **Standalone app with an icon.** The installer also puts **REDLINE SYNTH.app** (Intel and Apple Silicon) and **REDLINE SYNTH Instructions.pdf** into **/Applications/Fisher Dynamics**. The app has a new icon (`assets/AppIcon.svg`: a crimson sun over a grid, with the // from the wordmark). The app is signed ad hoc, not notarized.
+  - **REDLINE SYNTH Instructions.pdf**, a 15-page guide in the style of the app (`docs/tutorial/build_tutorial.py` builds it).
+  - On GitHub Actions the macOS build now passes `CMAKE_OSX_ARCHITECTURES` explicitly: the default set in `CMakeLists.txt` never took effect, so earlier builds were for the build machine's architecture only.
+  - 32 new engine checks of the synth, a plugin-level test of every factory sound, and `RedlineSynthRender`, which writes a WAV preview of every factory sound.
+- **REC TAKE** captures the actual notes, velocity, pitch bend, and controller changes NEO sends during host playback. Stop Logic, then use **TAKE READY** to place it on the selected track or save it as a MIDI file. This does not require Logic's **Record MIDI to Track Here** setting or a REC signal from the host.
 - **Sidechain dropdown** under the chord grid:
   - **Gate:** rhythmic stabs. Rate 1/4. to 1/32, including dotted and triplet values; gate length 5–100%.
   - **Pump (CC11)** and **Pump (CC7):** duck and swell as MIDI expression or volume, with rate, depth and release. The controller resets to 127 when the transport stops.
@@ -44,19 +59,21 @@ All notable changes to NEO // REDLINE. The format follows [Keep a Changelog](htt
   - Per-slot settings are saved with the project, in `.nrseq` files, and in MIDI exports.
 - **One-click DROP MIDI** using the new **NEO REDLINE Helper** app: the region lands on the selected track at the playhead, or right after a region that's in the way. Dragging the handle still works.
 - **ON TIMELINE state:** using DROP MIDI switches the plugin to standby while Logic plays, so the dropped region isn't doubled and the loop doesn't run on past it. The status box shows **ON TIMELINE** (formerly PRINTED). Any edit in NEO wakes it again, as does clicking ON TIMELINE.
-- **Record it live:** NEO reads Logic's recording state, shows **REC** in the status box, and goes quiet (ON TIMELINE) when a recording it played into stops. This needs a small build-time patch to JUCE's AUv2 wrapper (`cmake/patch_juce.cmake`), which asks the host for `transportStateProc2` and reports `isRecording`.
+- NEO no longer goes into standby just because Logic stopped recording; a stop does not prove Logic saved MIDI. For live takes, choose standby after placement if you want to hear only the saved region.
 - The **?** guide is laid out as 1 Build it / 2 Drop it / 3 Record it live. It's an automatable parameter and is saved with the project.
 - 25 new engine tests (122 in total).
 
 ### Fixed
+- Improved AU recording-state detection when Logic supplies only the newer transport callback. In Logic testing, Musical Typing recorded, but NEO's audible free-running chords didn't land in the MIDI region. ON TIMELINE passes timeline MIDI through without Trigger intercepting it or MIX/LEVEL scaling it again.
+- Switching chord slots during playback no longer queues an audition that can play after you stop. Clicking another slot while stopped replaces the previous audition immediately.
 - The macOS installer could "update" a copy of the plugin in the build folder instead of the one in `/Library/Audio/Plug-Ins/Components`, so Logic kept the old version. The installer now carries the plugin as a zip and unpacks it into the Audio Units folder after installing, replacing any older copy.
 
 ### Changed
 - Version 1.1.0 (Audio Unit and installer), so macOS and Logic pick it up as a new version.
 - The velocity control moves in steps of 5.
 - The SLOT OCT box is gone; per-slot octave is now OCTAVE in SLOT mode. The keyboard runs the full width and shows 6 octaves (C2–C8).
-- **Space** now stops the sequence while it plays. When the sequence isn't playing, Space still holds the current chord.
-- **⌃ Control-Space** (or ⇧ Space) always plays the sequence from the top of the loop, restarting it if it's already playing. It replaces ⌘ Space, which macOS gives to Spotlight.
+- **Space** starts and stops the sequence preview; **⌃ Control-Space** or **⇧ Space** restarts it from the top. The **SEQUENCE** button also starts and stops it.
+- Removed the **Play Chord** button. With playback stopped, click a chord slot or a key on the piano keyboard to audition it directly.
 - The chord grid panel is shorter, to make room for the sidechain strip.
 
 ## [1.0.0] - 2026-12-11

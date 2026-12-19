@@ -1,19 +1,33 @@
 #!/bin/bash
 # Build the macOS .pkg installer from an already-built Audio Unit.
-# usage: scripts/make_installer.sh <path to "NEO REDLINE.component"> <output dir> [version]
+# usage: scripts/make_installer.sh <path to "NEO REDLINE.component"> <output dir> [version] [path to "REDLINE SYNTH.component"] [path to "REDLINE SYNTH.app"] [path to the instructions PDF]
+#
+# With the app (5th argument) the installer also puts a "Fisher Dynamics" folder into /Applications, holding
+# REDLINE SYNTH.app and "REDLINE SYNTH Instructions.pdf" (6th argument, default docs/REDLINE SYNTH Instructions.pdf).
+# The app is signed ad hoc on a copy, because the build's own signature doesn't verify.
 #
 # The plugin travels inside the package as a zip, and the postinstall script unpacks it into
 # /Library/Audio/Plug-Ins/Components. That keeps macOS Installer's bundle "relocation" and
 # "upgrade" logic out of the way: it once updated a copy in the build folder instead, and once
 # reported "no software found to install". Now the plugin always replaces the one Logic loads.
 set -e
-COMP="$1"; OUT="${2:-dist}"
+COMP="$1"; OUT="${2:-dist}"; SYNTH="${4:-}"; APP="${5:-}"
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
+PDF="${6:-$HERE/docs/REDLINE SYNTH Instructions.pdf}"
 VER="${3:-$(sed -nE 's/^project \(NEOREDLINE VERSION ([0-9.]+)\).*/\1/p' "$HERE/CMakeLists.txt")}"
 WORK="$(mktemp -d)"
 STAGE="$WORK/root/Library/Application Support/Fisher Dynamics/NEO REDLINE"
 mkdir -p "$STAGE" "$OUT"
 ditto -c -k --keepParent "$COMP" "$STAGE/NEO REDLINE.component.zip"
+if [ -n "$SYNTH" ]; then ditto -c -k --keepParent "$SYNTH" "$STAGE/REDLINE SYNTH.component.zip"; fi
+if [ -n "$APP" ]; then
+    FD="$WORK/Fisher Dynamics"
+    mkdir -p "$FD"
+    ditto "$APP" "$FD/$(basename "$APP")"
+    codesign --force --deep --sign - "$FD/$(basename "$APP")" >/dev/null
+    if [ -f "$PDF" ]; then cp "$PDF" "$FD/REDLINE SYNTH Instructions.pdf"; else echo "warning: $PDF not found, installing without the instructions" >&2; fi
+    ditto -c -k --keepParent "$FD" "$STAGE/Fisher Dynamics.zip"
+fi
 pkgbuild --root "$WORK/root" --identifier com.fisherdynamics.neoredline.au --version "$VER" \
          --install-location / --scripts "$HERE/installer/scripts" "$WORK/NEO-REDLINE-AU.pkg" >/dev/null
 productbuild --distribution "$HERE/installer/distribution.xml" --package-path "$WORK" \

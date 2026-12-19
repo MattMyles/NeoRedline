@@ -4,6 +4,8 @@
 
 A MIDI FX plugin that writes chord progressions for whatever instrument is already on your track. It doesn't make sound itself: it sends chords to the synth, sampler or piano that follows it.
 
+There are two plugins, built from the same code: **NEO // REDLINE** (the MIDI FX plugin) and **REDLINE SYNTH** (the same sequencer with a synthesizer built in; see below).
+
 ![NEO // REDLINE](docs/screenshot.png)
 
 ## What it does
@@ -15,32 +17,72 @@ A MIDI FX plugin that writes chord progressions for whatever instrument is alrea
 - **Octaves:** a global octave, plus a −3…+3 octave shift per slot.
 - **Voicing** (close / spread / bass+), **inversion** (0–3), **velocity** and **MIDI channel**.
 - **Follows your DAW's transport.** It locks to the host tempo, time signature and playhead, loops the sequence, and retriggers cleanly when the cycle jumps or you edit the playing slot.
-- **Preview:** clicking chords while the transport is stopped auditions them through your instrument.
-- **Space** holds the current chord, and stops the sequence if it's playing. **⌃ Control-Space** (or **⇧ Space**) plays the whole sequence from the top of the loop, at the host tempo, without starting the DAW's transport. Press it again to restart from the top. The ▶ CHORD and ▶ SEQUENCE buttons do the same, for hosts that keep the space bar for themselves.
+- **Audition while stopped:** click a timeline slot to hear its chord, or click a piano key to hear just that note as you edit. During playback, selecting another slot doesn't interrupt the sequence.
+- **Space** starts and stops the sequence preview when the plugin has keyboard focus and the DAW is stopped. **⌃ Control-Space** (or **⇧ Space**) restarts it from the top. The **SEQUENCE** button also starts and stops the preview if your DAW handles Space itself.
 - **Output:** the OUTPUT column on the right has **MIX** (wet/dry between NEO's chords and the notes coming into the track) and **LEVEL** (output level; the VIA switch under it sends it as note velocity, which works with almost any instrument, or as CC7 volume or CC11 expression for instruments that respond to those). Double-click a fader to reset it. The output MIDI channel is set there too.
-- **Transitions:** double-click the diamond at the start of a segment to choose CUT, GLITCH, SLIDE, FADE, STRUM or TAPE STOP, each with a couple of settings. SLIDE and TAPE STOP use pitch bend, so set Bend range to match your synth's pitch-bend range.
+- **Transitions:** double-click the diamond at the start of a segment to choose CUT, GLITCH, SLIDE, FADE, STRUM or TAPE STOP. The popup draws each one:
+  - **SLIDE** is a glide into the next chord. Drag the **left dot** sideways to set how long it takes, and the **right dot** up or down to set how far it goes. **AUTO** (the default) glides to the next chord's root; drag the right dot, or use AMOUNT, to glide a fixed number of semitones instead, even into the same chord or a rest. CURVE sets its shape: SMOOTH (the default), LINEAR, SHARP (holds, then snaps), EARLY (moves first) or LATE (waits, then rushes).
+  - **TAPE STOP** and **FADE** have the same picture, length dot and CURVE. FADE's right dot sets its depth.
+  - SLIDE and TAPE STOP use pitch bend, so set BEND RANGE to match your synth's pitch-bend range.
+
+  ![Glide editor](docs/screenshot-glide.png)
+
 - **Apply to sequence or slot:** the APPLY TO switch (SLOT panel title bar) sets whether octave, velocity, voicing and inversion change every slot or just the selected one. In SLOT mode, right-click a value to make it follow the sequence again, or click ↺ to reset the whole slot.
 - **Sidechain** (dropdown under the chord grid):
   - **Gate** chops chords into rhythmic stabs (1/4 to 1/32, dotted and triplet values, adjustable gate length).
   - **Pump** ducks and swells the instrument with MIDI CC11 (expression) or CC7 (volume), with rate, depth and release.
   - **Trigger** plays the chord only when notes come in on the track: draw a kick pattern in the region, or play keys.
+  - **Arp** (Up, Down, Up-Down or Random) plays the chord's notes one at a time instead of all together. RATE sets the step (1/4. to 1/32, with dotted and triplet values), GATE how much of each step sounds, and OCTAVES (1 to 3) how far the pattern climbs. Each slot starts its pattern from the beginning. Random is a fixed order, the same on every pass. GLITCH and STRUM transitions are skipped while arpeggiating, and the arp can't be combined with Pump, because it takes the same dropdown.
 - **Preset bar** (top middle): ◀ ▶ to step through presets, or click the name for demos, your saved sequences, Save As and Load.
 - **Save / load sequences** as `.nrseq` files to reuse them in any project. **LOAD** also lists the two built-in demo sequences.
 - **Put the sequence on the timeline:** click **DROP MIDI** to place it on the selected track at the playhead, or straight after any region that's in the way (needs NEO REDLINE Helper, below). Dragging the handle onto a track also works.
 - **Put the sequence on the timeline (drag):** drag the **DROP MIDI** handle onto a track at bar 1 and it becomes a normal MIDI region. Or use **EXPORT .MID**. The MIDI includes gate rhythms and pump CC curves. Dropping it makes NEO go quiet while Logic plays, so the region plays once with no doubling or looping. The status box at the top right then reads **ON TIMELINE**. Edit anything in NEO, or click ON TIMELINE, and it plays again.
-- **Record it live:** in Logic, click and hold the NEO slot and choose **Record MIDI to Track Here** (once per track; it's saved with the project). Press R and play. The status box shows **REC**, and when the recording stops NEO goes quiet (ON TIMELINE) by itself so the new region doesn't double. Logic never records MIDI FX output without that setting, whatever the plugin.
+- **Record it live:** with Logic stopped, click **REC TAKE** in NEO. Start Logic's transport, make your changes while it plays, then stop. NEO captures the MIDI it actually sends, not the final pattern and not raw notes that merely pass through. Click **TAKE READY** to save the MIDI or place it on the selected Logic track through NEO REDLINE Helper. For placement, set Logic's playhead to the take's starting bar first. After the region appears, choose **Standby for timeline playback** in the take menu so NEO doesn't double it. Logic's yellow recording triangles are not required.
+- Live capture follows Logic's playhead, not NEO's Space preview. A cycle wrap or a jump ends the take. Save the take before closing the project or arming a new one; it isn't stored in the plug-in's project state.
 - **MIDI pass-through:** notes you play still reach the instrument.
 - Everything is saved with your project.
+
+## REDLINE SYNTH
+
+![REDLINE SYNTH](docs/screenshot-synth.png)
+
+**REDLINE SYNTH** is NEO // REDLINE with a synthesizer inside, so it makes its own sound and needs no other instrument. It is a separate plugin and NEO // REDLINE stays a MIDI FX plugin: use whichever suits the track. Everything above works the same, and the **SEQUENCER | SYNTH** tabs in the header switch between the chord sequencer and the sound.
+
+- **The synth** is a 16-voice polyphonic design in the spirit of the Roland Juno series, our own and not a circuit model:
+  - **DCO:** saw, pulse and triangle switches, a sub-oscillator, noise, and a RANGE of 16', 8' or 4'. Pulse width can be set by hand or moved by the LFO or the envelope (PWM). SPREAD detunes a second copy of the oscillator for a wider sound, and TUNE shifts the pitch by up to a semitone.
+  - **Filter:** a high-pass and a 24 dB/octave resonant low-pass, with envelope amount, LFO and key follow.
+  - **Two ADSR envelopes** (amplifier and filter), an **LFO** (rate, delay, vibrato) and a three-mode **chorus** (I, II, I+II).
+  - **MIDI:** velocity, pitch bend (set BEND to the same range as a SLIDE or TAPE STOP transition), mod wheel for vibrato, sustain pedal, and CC7 and CC11 as volume and expression, so LEVEL via CC, FADE and PUMP work.
+- **36 factory sounds:** a Lead, a Chord and a Bass in each set. Synthwave has four sets, Outrun two, and the other six styles one each. Click the name for the list, or use ◀ ▶.
+
+| Style | Set | Lead | Chord | Bass |
+|---|---|---|---|---|
+| SYNTHWAVE | 1 | REDLINE CHASER | NEON HORIZON | OUTRUN ENGINE |
+| SYNTHWAVE | 2 (night cruising) | MIDNIGHT CRUISER | TAIL LIGHT HAZE | ASPHALT PULSE |
+| SYNTHWAVE | 3 (plucks and stabs) | SCANLINE PLUCK | GRID STAB | CHROME OCTAVES |
+| SYNTHWAVE | 4 (slow and dreamy) | AFTERGLOW SINGER | DUSK STRINGS | SLOW TIDE |
+| OUTRUN | 1 (bright and driving) | PALM HIGHWAY | SUNBURST CHORDS | TURBO PULSE |
+| OUTRUN | 2 (plucks and swells) | GLITTER PLUCK | CHECKERED FLAG | REV LIMITER |
+| CITY POP | | VELVET SUNSET | MIDNIGHT FM | AOYAMA GROOVE |
+| CHIP TUNE | | PIXEL BLAZE | ARCADE HYMN | TRIANGLE TREMOR |
+| ITALO DISCO | | CHROME STROBE | ROMAN STAB | OCTAVE PULSE |
+| FUTURE FUNK | | CANDY CIRCUIT | FILTER FLARE | RUBBER SLAP |
+| DARKSYNTH | | CRIMSON ALARM | OBSIDIAN CHOIR | REACTOR GRIND |
+| VAPORWAVE | | PASTEL MIRAGE | AQUA ATRIUM | SUBMARINE LOUNGE |
+
+  Each sound has a Japanese sub-label in the app. After you move a control, the preset bar shows **EDITED**. The levels of the sounds were matched by measuring each one's peak, not by ear.
+- **Sounds and sequences are separate.** Loading a sequence or a demo leaves your sound alone. Sound settings are saved with the project and in `.nrseq` files made by REDLINE SYNTH.
+- **Formats:** an Audio Unit instrument and a VST3, and on macOS a standalone app, which the installer puts in `/Applications/Fisher Dynamics` together with the instructions PDF (`docs/REDLINE SYNTH Instructions.pdf`, 15 pages). In Logic it appears under the **Instrument** slot, **AU Instruments → Fisher Dynamics → REDLINE SYNTH**.
 
 ## Install
 
 ### Logic Pro (macOS): Audio Unit MIDI FX
 
-**Option A: installer.** Download `NEO-REDLINE-Installer.pkg` from the latest release or GitHub Actions run and open it. It installs the Audio Unit into `/Library/Audio/Plug-Ins/Components` and refreshes macOS's plugin list. The installer isn't signed yet, so the first time macOS blocks it: right-click the .pkg → **Open**, or allow it under **System Settings → Privacy & Security**.
+**Option A: installer.** Download `NEO-REDLINE-Installer.pkg` from the latest release or GitHub Actions run and open it. It installs the Audio Units into `/Library/Audio/Plug-Ins/Components`, the REDLINE SYNTH app and its instructions into `/Applications/Fisher Dynamics`, and refreshes macOS's plugin list. The installer isn't signed yet, so the first time macOS blocks it: right-click the .pkg → **Open**, or allow it under **System Settings → Privacy & Security**.
 
 **Option B: build it yourself.** You need Xcode. Double-click `build.command`. It installs CMake if needed, builds the Audio Unit, creates `dist/NEO-REDLINE-Installer.pkg`, and opens it.
 
-**Then, in Logic:** on a software-instrument track, click the **MIDI FX** slot → **Audio Units → Fisher Dynamics → NEO // REDLINE**. If it's missing, open **Logic Pro → Settings → Plug-in Manager** and click **Reset & Rescan Selection**.
+**Then, in Logic:** on a software-instrument track, click the **MIDI FX** slot → **Audio Units → Fisher Dynamics → NEO // REDLINE**, or click the **Instrument** slot → **AU Instruments → Fisher Dynamics → REDLINE SYNTH**. If one is missing, open **Logic Pro → Settings → Plug-in Manager** and click **Reset & Rescan Selection**. The installer puts both Audio Units in place.
 
 ### Windows / Linux / other macOS DAWs: VST3
 
@@ -60,7 +102,7 @@ Place it on an instrument track before the instrument, or route its MIDI output 
 
 - Try one of Logic's built-in instruments, such as an Electric Piano or Alchemy patch. Third-party instruments that aren't activated (e.g. Native Instruments plugins that show "Product Not Activated") play nothing.
 - In **Logic Pro → Settings → Audio**, check **Output Device**. A name in parentheses, like `(MacBook Pro Speakers)`, means Logic can't reach that device. Choose **System Setting** or a connected device.
-- Press **▶ CHORD** in the plugin. The instrument's channel meter should move.
+- With Logic stopped, click a filled chord slot in NEO's timeline. The instrument's channel meter should move.
 
 **Plugin not in the menu?** It's a **MIDI FX** plugin, so it appears in the MIDI FX slot of a software-instrument track, not in Audio FX. After installing, restart Logic, or open **Plug-in Manager** and click **Reset & Rescan Selection**.
 
@@ -86,7 +128,10 @@ JUCE 8 is downloaded automatically. On Linux, first install `libasound2-dev libx
 | `Source/SeqEngine.h` | Host-synced sequencing engine (no JUCE dependency) |
 | `Source/PluginProcessor.*` | Plugin wrapper, parameters and project state |
 | `Source/PluginEditor.*` | The interface |
-| `tests/engine_test.cpp` | Unit tests: timing, subdivisions, rests, 3/4, looping, edits |
+| `Source/SynthEngine.h`, `SynthPresets.h` | REDLINE SYNTH: the synthesizer (no JUCE dependency) and its factory sounds |
+| `Source/SynthPanel.*`, `UiStyle.h` | REDLINE SYNTH's SYNTH page, and the look shared with the main interface |
+| `tests/engine_test.cpp` | Unit tests: timing, subdivisions, rests, 3/4, looping, edits, live takes and the synthesizer |
+| `tools/RenderPresets.cpp` | Renders every REDLINE SYNTH sound to a WAV preview and prints measurements |
 | `tools/Snapshot.cpp` | Renders the UI to PNG (`-DC8_SNAPSHOT=ON`) |
 
 ## NEO REDLINE Helper (one-click DROP MIDI)

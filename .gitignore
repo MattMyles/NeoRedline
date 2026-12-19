@@ -11,3 +11,4 @@ helper/*.log
 helper/last-*
 helper/axprobe*
 helper/getcrash.command
+docs/tutorial/tutorial.html
