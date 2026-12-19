@@ -16,6 +16,7 @@ All notable changes to NEO // REDLINE. The format follows [Keep a Changelog](htt
   - Loading a sequence or demo leaves the sound alone. Sounds are saved with the project.
   - The macOS installer now installs both Audio Units.
   - **Standalone app with an icon.** The installer also puts **REDLINE SYNTH.app** (Intel and Apple Silicon) and **REDLINE SYNTH Instructions.pdf** into **/Applications/Fisher Dynamics**. The app has a new icon (`assets/AppIcon.svg`: a crimson sun over a grid, with the // from the wordmark). The app is signed ad hoc, not notarized.
+  - **App-only installer**, `REDLINE-SYNTH-App-Installer.pkg`: installs just the app and the instructions into `/Applications/Fisher Dynamics`, with no Audio Units (`scripts/make_app_installer.sh`). Built by GitHub Actions and attached to releases next to the full installer.
   - **REDLINE SYNTH Instructions.pdf**, a 15-page guide in the style of the app (`docs/tutorial/build_tutorial.py` builds it).
   - On GitHub Actions the macOS build now passes `CMAKE_OSX_ARCHITECTURES` explicitly: the default set in `CMakeLists.txt` never took effect, so earlier builds were for the build machine's architecture only.
   - 32 new engine checks of the synth, a plugin-level test of every factory sound, and `RedlineSynthRender`, which writes a WAV preview of every factory sound.

@@ -79,6 +79,7 @@ jobs:
           SYN="$GITHUB_WORKSPACE/build/RedlineSynth_artefacts/Release"
           if [ "$RUNNER_OS" = "macOS" ]; then
             "$GITHUB_WORKSPACE/scripts/make_installer.sh" "$NEO/AU/NEO REDLINE.component" "$GITHUB_WORKSPACE/dist" "${GITHUB_REF_NAME#v}" "$SYN/AU/REDLINE SYNTH.component" "$SYN/Standalone/REDLINE SYNTH.app"
+            "$GITHUB_WORKSPACE/scripts/make_app_installer.sh" "$SYN/Standalone/REDLINE SYNTH.app" "$GITHUB_WORKSPACE/dist" "${GITHUB_REF_NAME#v}"
             ditto -c -k --keepParent "$NEO/AU/NEO REDLINE.component" "$GITHUB_WORKSPACE/dist/NEO-REDLINE-macOS-AU.zip"
             ditto -c -k --keepParent "$NEO/VST3/NEO REDLINE.vst3" "$GITHUB_WORKSPACE/dist/NEO-REDLINE-macOS-VST3.zip"
             ditto -c -k --keepParent "$SYN/AU/REDLINE SYNTH.component" "$GITHUB_WORKSPACE/dist/REDLINE-SYNTH-macOS-AU.zip"

@@ -6,7 +6,7 @@
 #include <complex>
 #include <fstream>
 #include <string>
-#include <sys/stat.h>
+#include <filesystem>
 
 using namespace c8::syn;
 constexpr double kRate = 44100.0;
@@ -65,7 +65,7 @@ static double centroidHz (const std::vector<float>& x, size_t from)
 int main (int argc, char** argv)
 {
     const std::string dir = argc > 1 ? argv[1] : "dist/synth-previews";
-    mkdir ("dist", 0755); mkdir (dir.c_str(), 0755);
+    std::filesystem::create_directories (dir);
     std::printf ("%-12s %-5s %-18s %6s %7s %9s %9s %9s %6s\n", "STYLE", "ROLE", "NAME", "PEAK", "RMS dB", "CENTROID", "ATTACK ms", "RELEASE s", "VOL->");
     int count = 0;
     for (const auto& p : presets())

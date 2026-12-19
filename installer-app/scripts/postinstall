@@ -1,0 +1,20 @@
+#!/bin/bash
+# Put the standalone REDLINE SYNTH app and its instructions into /Applications/Fisher Dynamics. Only our own files are replaced.
+set -e
+ZIP="/Library/Application Support/Fisher Dynamics/REDLINE SYNTH App/Fisher Dynamics.zip"
+[ -f "$ZIP" ] || exit 0
+TMP="$(mktemp -d)"
+ditto -x -k "$ZIP" "$TMP"
+FD="/Applications/Fisher Dynamics"
+mkdir -p "$FD"
+for ITEM in "REDLINE SYNTH.app" "REDLINE SYNTH Instructions.pdf"; do
+    [ -e "$TMP/Fisher Dynamics/$ITEM" ] || continue
+    rm -rf "$FD/$ITEM"
+    ditto "$TMP/Fisher Dynamics/$ITEM" "$FD/$ITEM"
+    chown -R root:wheel "$FD/$ITEM"
+    chmod -R a+rX "$FD/$ITEM"
+    xattr -dr com.apple.quarantine "$FD/$ITEM" 2>/dev/null || true
+done
+chown root:admin "$FD"; chmod 775 "$FD"
+rm -rf "$TMP"
+exit 0
