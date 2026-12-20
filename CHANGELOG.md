@@ -4,6 +4,8 @@ All notable changes to NEO // REDLINE. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+- **iPad (AUv3) stays free and source-only.** `scripts/build_ipad.sh` takes `BUNDLE_ID` (the new CMake option `NR_SYNTH_BUNDLE_ID`) so anyone can build and sign it with their own Apple developer team; the README explains how. It is not on the App Store and not in the release downloads.
+
 - **iPad: pop-up menus work.** The preset lists, the arpeggio/sidechain dropdown and the REC TAKE menu didn't open on iPad, because an app extension can't open its own windows. On iPad they are now drawn inside the plugin's window. Desktop is unchanged. Checked by Matt on his iPad Pro (standalone container app, and in Logic Pro for iPad).
 
 ## [1.1.4] - 2026-12-20

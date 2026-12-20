@@ -84,6 +84,14 @@ There are two plugins, built from the same code: **NEO // REDLINE** (the MIDI FX
 
 **App only:** if you just want the standalone REDLINE SYNTH app and don't use Logic, download `REDLINE-SYNTH-macOS-Standalone.pkg` instead. (The full installer above already includes the app, so you don't need both.) It installs only `/Applications/Fisher Dynamics` (the app and the instructions), with no plugins and no helper.
 
+**iPad (Logic Pro for iPad): free, build it yourself.** REDLINE SYNTH also builds as an Audio Unit extension (AUv3) for iPad. It is **not on the App Store** and there is no download for it: Apple only lets an iPad install apps that are signed for it, so you build and sign it yourself. You need a Mac with Xcode and the iOS platform (Xcode → Settings → Components), an Apple developer account signed in to Xcode, and your iPad connected with Developer Mode on (Settings → Privacy & Security). Then:
+
+```
+BUNDLE_ID=com.yourname.redlinesynth scripts/build_ipad.sh <YOUR TEAM ID> <device id from: xcrun devicectl list devices>
+```
+
+Use your own bundle ID and team ID: the default ones belong to Fisher Dynamics. In Logic Pro for iPad the plugin appears in an Instrument slot under Audio Units. Only REDLINE SYNTH (the instrument) is built for iPad. We have tried this on one iPad Pro (12.9-inch, 6th generation) with a paid developer account; a free Apple ID may only allow installs that expire after a week, and we have not tried that. File open/save dialogs and the right-click shortcuts are not confirmed on iPad.
+
 **Option B: build it yourself.** You need Xcode. Double-click `build.command`. It installs CMake if needed, builds the Audio Unit, creates `dist/NEO-REDLINE-Installer.pkg`, and opens it.
 
 **Then, in Logic:** on a software-instrument track, click the **MIDI FX** slot → **Audio Units → Fisher Dynamics → NEO // REDLINE**, or click the **Instrument** slot → **AU Instruments → Fisher Dynamics → REDLINE SYNTH**. If one is missing, open **Logic Pro → Settings → Plug-in Manager** and click **Reset & Rescan Selection**. The installer puts both Audio Units in place.

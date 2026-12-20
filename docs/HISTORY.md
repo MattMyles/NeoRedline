@@ -60,6 +60,8 @@ Matt then asked for the standalone macOS app to install into an Applications fol
 
 Matt then asked for an AUv3 for Logic Pro for iPad. Apple's guide lists third-party Audio Unit Extensions under Audio FX and Instrument, not MIDI FX, so only REDLINE SYNTH was built for iPad. Building needed Xcode's iOS platform (an 8.5 GB download), Matt's Apple Developer team, and his iPad registered for development.
 
+Matt asked about App Store chances for the iPad AUv3. The review side looked reasonable, but the licence is the open question: this repo is AGPL-3.0 and uses JUCE under its AGPL option, and App Store terms are argued to conflict with the AGPL; JUCE 9's commercial licence (Starter tier free up to $20,000 revenue) is the alternative, and section 2.3 of its EULA says the Framework must not end up under an open-source licence. Matt decided to keep the iPad version free and on GitHub only, built from source.
+
 NEO now records its own live MIDI with REC TAKE, following host playback instead of relying on Logic's recording flag. A finished take can be placed through the existing helper or saved as a MIDI file. Standby is explicit after placement rather than assumed from a host stop.
 
 ## Key decisions
