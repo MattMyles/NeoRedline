@@ -72,7 +72,7 @@ There are two plugins, built from the same code: **NEO // REDLINE** (the MIDI FX
 
   Each sound has a Japanese sub-label in the app. After you move a control, the preset bar shows **EDITED**. The levels of the sounds were matched by measuring each one's peak, not by ear.
 - **Sounds and sequences are separate.** Loading a sequence or a demo leaves your sound alone. Sound settings are saved with the project and in `.nrseq` files made by REDLINE SYNTH.
-- **Formats:** an Audio Unit instrument and a VST3, and on macOS a standalone app, which the installer puts in `/Applications/Fisher Dynamics` together with the instructions PDF (`docs/REDLINE SYNTH Instructions.pdf`, 15 pages). In Logic it appears under the **Instrument** slot, **AU Instruments → Fisher Dynamics → REDLINE SYNTH**.
+- **Formats:** an Audio Unit instrument and a VST3, and on macOS a standalone app, which the installer puts in `/Applications/Fisher Dynamics` together with the instructions PDF (`docs/REDLINE SYNTH Instructions.pdf`, 15 pages, for using the plugin in Logic Pro, and `docs/REDLINE SYNTH App Guide.pdf`, 13 pages, for using the app on its own). In Logic it appears under the **Instrument** slot, **AU Instruments → Fisher Dynamics → REDLINE SYNTH**.
 
 ## Install
 

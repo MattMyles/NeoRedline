@@ -4,6 +4,8 @@ All notable changes to NEO // REDLINE. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+- **`REDLINE SYNTH App Guide.pdf`**, a 13-page guide to the standalone app for people who don't use a DAW: SYNTH tab first (choose a sound, test notes), then SEQUENCER (build a progression), then playing, arpeggio, glides, saving and MIDI import/export. Both Mac installers put it in `/Applications/Fisher Dynamics` next to `REDLINE SYNTH Instructions.pdf` (the Logic Pro guide).
+
 ## [1.1.1] - 2026-12-19
 
 New in this version: the SYNTH page's test keyboard, IMPORT .MID in the standalone app, the updated instructions PDF, and the iPad (AUv3) source (not in the downloads). The entries below that mention these were first listed under 1.1.0.
