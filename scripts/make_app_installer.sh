@@ -5,10 +5,12 @@
 #
 # Same approach as make_installer.sh: the files travel as a zip and the postinstall script unpacks them,
 # so macOS Installer's bundle "relocation" logic can't redirect the app to some other copy.
-# The app is signed ad hoc on a copy, because the build's own signature doesn't verify.
+# The app is re-signed on a copy, because the build's own signature doesn't verify: with Developer ID if SIGN_APP_ID /
+# SIGN_PKG_ID are set (see scripts/signing.sh), otherwise ad hoc.
 set -e
 APP="$1"; OUT="${2:-dist}"
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
+source "$HERE/scripts/signing.sh"
 VER="${3:-$(sed -nE 's/^project \(NEOREDLINE VERSION ([0-9.]+)\).*/\1/p' "$HERE/CMakeLists.txt")}"
 PDF="${4:-$HERE/docs/REDLINE SYNTH Instructions.pdf}"
 [ -d "$APP" ] || { echo "app not found: $APP" >&2; exit 1; }
@@ -17,15 +19,16 @@ STAGE="$WORK/root/Library/Application Support/Fisher Dynamics/REDLINE SYNTH App"
 FD="$WORK/Fisher Dynamics"
 mkdir -p "$STAGE" "$FD" "$OUT"
 ditto "$APP" "$FD/$(basename "$APP")"
-codesign --force --deep --sign - "$FD/$(basename "$APP")" >/dev/null
+sign_bundle "$FD/$(basename "$APP")" app
 if [ -f "$PDF" ]; then cp "$PDF" "$FD/REDLINE SYNTH Instructions.pdf"; else echo "warning: $PDF not found, installing without the instructions" >&2; fi
 GUIDE="$(dirname "$PDF")/REDLINE SYNTH App Guide.pdf"
 if [ -f "$GUIDE" ]; then cp "$GUIDE" "$FD/REDLINE SYNTH App Guide.pdf"; fi
 ditto -c -k --keepParent "$FD" "$STAGE/Fisher Dynamics.zip"
 pkgbuild --root "$WORK/root" --identifier com.fisherdynamics.redlinesynth.app --version "$VER" \
          --install-location / --scripts "$HERE/installer-app/scripts" "$WORK/REDLINE-SYNTH-App.pkg" >/dev/null
-sed "s/version=\"1.1.0\"/version=\"$VER\"/" "$HERE/installer-app/distribution.xml" > "$WORK/distribution.xml"
+sed -E "s/(pkg-ref id=\"[^\"]+\" version=)\"[0-9.]+\"/\1\"$VER\"/" "$HERE/installer-app/distribution.xml" > "$WORK/distribution.xml"
 productbuild --distribution "$WORK/distribution.xml" --package-path "$WORK" \
-             --resources "$HERE/installer-app/resources" "$OUT/REDLINE-SYNTH-macOS-Standalone.pkg" >/dev/null
+             --resources "$HERE/installer-app/resources" "$WORK/unsigned.pkg" >/dev/null
+sign_pkg "$WORK/unsigned.pkg" "$OUT/REDLINE-SYNTH-macOS-Standalone.pkg"
 rm -rf "$WORK"
 echo "$OUT/REDLINE-SYNTH-macOS-Standalone.pkg"

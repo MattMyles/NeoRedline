@@ -14,18 +14,25 @@
 set -e
 COMP="$1"; OUT="${2:-dist}"; SYNTH="${4:-}"; APP="${5:-}"
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
+source "$HERE/scripts/signing.sh"
 PDF="${6:-$HERE/docs/REDLINE SYNTH Instructions.pdf}"
 VER="${3:-$(sed -nE 's/^project \(NEOREDLINE VERSION ([0-9.]+)\).*/\1/p' "$HERE/CMakeLists.txt")}"
 WORK="$(mktemp -d)"
 STAGE="$WORK/root/Library/Application Support/Fisher Dynamics/NEO REDLINE"
 mkdir -p "$STAGE" "$OUT"
-ditto -c -k --keepParent "$COMP" "$STAGE/NEO REDLINE.component.zip"
-if [ -n "$SYNTH" ]; then ditto -c -k --keepParent "$SYNTH" "$STAGE/REDLINE SYNTH.component.zip"; fi
+# signed copies of the plug-ins (the build's own signature doesn't verify)
+mkdir -p "$WORK/signed"
+ditto "$COMP" "$WORK/signed/$(basename "$COMP")"; sign_bundle "$WORK/signed/$(basename "$COMP")"
+ditto -c -k --keepParent "$WORK/signed/$(basename "$COMP")" "$STAGE/NEO REDLINE.component.zip"
+if [ -n "$SYNTH" ]; then
+    ditto "$SYNTH" "$WORK/signed/$(basename "$SYNTH")"; sign_bundle "$WORK/signed/$(basename "$SYNTH")"
+    ditto -c -k --keepParent "$WORK/signed/$(basename "$SYNTH")" "$STAGE/REDLINE SYNTH.component.zip"
+fi
 if [ -n "$APP" ]; then
     FD="$WORK/Fisher Dynamics"
     mkdir -p "$FD"
     ditto "$APP" "$FD/$(basename "$APP")"
-    codesign --force --deep --sign - "$FD/$(basename "$APP")" >/dev/null
+    sign_bundle "$FD/$(basename "$APP")" app
     if [ -f "$PDF" ]; then cp "$PDF" "$FD/REDLINE SYNTH Instructions.pdf"; else echo "warning: $PDF not found, installing without the instructions" >&2; fi
     GUIDE="$(dirname "$PDF")/REDLINE SYNTH App Guide.pdf"
     if [ -f "$GUIDE" ]; then cp "$GUIDE" "$FD/REDLINE SYNTH App Guide.pdf"; fi
@@ -34,6 +41,7 @@ fi
 pkgbuild --root "$WORK/root" --identifier com.fisherdynamics.neoredline.au --version "$VER" \
          --install-location / --scripts "$HERE/installer/scripts" "$WORK/NEO-REDLINE-AU.pkg" >/dev/null
 productbuild --distribution "$HERE/installer/distribution.xml" --package-path "$WORK" \
-             --resources "$HERE/installer/resources" "$OUT/NEO-REDLINE-Installer.pkg" >/dev/null
+             --resources "$HERE/installer/resources" "$WORK/unsigned.pkg" >/dev/null
+sign_pkg "$WORK/unsigned.pkg" "$OUT/NEO-REDLINE-Installer.pkg"
 rm -rf "$WORK"
 echo "$OUT/NEO-REDLINE-Installer.pkg"

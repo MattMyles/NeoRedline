@@ -26,6 +26,7 @@ Instructions for AI coding agents (OpenCode, Claude Code, Cursor, Codex and othe
 | `tools/RenderPresets.cpp` | `RedlineSynthRender`: writes a WAV preview of each synth sound and prints measurements |
 | `tools/Snapshot.cpp` | Headless renderer of the UI to PNG, including popups (`-DC8_SNAPSHOT=ON`) |
 | `helper/` | NEO REDLINE Helper (Swift, macOS): `neoredline://` URL handler that drives Logic via Accessibility |
+| `scripts/release_signed.sh`, `signing.sh`, `notarize.sh`, `app.entitlements` | Developer ID signing, notarization and stapling of both Mac installers (run on Matt's Mac, where the certificates are; the private keys are in `~/Documents/DeveloperID-CSR/` and the keychain, never in git) |
 | `installer-app/`, `scripts/make_app_installer.sh` | macOS `.pkg` with only the standalone app and PDF (`REDLINE-SYNTH-macOS-Standalone.pkg`) |
 | `installer/`, `scripts/make_installer.sh` | macOS `.pkg` installer: both Audio Units, plus the standalone app and PDF in `/Applications/Fisher Dynamics` |
 | `build.command` | Mac: build plugin + helper, then open the installer (admin password at the end) |
