@@ -26,6 +26,6 @@ pkgbuild --root "$WORK/root" --identifier com.fisherdynamics.redlinesynth.app --
          --install-location / --scripts "$HERE/installer-app/scripts" "$WORK/REDLINE-SYNTH-App.pkg" >/dev/null
 sed "s/version=\"1.1.0\"/version=\"$VER\"/" "$HERE/installer-app/distribution.xml" > "$WORK/distribution.xml"
 productbuild --distribution "$WORK/distribution.xml" --package-path "$WORK" \
-             --resources "$HERE/installer-app/resources" "$OUT/REDLINE-SYNTH-App-Installer.pkg" >/dev/null
+             --resources "$HERE/installer-app/resources" "$OUT/REDLINE-SYNTH-macOS-Standalone.pkg" >/dev/null
 rm -rf "$WORK"
-echo "$OUT/REDLINE-SYNTH-App-Installer.pkg"
+echo "$OUT/REDLINE-SYNTH-macOS-Standalone.pkg"

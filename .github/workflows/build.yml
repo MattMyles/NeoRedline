@@ -84,7 +84,6 @@ jobs:
             ditto -c -k --keepParent "$NEO/VST3/NEO REDLINE.vst3" "$GITHUB_WORKSPACE/dist/NEO-REDLINE-macOS-VST3.zip"
             ditto -c -k --keepParent "$SYN/AU/REDLINE SYNTH.component" "$GITHUB_WORKSPACE/dist/REDLINE-SYNTH-macOS-AU.zip"
             ditto -c -k --keepParent "$SYN/VST3/REDLINE SYNTH.vst3" "$GITHUB_WORKSPACE/dist/REDLINE-SYNTH-macOS-VST3.zip"
-            ditto -c -k --keepParent "$SYN/Standalone/REDLINE SYNTH.app" "$GITHUB_WORKSPACE/dist/REDLINE-SYNTH-macOS-Standalone.zip"
           elif [ "$RUNNER_OS" = "Windows" ]; then
             7z a "$GITHUB_WORKSPACE/dist/NEO-REDLINE-Windows-VST3.zip" "$NEO/VST3/NEO REDLINE.vst3"
             7z a "$GITHUB_WORKSPACE/dist/REDLINE-SYNTH-Windows-VST3.zip" "$SYN/VST3/REDLINE SYNTH.vst3"

@@ -4,6 +4,10 @@ All notable changes to NEO // REDLINE. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [1.1.2] - 2026-12-19
+
+- **One download for the standalone app.** `REDLINE-SYNTH-macOS-Standalone.pkg` (the old `REDLINE-SYNTH-App-Installer.pkg`, renamed) is now the only standalone download; the separate `REDLINE-SYNTH-macOS-Standalone.zip` is gone. The installer puts the app and both PDFs (`REDLINE SYNTH App Guide.pdf` and `REDLINE SYNTH Instructions.pdf`) in `/Applications/Fisher Dynamics`.
+
 - **`REDLINE SYNTH App Guide.pdf`**, a 13-page guide to the standalone app for people who don't use a DAW: SYNTH tab first (choose a sound, test notes), then SEQUENCER (build a progression), then playing, arpeggio, glides, saving and MIDI import/export. Both Mac installers put it in `/Applications/Fisher Dynamics` next to `REDLINE SYNTH Instructions.pdf` (the Logic Pro guide).
 
 ## [1.1.1] - 2026-12-19
@@ -24,7 +28,7 @@ New in this version: the SYNTH page's test keyboard, IMPORT .MID in the standalo
   - Loading a sequence or demo leaves the sound alone. Sounds are saved with the project.
   - The macOS installer now installs both Audio Units.
   - **Standalone app with an icon.** The installer also puts **REDLINE SYNTH.app** (Intel and Apple Silicon) and **REDLINE SYNTH Instructions.pdf** into **/Applications/Fisher Dynamics**. The app has a new icon (`assets/AppIcon.svg`: a crimson sun over a grid, with the // from the wordmark). The app is signed ad hoc, not notarized.
-  - **App-only installer**, `REDLINE-SYNTH-App-Installer.pkg`: installs just the app and the instructions into `/Applications/Fisher Dynamics`, with no Audio Units (`scripts/make_app_installer.sh`). The full `NEO-REDLINE-Installer.pkg` stays the one that installs all the NEO plugins (and the app too). Built by GitHub Actions and attached to releases next to it.
+  - **App-only installer**, `REDLINE-SYNTH-macOS-Standalone.pkg`: installs just the app and the instructions into `/Applications/Fisher Dynamics`, with no Audio Units (`scripts/make_app_installer.sh`). The full `NEO-REDLINE-Installer.pkg` stays the one that installs all the NEO plugins (and the app too). Built by GitHub Actions and attached to releases next to it.
   - **iPad (AUv3), first version.** REDLINE SYNTH also builds as an Audio Unit extension for Logic Pro for iPad (`scripts/build_ipad.sh <TEAM ID>`; iPad only, iPadOS 16 or later). The window scales to the space Logic gives it. On iPad, DROP MIDI opens the Export MIDI dialog instead. Only the instrument is built for iPad, because Apple's guide lists Audio Unit Extensions under instruments and effects, not MIDI FX. Right-click shortcuts have no touch equivalent yet. It is signed and installs on an iPad, but it has not yet been tried in Logic Pro for iPad, and it is not part of the release downloads.
   - **Test keyboard on the SYNTH page.** There, the keyboard now plays the sound while you hold a key (slide across keys to play a run) and never changes the chords. A **PLAY | EDIT NOTES** switch at the top right of the keyboard turns key-clicks back into note edits; the SEQUENCER tab is always in EDIT NOTES.
   - **IMPORT .MID in the standalone app (and iPad)**, in the place of DROP MIDI, which needs Logic's timeline. It reads a MIDI file as a chord sequence (up to 8 bars, 4/4; notes played together become a chord, plain chords are recognised by name, other notes are kept as custom notes; an arpeggio inside a bar becomes one chord; drums skipped) and replaces the current sequence. EXPORT .MID stays.
@@ -118,7 +122,8 @@ First public release: [GitHub release v1.0.0](https://github.com/MattMyles/NeoRe
 - The installer's welcome page showed garbled Japanese; fixed by declaring UTF-8.
 - CI moved to `macos-latest` after the `macos-14` runners were retired.
 
-[Unreleased]: https://github.com/MattMyles/NeoRedline/compare/v1.1.1...HEAD
+[Unreleased]: https://github.com/MattMyles/NeoRedline/compare/v1.1.2...HEAD
+[1.1.2]: https://github.com/MattMyles/NeoRedline/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/MattMyles/NeoRedline/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/MattMyles/NeoRedline/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/MattMyles/NeoRedline/releases/tag/v1.0.0
