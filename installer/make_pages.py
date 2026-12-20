@@ -68,7 +68,7 @@ BG_HTML = """<!doctype html><meta charset="utf-8">
   .dots { %DOTS% }
   .wm { position: absolute; left: 42px; bottom: 36px; writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; %FONTS% font-size: 58px; line-height: 58px; letter-spacing: .03em; color: transparent; -webkit-background-clip: text; background-clip: text; opacity: .92; }
   .scan { position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(0,0,0,.22) 0 2px, transparent 2px 5px); }
-  .fd { position: absolute; left: 404px; top: 784px; white-space: nowrap; %FONTS% font-size: 24px; line-height: 24px; letter-spacing: .12em; color: #d9506a; opacity: .6; }
+  .fd { position: absolute; left: 364px; top: 758px; white-space: nowrap; font-family: 'DIN Alternate','DIN Condensed','Helvetica Neue',sans-serif; font-weight: 700; font-style: normal; font-size: 22px; line-height: 24px; letter-spacing: .2em; color: #d9506a; opacity: .6; }
   .jpv { position: absolute; writing-mode: vertical-rl; white-space: nowrap; %JPFONT% color: #d9506a; }
   .cap { position: absolute; writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; font: 700 15px Menlo, monospace; letter-spacing: .42em; color: #d9506a; opacity: .7; }
   .sun { position: absolute; border-radius: 50%; background: linear-gradient(#f3a0ae, #e87a8e 40%, #d9506a 72%, #8a2c42); -webkit-mask-image: repeating-linear-gradient(0deg, #000 0 26px, transparent 26px 32px); mask-image: repeating-linear-gradient(0deg, #000 0 26px, transparent 26px 32px); }
@@ -86,8 +86,8 @@ BG_HTML = """<!doctype html><meta charset="utf-8">
   <div class="wm dots" style="left:50px;opacity:.5;clip-path:inset(52% 0 38% 0)">NEO // REDLINE</div>
   <div class="wm dots" style="left:30px;color:#4a1a24;opacity:.9;clip-path:inset(84% 0 6% 0)">NEO // REDLINE</div>
   <div class="fd">FISHER DYNAMICS</div>
-  <div class="fd" style="left:407px;color:#e87a8e;opacity:.3;clip-path:inset(18% 0 58% 0)">FISHER DYNAMICS</div>
-  <div class="fd" style="left:401px;color:#e87a8e;opacity:.25;clip-path:inset(62% 0 14% 0)">FISHER DYNAMICS</div>
+  <div class="fd" style="left:367px;color:#e87a8e;opacity:.3;clip-path:inset(18% 0 58% 0)">FISHER DYNAMICS</div>
+  <div class="fd" style="left:361px;color:#e87a8e;opacity:.25;clip-path:inset(62% 0 14% 0)">FISHER DYNAMICS</div>
   <div class="scan"></div>
   <div class="cap" style="left:96px;bottom:36px;font-size:11px">FISHER DYNAMICS</div>
 </div>"""
