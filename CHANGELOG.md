@@ -4,6 +4,8 @@ All notable changes to NEO // REDLINE. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-19
+
 ### Added
 - **Arpeggiator**, in the sidechain dropdown (now titled SIDECHAIN + ARP): **Arp Up**, **Down**, **Up-Down** and **Random**, with RATE, GATE and OCTAVES (1 to 3). It plays the chord's notes one at a time, starts again at each slot, and is included in DROP MIDI and REC TAKE. In both plugins.
 - **Curve editor for transitions.** The transition popup now draws SLIDE, TAPE STOP and FADE as a curve with two draggable dots (left/right sets the length, up/down the amount or depth), and sketches GLITCH, STRUM and CUT.
@@ -17,7 +19,7 @@ All notable changes to NEO // REDLINE. The format follows [Keep a Changelog](htt
   - The macOS installer now installs both Audio Units.
   - **Standalone app with an icon.** The installer also puts **REDLINE SYNTH.app** (Intel and Apple Silicon) and **REDLINE SYNTH Instructions.pdf** into **/Applications/Fisher Dynamics**. The app has a new icon (`assets/AppIcon.svg`: a crimson sun over a grid, with the // from the wordmark). The app is signed ad hoc, not notarized.
   - **App-only installer**, `REDLINE-SYNTH-App-Installer.pkg`: installs just the app and the instructions into `/Applications/Fisher Dynamics`, with no Audio Units (`scripts/make_app_installer.sh`). The full `NEO-REDLINE-Installer.pkg` stays the one that installs all the NEO plugins (and the app too). Built by GitHub Actions and attached to releases next to it.
-  - **iPad (AUv3), first version.** REDLINE SYNTH also builds as an Audio Unit extension for Logic Pro for iPad (`scripts/build_ipad.sh <TEAM ID>`; iPad only, iPadOS 16 or later). The window scales to the space Logic gives it. On iPad, DROP MIDI opens the Export MIDI dialog instead. Only the instrument is built for iPad, because Apple's guide lists Audio Unit Extensions under instruments and effects, not MIDI FX. Right-click shortcuts have no touch equivalent yet.
+  - **iPad (AUv3), first version.** REDLINE SYNTH also builds as an Audio Unit extension for Logic Pro for iPad (`scripts/build_ipad.sh <TEAM ID>`; iPad only, iPadOS 16 or later). The window scales to the space Logic gives it. On iPad, DROP MIDI opens the Export MIDI dialog instead. Only the instrument is built for iPad, because Apple's guide lists Audio Unit Extensions under instruments and effects, not MIDI FX. Right-click shortcuts have no touch equivalent yet. It is signed and installs on an iPad, but it has not yet been tried in Logic Pro for iPad, and it is not part of the release downloads.
   - **REDLINE SYNTH Instructions.pdf**, a 15-page guide in the style of the app (`docs/tutorial/build_tutorial.py` builds it).
   - On GitHub Actions the macOS build now passes `CMAKE_OSX_ARCHITECTURES` explicitly: the default set in `CMakeLists.txt` never took effect, so earlier builds were for the build machine's architecture only.
   - 32 new engine checks of the synth, a plugin-level test of every factory sound, and `RedlineSynthRender`, which writes a WAV preview of every factory sound.
@@ -108,5 +110,6 @@ First public release: [GitHub release v1.0.0](https://github.com/MattMyles/NeoRe
 - The installer's welcome page showed garbled Japanese; fixed by declaring UTF-8.
 - CI moved to `macos-latest` after the `macos-14` runners were retired.
 
-[Unreleased]: https://github.com/MattMyles/NeoRedline/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/MattMyles/NeoRedline/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/MattMyles/NeoRedline/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/MattMyles/NeoRedline/releases/tag/v1.0.0
