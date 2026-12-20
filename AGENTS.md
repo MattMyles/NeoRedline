@@ -28,6 +28,7 @@ Instructions for AI coding agents (OpenCode, Claude Code, Cursor, Codex and othe
 | `helper/` | NEO REDLINE Helper (Swift, macOS): `neoredline://` URL handler that drives Logic via Accessibility |
 | `scripts/release_signed.sh`, `signing.sh`, `notarize.sh`, `app.entitlements` | Developer ID signing, notarization and stapling of both Mac installers (run on Matt's Mac, where the certificates are; the private keys are in `~/Documents/DeveloperID-CSR/` and the keychain, never in git) |
 | `installer-app/`, `scripts/make_app_installer.sh` | macOS `.pkg` with only the standalone app and PDF (`REDLINE-SYNTH-macOS-Standalone.pkg`) |
+| `installer/make_pages.py` | Writes the styled installer pages and window background for both Mac installers (re-run it after editing; the installer's page viewer shows text only, no images) |
 | `installer/`, `scripts/make_installer.sh` | macOS `.pkg` installer: both Audio Units, plus the standalone app and PDF in `/Applications/Fisher Dynamics` |
 | `build.command` | Mac: build plugin + helper, then open the installer (admin password at the end) |
 | `build-dev.command` | Mac: separate "NEO // REDLINE DEV" plugin with on-screen diagnostics, no password |
