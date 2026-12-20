@@ -67,6 +67,19 @@ inline void hazard (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour a,
     g.restoreState();
 }
 
+// On iPad the plug-in runs as an app extension, which can't open extra top-level windows, so a PopupMenu has to be drawn
+// inside the editor itself (parent component). On desktop the menu stays a separate window, as before.
+inline juce::PopupMenu::Options menuOptionsFor (juce::Component& owner, juce::PopupMenu::Options o)
+{
+   #if JUCE_IOS
+    if (auto* ed = owner.findParentComponentOfClass<juce::AudioProcessorEditor>()) return o.withParentComponent (ed);
+    return o.withParentComponent (&owner);
+   #else
+    juce::ignoreUnused (owner);
+    return o;
+   #endif
+}
+
 inline void sectionHeader (juce::Graphics& g, juce::Rectangle<int> r, const juce::String& en, const juce::String& ja, const juce::String& code)
 {
     auto rf = r.toFloat();

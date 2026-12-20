@@ -366,7 +366,7 @@ void SynthPanel::showPresetMenu()
                 m.addItem (juce::PopupMenu::Item (juce::String (syn::roleName (list[(size_t) i].role)) + "   //   " + list[(size_t) i].name)
                                .setID (i + 1).setTicked (i == proc.currentSynthPreset()));
     }
-    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withTargetScreenArea (localAreaToGlobal (nameR)),
+    m.showMenuAsync (menuOptionsFor (*this, juce::PopupMenu::Options().withTargetComponent (this).withTargetScreenArea (localAreaToGlobal (nameR))),
                      [safe = juce::Component::SafePointer<SynthPanel> (this)] (int id)
                      {
                          if (safe != nullptr && id > 0) { safe->proc.applySynthPreset (id - 1); safe->repaint(); }

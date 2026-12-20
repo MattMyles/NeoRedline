@@ -4,6 +4,8 @@ All notable changes to NEO // REDLINE. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+- **iPad: pop-up menus work.** The preset lists, the arpeggio/sidechain dropdown and the REC TAKE menu didn't open on iPad, because an app extension can't open its own windows. On iPad they are now drawn inside the plugin's window. Desktop is unchanged. Checked by Matt on his iPad Pro (standalone container app, and in Logic Pro for iPad).
+
 ## [1.1.4] - 2026-12-20
 
 - **Guides for other DAWs** (PDF, 7 pages each, in the style of the app): **Ableton Live**, **FL Studio**, **Cubase**, **Pro Tools** and **Any VST3 Host** (`docs/guides/`, built by `docs/tutorial/build_daw_guides.py`). Each says what works in that DAW, how to install and find the plugins, how to set up, how to bring the chords in as MIDI, and troubleshooting. They were written from each DAW's own documentation and have **not been tested inside the DAWs**; the guides say so. In short: REDLINE SYNTH works as an instrument in Live, FL Studio and Cubase; NEO // REDLINE (MIDI effect) can't be used live in Live or Cubase, and in FL Studio only through wrapper ports (untried); Pro Tools loads AAX only, so its guide uses MIDI files.

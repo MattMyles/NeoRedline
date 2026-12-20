@@ -1092,7 +1092,7 @@ void Crimson8Editor::clickTake()
     menu.addItem (3, "Arm new take (replace this take)", ! proc.uiHostPlaying.load());
     menu.addSeparator();
     menu.addItem (4, "Standby for timeline playback", ! proc.isPrinted());
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetScreenArea (localAreaToGlobal (takeR)).withParentComponent (this),
+    menu.showMenuAsync (menuOptionsFor (*this, juce::PopupMenu::Options().withTargetScreenArea (localAreaToGlobal (takeR)).withParentComponent (this)),
                         [safe = juce::Component::SafePointer<Crimson8Editor> (this)] (int result)
                         {
                             if (! safe) return;
@@ -1382,9 +1382,9 @@ void Crimson8Editor::showSidechainMenu()
     for (int i = 5; i < 9; ++i)
         m.addItem (juce::PopupMenu::Item (juce::String (kScMenuNames[i]) + "   -   " + desc[i]).setID (i + 1).setTicked (i == cur));
     juce::Component::SafePointer<Crimson8Editor> safe (this);
-    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this)
+    m.showMenuAsync (menuOptionsFor (*this, juce::PopupMenu::Options().withTargetComponent (this)
                                                .withTargetScreenArea (localAreaToGlobal (scMenuR))
-                                               .withMinimumWidth (scMenuR.getWidth()),
+                                               .withMinimumWidth (scMenuR.getWidth())),
                      [safe] (int result)
                      {
                          if (safe == nullptr || result <= 0) return;
@@ -1715,9 +1715,9 @@ void Crimson8Editor::showPresetMenu()
     m.addItem (1, "SAVE AS...");
     m.addItem (2, "LOAD FROM FILE...");
     juce::Component::SafePointer<Crimson8Editor> safe (this);
-    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this)
+    m.showMenuAsync (menuOptionsFor (*this, juce::PopupMenu::Options().withTargetComponent (this)
                                                .withTargetScreenArea (localAreaToGlobal (presetNameR))
-                                               .withMinimumWidth (presetNameR.getWidth()),
+                                               .withMinimumWidth (presetNameR.getWidth())),
                      [safe, list] (int r)
                      {
                          if (safe == nullptr || r <= 0) return;
