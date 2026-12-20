@@ -3,7 +3,8 @@
 # usage: scripts/make_installer.sh <path to "NEO REDLINE.component"> <output dir> [version] [path to "REDLINE SYNTH.component"] [path to "REDLINE SYNTH.app"] [path to the instructions PDF]
 #
 # With the app (5th argument) the installer also puts a "Fisher Dynamics" folder into /Applications, holding
-# REDLINE SYNTH.app and "REDLINE SYNTH Instructions.pdf" (6th argument, default docs/REDLINE SYNTH Instructions.pdf).
+# REDLINE SYNTH.app, "REDLINE SYNTH Instructions.pdf" (6th argument, default docs/REDLINE SYNTH Instructions.pdf) and, if it sits
+# next to that file, "REDLINE SYNTH App Guide.pdf" (the guide for using the app without a DAW).
 # The app is signed ad hoc on a copy, because the build's own signature doesn't verify.
 #
 # The plugin travels inside the package as a zip, and the postinstall script unpacks it into
@@ -26,6 +27,8 @@ if [ -n "$APP" ]; then
     ditto "$APP" "$FD/$(basename "$APP")"
     codesign --force --deep --sign - "$FD/$(basename "$APP")" >/dev/null
     if [ -f "$PDF" ]; then cp "$PDF" "$FD/REDLINE SYNTH Instructions.pdf"; else echo "warning: $PDF not found, installing without the instructions" >&2; fi
+    GUIDE="$(dirname "$PDF")/REDLINE SYNTH App Guide.pdf"
+    if [ -f "$GUIDE" ]; then cp "$GUIDE" "$FD/REDLINE SYNTH App Guide.pdf"; fi
     ditto -c -k --keepParent "$FD" "$STAGE/Fisher Dynamics.zip"
 fi
 pkgbuild --root "$WORK/root" --identifier com.fisherdynamics.neoredline.au --version "$VER" \

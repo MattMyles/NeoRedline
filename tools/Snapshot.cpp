@@ -477,6 +477,67 @@ int main (int argc, char** argv)
         e->showSynthPage (false);
         std::puts ("test keyboard test passed");
     }
+    {
+        // screenshots for the standalone app guide: file buttons (IMPORT .MID), a plain Am - F - C - G to build, the test keyboard held
+        const auto savedPattern = proc.getPattern();
+        auto param = [&] (const char* id, float v) { if (auto* prm = proc.params.getParameter (id)) prm->setValueNotifyingHost (prm->convertTo0to1 (v)); };
+        const auto savedSc = (float) proc.params.getRawParameterValue ("scMode")->load();
+        param ("scMode", 0.f);
+        e->setFileMode (true);
+        proc.stopSequencePreview();
+        const auto savedName = proc.presetName;
+        proc.presetName = "INIT";
+        proc.uiPlaying.store (false); proc.uiInternal.store (false); proc.uiBpm.store (120.0); proc.uiPpq.store (0.0); proc.uiPlayingCell.store (-1);
+
+        proc.setPattern (c8::Pattern {});
+        param ("length", 4.f);
+        proc.applySynthPreset (0);
+        e->selectCell (0);
+        e->showSynthPage (true);
+        save (*e, out + "/app_synth.png");
+
+        // hold a key (mouse down, no mouse up yet)
+        const juce::Point<float> keyAt { 430.f, 640.f };
+        auto ev = [&] (juce::Point<float> at) { return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), at, juce::ModifierKeys::leftButtonModifier, 1.f, 0.f, 0.f, 0.f, 0.f,
+                                                                       e, e, juce::Time::getCurrentTime(), at, juce::Time::getCurrentTime(), 1, false); };
+        e->mouseDown (ev (keyAt));
+        save (*e, out + "/app_synth_keyheld.png");
+        e->mouseUp (ev (keyAt));
+
+        proc.applySynthPreset (33);
+        if (auto* prm = proc.params.getParameter ("s_cutoff")) prm->setValueNotifyingHost (prm->convertTo0to1 (0.38f));
+        save (*e, out + "/app_synth_edited.png");
+        proc.applySynthPreset (0);
+
+        e->showSynthPage (false);
+        save (*e, out + "/app_seq_empty.png");
+
+        c8::Pattern p;
+        p.numMeasures = 4;
+        p.cells[0]  = { 9, bit ("min") };
+        p.cells[4]  = { 5, bit ("maj") };
+        p.cells[8]  = { 0, bit ("maj") };
+        p.cells[12] = { 7, bit ("maj") };
+        proc.setPattern (p);
+        e->selectCell (4);
+        save (*e, out + "/app_seq_prog.png");
+
+        param ("scMode", 7.f); param ("scRate", 7.f); param ("scGate", 60.f); param ("arpOct", 2.f);
+        save (*e, out + "/app_arp.png");
+        param ("scMode", 0.f);
+
+        proc.toggleSequencePreview();
+        proc.uiInternal.store (true);
+        proc.uiPlaying.store (true); proc.uiPpq.store (5.5); proc.uiBpm.store (120.0); proc.uiPlayingCell.store (4);
+        save (*e, out + "/app_playing.png");
+        proc.stopSequencePreview();
+        proc.uiInternal.store (false); proc.uiPlaying.store (false);
+
+        proc.presetName = savedName;
+        e->setFileMode (false);
+        param ("scMode", savedSc);
+        proc.setPattern (savedPattern);
+    }
    #endif
     {
         auto before = proc.getPattern();

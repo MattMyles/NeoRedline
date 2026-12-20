@@ -19,6 +19,8 @@ mkdir -p "$STAGE" "$FD" "$OUT"
 ditto "$APP" "$FD/$(basename "$APP")"
 codesign --force --deep --sign - "$FD/$(basename "$APP")" >/dev/null
 if [ -f "$PDF" ]; then cp "$PDF" "$FD/REDLINE SYNTH Instructions.pdf"; else echo "warning: $PDF not found, installing without the instructions" >&2; fi
+GUIDE="$(dirname "$PDF")/REDLINE SYNTH App Guide.pdf"
+if [ -f "$GUIDE" ]; then cp "$GUIDE" "$FD/REDLINE SYNTH App Guide.pdf"; fi
 ditto -c -k --keepParent "$FD" "$STAGE/Fisher Dynamics.zip"
 pkgbuild --root "$WORK/root" --identifier com.fisherdynamics.redlinesynth.app --version "$VER" \
          --install-location / --scripts "$HERE/installer-app/scripts" "$WORK/REDLINE-SYNTH-App.pkg" >/dev/null

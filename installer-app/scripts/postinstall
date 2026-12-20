@@ -7,7 +7,7 @@ TMP="$(mktemp -d)"
 ditto -x -k "$ZIP" "$TMP"
 FD="/Applications/Fisher Dynamics"
 mkdir -p "$FD"
-for ITEM in "REDLINE SYNTH.app" "REDLINE SYNTH Instructions.pdf"; do
+for ITEM in "REDLINE SYNTH.app" "REDLINE SYNTH Instructions.pdf" "REDLINE SYNTH App Guide.pdf"; do
     [ -e "$TMP/Fisher Dynamics/$ITEM" ] || continue
     rm -rf "$FD/$ITEM"
     ditto "$TMP/Fisher Dynamics/$ITEM" "$FD/$ITEM"
