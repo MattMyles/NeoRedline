@@ -80,6 +80,8 @@ There are two plugins, built from the same code: **NEO // REDLINE** (the MIDI FX
 
 **Option A: full installer (all the NEO plugins).** Download `NEO-REDLINE-Installer.pkg` from the latest release or GitHub Actions run and open it. It installs everything: both plugins, NEO // REDLINE (MIDI FX) and REDLINE SYNTH (instrument), plus the standalone app. Specifically, it installs the Audio Units into `/Library/Audio/Plug-Ins/Components`, the REDLINE SYNTH app and its instructions into `/Applications/Fisher Dynamics`, and refreshes macOS's plugin list. The installer isn't signed yet, so the first time macOS blocks it: right-click the .pkg → **Open**, or allow it under **System Settings → Privacy & Security**.
 
+**Other DAWs:** PDF guides for Ableton Live, FL Studio, Cubase, Pro Tools and any VST3 host are in `docs/guides/`. The Mac installer puts them in `/Applications/Fisher Dynamics/DAW Guides`; the Windows and Linux suite zips include them. The guides were written from each DAW's documentation and haven't been tested inside the DAWs.
+
 **App only:** if you just want the standalone REDLINE SYNTH app and don't use Logic, download `REDLINE-SYNTH-macOS-Standalone.pkg` instead. (The full installer above already includes the app, so you don't need both.) It installs only `/Applications/Fisher Dynamics` (the app and the instructions), with no plugins and no helper.
 
 **Option B: build it yourself.** You need Xcode. Double-click `build.command`. It installs CMake if needed, builds the Audio Unit, creates `dist/NEO-REDLINE-Installer.pkg`, and opens it.

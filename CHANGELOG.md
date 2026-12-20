@@ -4,6 +4,17 @@ All notable changes to NEO // REDLINE. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [1.1.4] - 2026-12-20
+
+- **Guides for other DAWs** (PDF, 7 pages each, in the style of the app): **Ableton Live**, **FL Studio**, **Cubase**, **Pro Tools** and **Any VST3 Host** (`docs/guides/`, built by `docs/tutorial/build_daw_guides.py`). Each says what works in that DAW, how to install and find the plugins, how to set up, how to bring the chords in as MIDI, and troubleshooting. They were written from each DAW's own documentation and have **not been tested inside the DAWs**; the guides say so. In short: REDLINE SYNTH works as an instrument in Live, FL Studio and Cubase; NEO // REDLINE (MIDI effect) can't be used live in Live or Cubase, and in FL Studio only through wrapper ports (untried); Pro Tools loads AAX only, so its guide uses MIDI files.
+- **The full Mac installer now also installs the VST3 versions** of both plugins (`/Library/Audio/Plug-Ins/VST3`, signed) and the DAW guides (`/Applications/Fisher Dynamics/DAW Guides`). The standalone-app installer is unchanged: no DAW guides.
+- **Windows and Linux: one suite zip each** (`NEO-REDLINE-Suite-Windows-VST3.zip`, `NEO-REDLINE-Suite-Linux-VST3.zip`) replaces the four separate zips. Each holds both `.vst3` plugins, `INSTALL.txt` and `DAW Guides` (all five on Windows; only the generic guide on Linux, because those DAWs don't run on Linux). There is still no Windows or Linux installer.
+- **Signed and notarized Mac installers.** The two Mac installers are signed with Developer ID (app, plugins and VST3s with the hardened runtime; `.pkg` with Developer ID Installer) and notarized by Apple, so macOS opens them without the "unidentified developer" warning. Tooling: `scripts/release_signed.sh`, `signing.sh`, `notarize.sh`. GitHub's own builds stay unsigned; the signed installers are made on Matt's Mac and uploaded to the release.
+
+## [1.1.3] - 2026-12-20
+
+- Version bump while the signing work was finished; no change for users of the plugins.
+
 ## [1.1.2] - 2026-12-19
 
 - **One download for the standalone app.** `REDLINE-SYNTH-macOS-Standalone.pkg` (the old `REDLINE-SYNTH-App-Installer.pkg`, renamed) is now the only standalone download; the separate `REDLINE-SYNTH-macOS-Standalone.zip` is gone. The installer puts the app and both PDFs (`REDLINE SYNTH App Guide.pdf` and `REDLINE SYNTH Instructions.pdf`) in `/Applications/Fisher Dynamics`.
@@ -122,7 +133,8 @@ First public release: [GitHub release v1.0.0](https://github.com/MattMyles/NeoRe
 - The installer's welcome page showed garbled Japanese; fixed by declaring UTF-8.
 - CI moved to `macos-latest` after the `macos-14` runners were retired.
 
-[Unreleased]: https://github.com/MattMyles/NeoRedline/compare/v1.1.3...HEAD
+[Unreleased]: https://github.com/MattMyles/NeoRedline/compare/v1.1.4...HEAD
+[1.1.4]: https://github.com/MattMyles/NeoRedline/compare/v1.1.3...v1.1.4
 [1.1.3]: https://github.com/MattMyles/NeoRedline/compare/v1.1.2...v1.1.3
 [1.1.2]: https://github.com/MattMyles/NeoRedline/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/MattMyles/NeoRedline/compare/v1.1.0...v1.1.1
