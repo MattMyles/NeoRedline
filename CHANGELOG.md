@@ -4,6 +4,10 @@ All notable changes to NEO // REDLINE. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-19
+
+New in this version: the SYNTH page's test keyboard, IMPORT .MID in the standalone app, the updated instructions PDF, and the iPad (AUv3) source (not in the downloads). The entries below that mention these were first listed under 1.1.0.
+
 ## [1.1.0] - 2026-12-19
 
 ### Added
@@ -112,6 +116,7 @@ First public release: [GitHub release v1.0.0](https://github.com/MattMyles/NeoRe
 - The installer's welcome page showed garbled Japanese; fixed by declaring UTF-8.
 - CI moved to `macos-latest` after the `macos-14` runners were retired.
 
-[Unreleased]: https://github.com/MattMyles/NeoRedline/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/MattMyles/NeoRedline/compare/v1.1.1...HEAD
+[1.1.1]: https://github.com/MattMyles/NeoRedline/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/MattMyles/NeoRedline/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/MattMyles/NeoRedline/releases/tag/v1.0.0
