@@ -34,7 +34,7 @@ pages.append(f"""
     <div class="jpt jp">レッドライン・シンセ　アプリ使い方ガイド</div>
     <div class="sub">Pick a sound, try it on the keyboard, build a chord progression and play it. All inside the REDLINE SYNTH app: no other software needed.</div>
   </div>
-  <div class="meta mono">FISHER DYNAMICS &nbsp;//&nbsp; VERSION 1.1.4 &nbsp;//&nbsp; DECEMBER 2026</div>
+  <div class="meta mono">FISHER DYNAMICS &nbsp;//&nbsp; VERSION 1.1.5 &nbsp;//&nbsp; DECEMBER 2026</div>
   <div class="bottomrule"></div><div class="bottomstripe hazard"></div>
 </section>""")
 

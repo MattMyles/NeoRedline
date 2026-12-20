@@ -13,5 +13,5 @@
     <choice id="app" title="REDLINE SYNTH standalone app and instructions">
         <pkg-ref id="com.fisherdynamics.redlinesynth.app"/>
     </choice>
-    <pkg-ref id="com.fisherdynamics.redlinesynth.app" version="1.1.4">REDLINE-SYNTH-App.pkg</pkg-ref>
+    <pkg-ref id="com.fisherdynamics.redlinesynth.app" version="1.1.5">REDLINE-SYNTH-App.pkg</pkg-ref>
 </installer-gui-script>
