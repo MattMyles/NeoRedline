@@ -1,0 +1,286 @@
+<!doctype html><html><head><meta charset="utf-8"><title>NEO REDLINE - Ableton Live</title><style>
+@page { size: 11in 8.5in; margin: 0; }
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+html, body { background: #09090b; }
+body { font-family: "Avenir Next", "Helvetica Neue", Helvetica, Arial, sans-serif; color: #f2ede3; font-size: 13.6px; line-height: 1.45; }
+.cond { font-family: "Avenir Next Condensed", "Helvetica Neue", Helvetica, Arial, sans-serif; font-weight: 700; }
+.mono { font-family: Menlo, "SF Mono", monospace; }
+.jp { font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", sans-serif; }
+.page { width: 1056px; height: 816px; position: relative; overflow: hidden; page-break-after: always; break-after: page; background: #09090b; }
+.page:last-child { page-break-after: auto; break-after: auto; }
+.hazard { background: repeating-linear-gradient(135deg, #d9506a 0 9px, #09090b 9px 18px); }
+.topstripe { position: absolute; left: 0; top: 0; width: 100%; height: 8px; }
+.rule { position: absolute; left: 0; top: 8px; width: 100%; height: 3px; background: #d9506a; }
+.grid { position: absolute; inset: 11px 0 0 0;
+  background-image: linear-gradient(rgba(242,237,227,.025) 1px, transparent 1px), linear-gradient(90deg, rgba(242,237,227,.025) 1px, transparent 1px);
+  background-size: 40px 40px; }
+.ghost { position: absolute; right: -10px; bottom: -70px; font-size: 330px; font-weight: 800; color: rgba(217,80,106,.05); line-height: 1; }
+.head { position: absolute; left: 36px; right: 36px; top: 26px; display: flex; align-items: baseline; justify-content: space-between; }
+.head .brand { font-size: 13px; letter-spacing: .18em; color: #77736d; }
+.head .brand b { color: #d9506a; font-weight: 700; }
+.foot { position: absolute; left: 36px; right: 36px; bottom: 18px; display: flex; justify-content: space-between; font-size: 9.5px; color: #77736d; letter-spacing: .08em; }
+.body { position: absolute; left: 36px; right: 36px; top: 62px; bottom: 44px; }
+.sh { display: flex; align-items: center; gap: 12px; padding-bottom: 6px; border-bottom: 1px solid #33312f; margin-bottom: 14px; position: relative; }
+.sh .bar { width: 5px; height: 26px; background: #d9506a; }
+.sh h2 { font-size: 27px; letter-spacing: .12em; font-weight: 700; }
+.sh .ja { font-size: 14px; color: #d9506a; }
+.sh .code { margin-left: auto; font-size: 10px; color: #77736d; letter-spacing: .1em; }
+h3 { font-size: 15px; letter-spacing: .12em; color: #e87a8e; margin: 12px 0 4px; font-weight: 700; }
+h3:first-child { margin-top: 0; }
+p { margin: 0 0 7px; }
+.muted { color: #77736d; }
+.red { color: #d9506a; }
+b, strong { color: #fff; font-weight: 700; }
+code, .kbd { font-family: Menlo, monospace; font-size: 11px; background: #1a1a1e; border: 1px solid #33312f; padding: 0 5px; border-radius: 2px; color: #f2ede3; white-space: nowrap; }
+.kbd { border-color: #d9506a; color: #e87a8e; }
+ul { list-style: none; margin: 0 0 7px; }
+ul li { position: relative; padding-left: 15px; margin-bottom: 4px; }
+ul li:before { content: ""; position: absolute; left: 2px; top: 7px; width: 5px; height: 5px; background: #d9506a; }
+ol { list-style: none; counter-reset: step; margin: 0 0 7px; }
+ol li { counter-increment: step; position: relative; padding-left: 34px; margin-bottom: 9px; min-height: 24px; }
+ol li:before { content: counter(step); position: absolute; left: 0; top: -1px; width: 24px; height: 24px; background: #d9506a; color: #09090b; font-weight: 800; font-size: 14px; text-align: center; line-height: 24px; font-family: "Avenir Next Condensed", sans-serif; }
+.cols { display: flex; gap: 22px; }
+.cols > div { flex: 1; min-width: 0; }
+.panel { background: #121215; border: 1px solid #33312f; padding: 12px 14px; position: relative; }
+.panel:before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: #d9506a; }
+.panel.dim:before { background: #4a1a24; }
+.note { border-left: 4px solid #e87a8e; background: #1a1a1e; padding: 8px 12px; margin: 8px 0; font-size: 12px; }
+.note .tag { font-family: Menlo, monospace; font-size: 9.5px; letter-spacing: .12em; color: #e87a8e; display: block; margin-bottom: 2px; }
+.fig { position: relative; overflow: hidden; border: 1px solid #4a1a24; background: #000; }
+.fig img { position: absolute; display: block; max-width: none; }
+.pin { position: absolute; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; background: #d9506a; color: #09090b; border: 2px solid #09090b;
+  font: 800 12px/16px "Avenir Next Condensed", sans-serif; text-align: center; box-shadow: 0 0 0 1px #e87a8e; }
+.legend { list-style: none; margin: 0; }
+.legend li { padding-left: 30px; margin-bottom: 5px; min-height: 20px; font-size: 11.6px; line-height: 1.35; }
+.legend li:before { display: none; }
+.legend li .n { position: absolute; left: 0; top: 0; width: 20px; height: 20px; border-radius: 50%; background: #d9506a; color: #09090b; font: 800 12px/20px "Avenir Next Condensed", sans-serif; text-align: center; }
+.legend li em { font-style: italic; color: #e87a8e; }
+table { border-collapse: collapse; width: 100%; font-size: 11.4px; }
+th { text-align: left; font-family: Menlo, monospace; font-size: 9.5px; letter-spacing: .12em; color: #77736d; font-weight: 400; padding: 3px 8px; border-bottom: 1px solid #d9506a; }
+td { padding: 4px 8px; border-bottom: 1px solid #1f1f23; vertical-align: top; }
+td:first-child { color: #e87a8e; font-weight: 700; white-space: nowrap; letter-spacing: .04em; }
+.chip { display: inline-block; font-family: Menlo, monospace; font-size: 10px; letter-spacing: .08em; padding: 1px 7px; background: #d9506a; color: #09090b; font-weight: 700; }
+.brackets { position: relative; }
+.brackets:before, .brackets:after { content: ""; position: absolute; width: 14px; height: 14px; border: 2px solid #d9506a; }
+.brackets:before { left: -6px; top: -6px; border-right: 0; border-bottom: 0; }
+.brackets:after { right: -6px; bottom: -6px; border-left: 0; border-top: 0; }
+
+/* cover */
+.cover .big { position: absolute; left: 60px; top: 200px; }
+.wordmark { display: flex; align-items: flex-end; height: 100px; }
+.wordmark .w { font-family: "Avenir Next Condensed", "Helvetica Neue", sans-serif; font-weight: 800; font-size: 100px; line-height: 100px; letter-spacing: .03em; }
+.wordmark .sl { width: 19px; height: 76px; background: #d9506a; transform: skewX(-18deg); margin: 0 4px 8px; }
+.wordmark .sl.a { margin-left: 14px; } .wordmark .sl.b { margin-right: 16px; }
+.underline { height: 10px; background: #d9506a; margin-top: 4px; width: 270px; margin-left: 252px; }
+.tagline { margin-top: 18px; display: flex; align-items: center; gap: 16px; }
+.tagline .syn { background: #d9506a; color: #09090b; font-size: 36px; letter-spacing: .34em; padding: 4px 22px 4px 30px; font-family: "Avenir Next Condensed", sans-serif; font-weight: 800; }
+.tagline .ins { font-size: 26px; letter-spacing: .24em; font-weight: 700; }
+.cover .jpt { margin-top: 14px; color: #d9506a; font-size: 24px; font-weight: 700; letter-spacing: .1em; }
+.cover .sub { margin-top: 10px; font-size: 14px; color: #cfc9bf; width: 600px; }
+.cover .icon { position: absolute; right: 56px; top: 150px; width: 290px; height: 290px; filter: drop-shadow(0 12px 24px rgba(0,0,0,.6)); }
+.cover .meta { position: absolute; left: 60px; bottom: 50px; font-size: 11px; color: #77736d; letter-spacing: .14em; }
+.cover .bottomstripe { position: absolute; left: 0; bottom: 0; width: 100%; height: 26px; }
+.cover .bottomrule { position: absolute; left: 0; bottom: 26px; width: 100%; height: 4px; background: #d9506a; }
+</style></head><body>
+<section class="page cover">
+  <div class="grid"></div><div class="ghost jp" style="font-size:520px;right:-40px;bottom:-140px">和音</div>
+  <div class="topstripe hazard" style="height:26px"></div><div class="rule" style="top:26px;height:4px"></div>
+  <img class="icon" src="img/icon.png">
+  <div class="big">
+    <div class="wordmark"><span class="w">NEO</span><span class="sl a"></span><span class="sl b"></span><span class="w">REDLINE</span></div>
+    <div class="underline"></div>
+    <div class="tagline"><span class="syn">ABLETON LIVE</span></div>
+    <div class="jpt jp">Ableton Live での使い方ガイド</div>
+    <div class="sub">How to use REDLINE SYNTH, and the MIDI files from the sequencer, in Ableton Live on Windows and macOS.</div>
+  </div>
+  <div class="meta mono">FISHER DYNAMICS &nbsp;//&nbsp; VERSION 1.1.4 &nbsp;//&nbsp; DECEMBER 2026</div>
+  <div class="bottomrule"></div><div class="bottomstripe hazard"></div>
+</section>
+<section class="page">
+  <div class="grid"></div><div class="ghost jp">知</div>
+  <div class="topstripe hazard"></div><div class="rule"></div>
+  <div class="head cond"><span class="brand">NEO <b>//</b> REDLINE <b>SYNTH</b> &nbsp;·&nbsp; ABLETON LIVE GUIDE</span><span class="mono muted" style="font-size:10px;letter-spacing:.12em">FISHER DYNAMICS</span></div>
+  <div class="body">
+    <div class="sh"><span class="bar"></span><h2 class="cond">WHAT WORKS IN LIVE</h2><span class="ja jp">対応状況</span><span class="code mono">02 / 7</span></div>
+    
+<table><tr><th style="width:190px">WHAT</th><th style="width:150px">IN THIS DAW</th><th>DETAILS</th></tr><tr><td>REDLINE SYNTH<br><span class='muted'>instrument</span></td><td><span class="chip" style="background:#d9506a">YES</span></td><td>Live hosts VST3 and Audio Unit instruments. They go on a <b>MIDI track</b>, receive its notes and make sound (Live manual, chapter 25: Using Plug-Ins).</td></tr><tr><td>NEO // REDLINE<br><span class='muted'>MIDI effect</span></td><td><span class="chip" style="background:#77736d">NOT AS A LIVE EFFECT</span></td><td>Live's MIDI Effects category holds Live's own devices. Third-party VST3 and AU plug-ins are listed as instruments or audio effects only, and Live's manual doesn't describe one plug-in feeding MIDI to another; some plug-in makers' guides say it isn't possible (Ableton forum and plug-in makers' guides). You can still use NEO // REDLINE's sequencer inside REDLINE SYNTH, which has the same one.</td></tr><tr><td>MIDI files<br><span class='muted'>export / import</span></td><td><span class="chip" style="background:#d9506a">YES</span></td><td>Save the sequence with <b>EXPORT .MID</b> and drag the file from Explorer or Finder onto a MIDI track (Live manual: MIDI Files). The chords become a clip you can play with any Live instrument.</td></tr></table>
+<div class="cols" style="margin-top:14px">
+  <div class="panel"><p><b>THE SHORT VERSION.</b> Put <b>REDLINE SYNTH</b> on a MIDI track, press Play. Want other instruments to play the chords? <b>EXPORT .MID</b> and drag it in.</p></div>
+  <div class="panel dim"><p><b>REQUIREMENTS.</b> Live 11.2 or later for Audio Units v3; VST3 works in Live 11 and 12. Windows 64-bit or macOS (Intel or Apple Silicon).</p></div>
+</div>
+
+<div class="note"><span class="tag">WHAT WE HAVEN'T TESTED</span>This guide was written from Ableton Live's own documentation (version 12 manual). Nobody on our side has run NEO // REDLINE or REDLINE SYNTH inside Ableton Live yet, and the Windows and Linux builds have only passed automated builds. If a step doesn't match what you see, the menu names may have changed in your version. Tell us and we'll fix the guide.</div>
+  </div>
+  <div class="foot mono"><span>REDLINE SYNTH 1.1.4</span><span>02</span></div>
+</section>
+<section class="page">
+  <div class="grid"></div><div class="ghost jp">導</div>
+  <div class="topstripe hazard"></div><div class="rule"></div>
+  <div class="head cond"><span class="brand">NEO <b>//</b> REDLINE <b>SYNTH</b> &nbsp;·&nbsp; ABLETON LIVE GUIDE</span><span class="mono muted" style="font-size:10px;letter-spacing:.12em">FISHER DYNAMICS</span></div>
+  <div class="body">
+    <div class="sh"><span class="bar"></span><h2 class="cond">INSTALL AND FIND THE PLUGINS</h2><span class="ja jp">導入</span><span class="code mono">03 / 7</span></div>
+    
+<div class="cols">
+  <div>
+    
+<table>
+  <tr><th>SYSTEM</th><th>FORMAT</th><th>WHERE THE FILES GO</th></tr>
+  <tr><td>WINDOWS</td><td>VST3</td><td><code>C:\Program Files\Common Files\VST3</code></td></tr>
+  <tr><td>MACOS</td><td>VST3</td><td><code>/Library/Audio/Plug-Ins/VST3</code></td></tr>
+  <tr><td>MACOS</td><td>Audio Unit</td><td><code>/Library/Audio/Plug-Ins/Components</code></td></tr>
+  <tr><td>LINUX</td><td>VST3</td><td><code>~/.vst3</code> (or <code>/usr/lib/vst3</code> for all users)</td></tr>
+</table>
+    
+<h3>THE TWO PLUGINS</h3>
+<table>
+  <tr><td>REDLINE SYNTH</td><td><span class="chip">INSTRUMENT</span> A synthesizer with the chord sequencer built in. It makes its own sound and answers MIDI notes. In every DAW this is the one to use.</td></tr>
+  <tr><td>NEO // REDLINE</td><td><span class="chip">MIDI EFFECT</span> The same sequencer with no sound of its own: it sends chords to an instrument. How well it works depends on the DAW (see page 2). Its VST3 is registered to hosts as an <b>effect</b>.</td></tr>
+</table>
+<h3>MAC, WINDOWS AND LINUX</h3>
+<ul>
+  <li><b>Mac:</b> the full installer (<b>NEO-REDLINE-Installer.pkg</b>) puts the Audio Units and the VST3s in the folders below, and these guides in <code>/Applications/Fisher Dynamics/DAW Guides</code>.</li>
+  <li><b>Windows and Linux:</b> there is no installer yet. Unzip, then copy the two <code>.vst3</code> folders into the folder below. <code>INSTALL.txt</code> in the zip says the same.</li>
+</ul>
+  </div>
+  <div>
+    <h3>MAKE LIVE FIND THEM</h3>
+    <ol>
+      <li>Open <b>Settings</b> (Options menu on Windows, Live menu on Mac; <span class="kbd">Ctrl</span>+<span class="kbd">,</span> or <span class="kbd">⌘</span>+<span class="kbd">,</span>) and open the <b>Plug-Ins</b> page.</li>
+      <li>Under <b>Plug-In Sources</b>, turn on <b>Use VST3 Plug-In System Folders</b>. On a Mac you can instead (or also) turn on <b>Use Audio Units v2</b>.</li>
+      <li>Click <b>Rescan</b>. Live also scans each time it opens. Hold <b>Alt</b> (Windows) or <b>Option</b> (Mac) while clicking Rescan to reset its plug-in database if something looks stale.</li>
+      <li>In the browser's left column, click <b>Plug-Ins</b>. <b>REDLINE SYNTH</b> appears with a <b>keyboard</b> in its icon, which marks an instrument.</li>
+    </ol>
+    <div class="note"><span class="tag">MAC: TWO COPIES?</span>On a Mac, REDLINE SYNTH can show up twice, as an Audio Unit and as a VST3. Use either one, but not both in the same project.</div>
+    <div class="note"><span class="tag">WHAT YOU'LL SEE</span>NEO // REDLINE is registered as an effect, so it appears among the audio effects. On a MIDI track it can't do anything useful; leave it out.</div>
+  </div>
+</div>
+  </div>
+  <div class="foot mono"><span>REDLINE SYNTH 1.1.4</span><span>03</span></div>
+</section>
+<section class="page">
+  <div class="grid"></div><div class="ghost jp">基</div>
+  <div class="topstripe hazard"></div><div class="rule"></div>
+  <div class="head cond"><span class="brand">NEO <b>//</b> REDLINE <b>SYNTH</b> &nbsp;·&nbsp; ABLETON LIVE GUIDE</span><span class="mono muted" style="font-size:10px;letter-spacing:.12em">FISHER DYNAMICS</span></div>
+  <div class="body">
+    <div class="sh"><span class="bar"></span><h2 class="cond">THE BASICS</h2><span class="ja jp">基本</span><span class="code mono">04 / 7</span></div>
+    
+<div class="cols">
+  <div style="flex:none;width:560px">
+    <div class="fig" style="width:560px;height:394px"><img src="img/main.png" style="width:560.0px;left:0.0px;top:0.0px"><div class="pin" style="left:321.6px;top:11.8px">1</div><div class="pin" style="left:59.5px;top:55.6px">2</div><div class="pin" style="left:131.2px;top:55.6px">3</div><div class="pin" style="left:70.0px;top:239.3px">4</div><div class="pin" style="left:87.5px;top:299.7px">5</div><div class="pin" style="left:488.7px;top:299.2px">6</div></div>
+    <p class="muted mono" style="font-size:9.5px;margin-top:5px;letter-spacing:.06em">THE WINDOW OF REDLINE SYNTH (SEQUENCER TAB)</p>
+    <ul class="legend"><li style="position:relative"><span class="n">1</span><b>SYNTH tab</b>: choose one of 36 sounds with <b>◀ ▶</b>, and shape it with the knobs.</li><li style="position:relative"><span class="n">2</span><b>ROOT</b>: pick the note a chord is built on.</li><li style="position:relative"><span class="n">3</span><b>CHORD</b>: pick the chord (52 types). <b>SHIFT</b>+click stacks chords.</li><li style="position:relative"><span class="n">4</span><b>KEYBOARD</b>: on the SYNTH tab, click and hold a key to hear the sound (<b>PLAY</b>). On the SEQUENCER tab it edits the chord's notes (<b>EDIT NOTES</b>).</li><li style="position:relative"><span class="n">5</span><b>SEQUENCE timeline</b>: each box is a chord, up to 8 bars. Click a box, then pick a root and a chord.</li><li style="position:relative"><span class="n">6</span><b>EXPORT .MID</b> saves the sequence as a MIDI file.</li></ul>
+  </div>
+  <div>
+    <h3>A FIRST CHORD PROGRESSION</h3>
+    <ol>
+      <li>Click the <b>SYNTH</b> tab and choose a sound with <b>◀ ▶</b> (try <b>NEON HORIZON</b>). Hold a key to hear it.</li>
+      <li>Click <b>SEQUENCER</b>. Click the first box of the timeline, then the root <b>A</b>, then <b>min</b>. You hear A minor.</li>
+      <li>Do the same in boxes 2, 3 and 4: <b>F maj</b>, <b>C maj</b>, <b>G maj</b>.</li>
+      <li>Press <b>Play in Ableton Live</b>. The chords loop in time with the project's tempo.</li>
+    </ol>
+    <div class="note"><span class="tag">HOW IT PLAYS</span>The sequence follows the Ableton Live transport: tempo, playhead and loop. When the DAW is stopped, <b>SEQUENCE</b> (or <span class="kbd">SPACE</span> when the window has focus) plays a preview at the project tempo. Many DAWs keep the space bar for themselves: use the button.</div>
+    <h3>MORE TO TRY</h3>
+    <ul>
+      <li><b>ARPEGGIO:</b> the dropdown under the chord grid (<b>SIDECHAIN + ARP</b>) has ARP UP, DOWN, UP-DN and RANDOM.</li>
+      <li><b>GLIDE:</b> double-click a diamond between two boxes for SLIDE, GLITCH, FADE, STRUM and TAPE STOP.</li>
+      <li><b>SPLIT A BAR:</b> the <b>1 · 1/2 · 1/4</b> buttons above a bar put two or four chords in it.</li>
+      <li><b>SAVE / LOAD</b> keep a sequence as a file. The project also stores it.</li>
+    </ul>
+    
+  </div>
+</div>
+  </div>
+  <div class="foot mono"><span>REDLINE SYNTH 1.1.4</span><span>04</span></div>
+</section>
+<section class="page">
+  <div class="grid"></div><div class="ghost jp">設</div>
+  <div class="topstripe hazard"></div><div class="rule"></div>
+  <div class="head cond"><span class="brand">NEO <b>//</b> REDLINE <b>SYNTH</b> &nbsp;·&nbsp; ABLETON LIVE GUIDE</span><span class="mono muted" style="font-size:10px;letter-spacing:.12em">FISHER DYNAMICS</span></div>
+  <div class="body">
+    <div class="sh"><span class="bar"></span><h2 class="cond">SET UP IN LIVE</h2><span class="ja jp">設定</span><span class="code mono">05 / 7</span></div>
+    
+<div class="cols">
+  <div>
+    <h3>STEP BY STEP</h3>
+    <ol>
+      <li>Choose <b>Create → Insert MIDI Track</b>.</li>
+      <li>Drag <b>REDLINE SYNTH</b> from <b>Plug-Ins</b> in the browser onto the track. (Or select it in the browser and press <span class="kbd">Enter</span>.)</li>
+      <li>Click the <b>Show/Hide Plug-In Window</b> toggle in the device's title bar. The plugin's own window opens.</li>
+      <li>Choose a sound and build four chords (page 4).</li>
+      <li>Press Play in Live. Chords play on the track and follow Live's tempo.</li>
+    </ol>
+    <div class="note"><span class="tag">THE TRACK CAN STAY EMPTY</span>You don't have to record anything. The plugin makes the chords itself from Live's transport. To keep them as notes, use the MIDI file (next page).</div>
+    <h3>MORE THAN ONE SOUND</h3>
+    <p>Add another MIDI track with another REDLINE SYNTH, for example a bass sound on a lower octave with the same chords. Each copy has its own sequence.</p>
+  </div>
+  <div>
+    <h3>LIVE-SPECIFIC TIPS</h3>
+    <ul>
+      <li>Live's <b>Auto-Hide Plug-In Windows</b> option (Settings → Plug-Ins) shows the plugin window only for the selected track.</li>
+      <li>The plugin's controls can be <b>automated</b> and mapped like any plug-in's: use <b>Configure</b> in the device (Live manual, 25.2.2). The sound knobs are exposed as parameters.</li>
+      <li>You can save the plugin's state as a Live preset with the <b>Save Preset</b> button in the title bar.</li>
+      <li>Live keeps <span class="kbd">SPACE</span> for its own transport. Use the plugin's <b>SEQUENCE</b> button for a preview while Live is stopped.</li>
+    </ul>
+    <div class="note"><span class="tag">TEMPO FOLLOWING</span>The sequence takes its tempo and position from Live. If you change Live's tempo or loop, the chords follow.</div>
+  </div>
+</div>
+  </div>
+  <div class="foot mono"><span>REDLINE SYNTH 1.1.4</span><span>05</span></div>
+</section>
+<section class="page">
+  <div class="grid"></div><div class="ghost jp">書</div>
+  <div class="topstripe hazard"></div><div class="rule"></div>
+  <div class="head cond"><span class="brand">NEO <b>//</b> REDLINE <b>SYNTH</b> &nbsp;·&nbsp; ABLETON LIVE GUIDE</span><span class="mono muted" style="font-size:10px;letter-spacing:.12em">FISHER DYNAMICS</span></div>
+  <div class="body">
+    <div class="sh"><span class="bar"></span><h2 class="cond">CHORDS AS MIDI CLIPS</h2><span class="ja jp">書出</span><span class="code mono">06 / 7</span></div>
+    
+<div class="cols">
+  <div>
+    <h3>SEND THE CHORDS TO ANY INSTRUMENT</h3>
+    <ol>
+      <li>In the plugin window click <b>EXPORT .MID</b> (bottom right, above the timeline) and save the file.</li>
+      <li>In Live, drag the <code>.mid</code> file from Explorer or Finder onto a <b>MIDI track</b> that has an instrument. Live creates a MIDI clip from it, and the file isn't used again afterwards.</li>
+      <li>Play the clip. You can now edit the notes in Live's MIDI editor, or use Live's own MIDI effects (Arpeggiator, Chord and others) on the track.</li>
+    </ol>
+    
+<h3>WHAT IS IN THE MIDI FILE</h3>
+<ul>
+  <li>The notes of your chords, with the key edits, slot settings, glides and the arpeggio you made.</li>
+  <li><b>No sound</b> (it's just notes) and <b>no tempo</b>: the project's tempo is used.</li>
+  <li>MIX and LEVEL settings are applied to the velocities.</li>
+</ul>
+    
+<div class="note"><span class="tag">THE RED DROP MIDI HANDLE</span>It's made for Logic Pro. In other DAWs, <b>clicking</b> it opens the EXPORT .MID window. You can also try <b>dragging</b> it onto a track; we haven't tested that in this DAW. After a drag, the status box shows <span class="chip">ON TIMELINE</span> and the plugin goes quiet so the region isn't doubled: click that lamp to wake it again.</div>
+  </div>
+  <div>
+    
+<h3>RECORDING WHAT IT PLAYS</h3>
+<ol>
+  <li>With the DAW <b>stopped</b>, click <b>REC TAKE</b>. It reads <b>ARMED</b>.</li>
+  <li>Press Play in the DAW. Change chords or settings as you like; it records what the plugin plays.</li>
+  <li>Stop the DAW. Click <b>TAKE READY</b> and choose <b>Save take as MIDI file…</b>, then import that file as above.</li>
+</ol>
+<p class="muted">(The first menu entry, "Place take on selected Logic track", only appears in Logic Pro.)</p>
+    <h3>DRAG IT IN, EDIT IT, SEND IT BACK</h3>
+    <p>To change what you exported, edit the clip in Live, and if you want to keep working on it in the sequencer, the standalone app can <b>IMPORT .MID</b>. (The standalone app is for Mac only; it is in the <b>Fisher Dynamics</b> folder in Applications.)</p>
+  </div>
+</div>
+  </div>
+  <div class="foot mono"><span>REDLINE SYNTH 1.1.4</span><span>06</span></div>
+</section>
+<section class="page">
+  <div class="grid"></div><div class="ghost jp">助</div>
+  <div class="topstripe hazard"></div><div class="rule"></div>
+  <div class="head cond"><span class="brand">NEO <b>//</b> REDLINE <b>SYNTH</b> &nbsp;·&nbsp; ABLETON LIVE GUIDE</span><span class="mono muted" style="font-size:10px;letter-spacing:.12em">FISHER DYNAMICS</span></div>
+  <div class="body">
+    <div class="sh"><span class="bar"></span><h2 class="cond">TROUBLESHOOTING</h2><span class="ja jp">困った時</span><span class="code mono">07 / 7</span></div>
+    
+<div class="cols">
+  <div><h3>IF SOMETHING'S WRONG</h3><table><tr><td>NOT IN THE BROWSER</td><td>Settings → Plug-Ins: turn on the VST3 (and, on Mac, Audio Units) source and click <b>Rescan</b>. Check the files are in the folder on page 3.</td></tr><tr><td>NO SOUND</td><td>The plugin must be on a <b>MIDI track</b>. Check the track isn't muted, the track's output goes to Main, and REDLINE SYNTH's <b>VOLUME</b> (SYNTH tab) is up. Press Play in Live.</td></tr><tr><td>CHORDS DON'T FOLLOW THE TRANSPORT</td><td>Make sure Live is actually playing (not just previewing). The status box in the plugin says <b>PLAY</b> when it follows Live.</td></tr><tr><td>NEO // REDLINE DOES NOTHING</td><td>Live can't use a third-party MIDI effect. Use REDLINE SYNTH, or export the MIDI.</td></tr><tr><td>WINDOW TOO BIG</td><td>The plugin window is <b>1280 × 900</b> pixels and can't be resized. On a small screen part of it can fall off the edge. Use a bigger display or lower the display's scaling.</td></tr><tr><td>SPACE DOES NOTHING</td><td>The DAW keeps the space bar. Click inside the plugin, or use the <b>SEQUENCE</b> button.</td></tr><tr><td>SAVED, BUT ON THE NEXT OPEN IT'S GONE</td><td>Chords and sound are stored inside the project. If a project was opened without the plugin installed, they can't load.</td></tr></table></div>
+  <div>
+<div class="note"><span class="tag">WHAT WE HAVEN'T TESTED</span>This guide was written from Ableton Live's own documentation (version 12 manual). Nobody on our side has run NEO // REDLINE or REDLINE SYNTH inside Ableton Live yet, and the Windows and Linux builds have only passed automated builds. If a step doesn't match what you see, the menu names may have changed in your version. Tell us and we'll fix the guide.</div>
+<div class="note"><span class="tag">SOURCES</span>Ableton Reference Manual, version 12: "Using Plug-Ins" and "MIDI Files". Whether Live accepts third-party MIDI effects comes from Ableton's own forum and plug-in makers' guides, not from the manual.</div></div>
+</div>
+  </div>
+  <div class="foot mono"><span>REDLINE SYNTH 1.1.4</span><span>07</span></div>
+</section></body></html>

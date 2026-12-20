@@ -11,7 +11,7 @@ export SIGN_APP_ID="${SIGN_APP_ID:-Developer ID Application: Matthew Fisher (69X
 export SIGN_PKG_ID="${SIGN_PKG_ID:-Developer ID Installer: Matthew Fisher (69XC9VDMF2)}"
 NEO="$B/NeoRedline_artefacts/Release"; SYN="$B/RedlineSynth_artefacts/Release"
 mkdir -p "$OUT"
-"$HERE/scripts/make_installer.sh" "$NEO/AU/NEO REDLINE.component" "$OUT" "" "$SYN/AU/REDLINE SYNTH.component" "$SYN/Standalone/REDLINE SYNTH.app"
+NEO_VST3="$NEO/VST3/NEO REDLINE.vst3" SYN_VST3="$SYN/VST3/REDLINE SYNTH.vst3" "$HERE/scripts/make_installer.sh" "$NEO/AU/NEO REDLINE.component" "$OUT" "" "$SYN/AU/REDLINE SYNTH.component" "$SYN/Standalone/REDLINE SYNTH.app"
 "$HERE/scripts/make_app_installer.sh" "$SYN/Standalone/REDLINE SYNTH.app" "$OUT"
 pkgutil --check-signature "$OUT/NEO-REDLINE-Installer.pkg" | sed -n 1,4p
 if [ "${NOTARIZE:-1}" != "0" ]; then "$HERE/scripts/notarize.sh" "$OUT/NEO-REDLINE-Installer.pkg" "$OUT/REDLINE-SYNTH-macOS-Standalone.pkg"; fi

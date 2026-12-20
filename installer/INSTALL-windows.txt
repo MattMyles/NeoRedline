@@ -1,0 +1,23 @@
+NEO // REDLINE and REDLINE SYNTH  -  Windows (VST3)
+=====================================================
+
+What is in this folder
+  NEO REDLINE.vst3       MIDI effect plugin: sends chords to an instrument
+  REDLINE SYNTH.vst3     Instrument plugin: the same chord sequencer with a built-in synthesizer, 36 sounds
+  DAW Guides\            PDF guides for Ableton Live, FL Studio, Cubase, Pro Tools and any VST3 host
+
+How to install
+  1. Copy the two .vst3 folders into:
+         C:\Program Files\Common Files\VST3
+     (This folder needs administrator rights. Windows will ask you to confirm.)
+  2. Start your music program and rescan its plugins.
+       Ableton Live : Settings > Plug-Ins > turn on the VST3 system folders > Rescan
+       FL Studio    : Options > Manage plugins > Find installed plugins (turn on Verify plugins)
+       Cubase       : restart it; check Studio > VST Plug-in Manager
+  3. Open the guide for your program in "DAW Guides".
+
+Notes
+  - Pro Tools cannot load VST3 plugins. Its guide explains how to bring the chords in as a MIDI file.
+  - These builds have been through an automated build only. Nobody has run them on Windows by hand yet.
+  - The files are not code-signed, so Windows may show a SmartScreen warning the first time.
+  - Free and open source (AGPL-3.0): https://github.com/MattMyles/NeoRedline

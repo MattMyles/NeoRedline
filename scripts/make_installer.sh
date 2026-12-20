@@ -4,7 +4,8 @@
 #
 # With the app (5th argument) the installer also puts a "Fisher Dynamics" folder into /Applications, holding
 # REDLINE SYNTH.app, "REDLINE SYNTH Instructions.pdf" (6th argument, default docs/REDLINE SYNTH Instructions.pdf) and, if it sits
-# next to that file, "REDLINE SYNTH App Guide.pdf" (the guide for using the app without a DAW).
+# next to that file, "REDLINE SYNTH App Guide.pdf" (the guide for using the app without a DAW), and the folder "DAW Guides"
+# (docs/guides, or GUIDES_DIR). Environment: NEO_VST3 / SYN_VST3 = paths to the .vst3 bundles to install into /Library/Audio/Plug-Ins/VST3.
 # The app is signed ad hoc on a copy, because the build's own signature doesn't verify.
 #
 # The plugin travels inside the package as a zip, and the postinstall script unpacks it into
@@ -24,6 +25,12 @@ mkdir -p "$STAGE" "$OUT"
 mkdir -p "$WORK/signed"
 ditto "$COMP" "$WORK/signed/$(basename "$COMP")"; sign_bundle "$WORK/signed/$(basename "$COMP")"
 ditto -c -k --keepParent "$WORK/signed/$(basename "$COMP")" "$STAGE/NEO REDLINE.component.zip"
+# the VST3 versions (Cubase, FL Studio, Live and others on the Mac use VST3): NEO_VST3 and SYN_VST3 are paths to the .vst3 bundles
+for V in "${NEO_VST3:-}" "${SYN_VST3:-}"; do
+    [ -n "$V" ] && [ -d "$V" ] || continue
+    ditto "$V" "$WORK/signed/$(basename "$V")"; sign_bundle "$WORK/signed/$(basename "$V")"
+    ditto -c -k --keepParent "$WORK/signed/$(basename "$V")" "$STAGE/$(basename "$V").zip"
+done
 if [ -n "$SYNTH" ]; then
     ditto "$SYNTH" "$WORK/signed/$(basename "$SYNTH")"; sign_bundle "$WORK/signed/$(basename "$SYNTH")"
     ditto -c -k --keepParent "$WORK/signed/$(basename "$SYNTH")" "$STAGE/REDLINE SYNTH.component.zip"
@@ -36,6 +43,9 @@ if [ -n "$APP" ]; then
     if [ -f "$PDF" ]; then cp "$PDF" "$FD/REDLINE SYNTH Instructions.pdf"; else echo "warning: $PDF not found, installing without the instructions" >&2; fi
     GUIDE="$(dirname "$PDF")/REDLINE SYNTH App Guide.pdf"
     if [ -f "$GUIDE" ]; then cp "$GUIDE" "$FD/REDLINE SYNTH App Guide.pdf"; fi
+    # guides for other DAWs (Ableton Live, FL Studio, Cubase, Pro Tools, any VST3 host)
+    GUIDES="${GUIDES_DIR:-$(dirname "$PDF")/guides}"
+    if [ -d "$GUIDES" ]; then mkdir -p "$FD/DAW Guides"; cp "$GUIDES"/*.pdf "$FD/DAW Guides/"; fi
     ditto -c -k --keepParent "$FD" "$STAGE/Fisher Dynamics.zip"
 fi
 pkgbuild --root "$WORK/root" --identifier com.fisherdynamics.neoredline.au --version "$VER" \

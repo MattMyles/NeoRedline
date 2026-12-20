@@ -78,18 +78,25 @@ jobs:
           NEO="$GITHUB_WORKSPACE/build/NeoRedline_artefacts/Release"
           SYN="$GITHUB_WORKSPACE/build/RedlineSynth_artefacts/Release"
           if [ "$RUNNER_OS" = "macOS" ]; then
-            "$GITHUB_WORKSPACE/scripts/make_installer.sh" "$NEO/AU/NEO REDLINE.component" "$GITHUB_WORKSPACE/dist" "${GITHUB_REF_NAME#v}" "$SYN/AU/REDLINE SYNTH.component" "$SYN/Standalone/REDLINE SYNTH.app"
+            NEO_VST3="$NEO/VST3/NEO REDLINE.vst3" SYN_VST3="$SYN/VST3/REDLINE SYNTH.vst3" "$GITHUB_WORKSPACE/scripts/make_installer.sh" "$NEO/AU/NEO REDLINE.component" "$GITHUB_WORKSPACE/dist" "${GITHUB_REF_NAME#v}" "$SYN/AU/REDLINE SYNTH.component" "$SYN/Standalone/REDLINE SYNTH.app"
             "$GITHUB_WORKSPACE/scripts/make_app_installer.sh" "$SYN/Standalone/REDLINE SYNTH.app" "$GITHUB_WORKSPACE/dist" "${GITHUB_REF_NAME#v}"
             ditto -c -k --keepParent "$NEO/AU/NEO REDLINE.component" "$GITHUB_WORKSPACE/dist/NEO-REDLINE-macOS-AU.zip"
             ditto -c -k --keepParent "$NEO/VST3/NEO REDLINE.vst3" "$GITHUB_WORKSPACE/dist/NEO-REDLINE-macOS-VST3.zip"
             ditto -c -k --keepParent "$SYN/AU/REDLINE SYNTH.component" "$GITHUB_WORKSPACE/dist/REDLINE-SYNTH-macOS-AU.zip"
             ditto -c -k --keepParent "$SYN/VST3/REDLINE SYNTH.vst3" "$GITHUB_WORKSPACE/dist/REDLINE-SYNTH-macOS-VST3.zip"
           elif [ "$RUNNER_OS" = "Windows" ]; then
-            7z a "$GITHUB_WORKSPACE/dist/NEO-REDLINE-Windows-VST3.zip" "$NEO/VST3/NEO REDLINE.vst3"
-            7z a "$GITHUB_WORKSPACE/dist/REDLINE-SYNTH-Windows-VST3.zip" "$SYN/VST3/REDLINE SYNTH.vst3"
+            # one zip for the suite: both plugins, the DAW guides and the install notes
+            S="$GITHUB_WORKSPACE/stage/NEO REDLINE Suite"; mkdir -p "$S/DAW Guides"
+            cp -R "$NEO/VST3/NEO REDLINE.vst3" "$SYN/VST3/REDLINE SYNTH.vst3" "$S/"
+            cp "$GITHUB_WORKSPACE"/docs/guides/*.pdf "$S/DAW Guides/"
+            cp "$GITHUB_WORKSPACE/installer/INSTALL-windows.txt" "$S/INSTALL.txt"
+            (cd "$GITHUB_WORKSPACE/stage" && 7z a "$GITHUB_WORKSPACE/dist/NEO-REDLINE-Suite-Windows-VST3.zip" "NEO REDLINE Suite")
           else
-            (cd "$NEO/VST3" && zip -r "$GITHUB_WORKSPACE/dist/NEO-REDLINE-Linux-VST3.zip" "NEO REDLINE.vst3")
-            (cd "$SYN/VST3" && zip -r "$GITHUB_WORKSPACE/dist/REDLINE-SYNTH-Linux-VST3.zip" "REDLINE SYNTH.vst3")
+            S="$GITHUB_WORKSPACE/stage/NEO REDLINE Suite"; mkdir -p "$S/DAW Guides"
+            cp -R "$NEO/VST3/NEO REDLINE.vst3" "$SYN/VST3/REDLINE SYNTH.vst3" "$S/"
+            cp "$GITHUB_WORKSPACE/docs/guides/NEO REDLINE - Any VST3 Host.pdf" "$S/DAW Guides/"
+            cp "$GITHUB_WORKSPACE/installer/INSTALL-linux.txt" "$S/INSTALL.txt"
+            (cd "$GITHUB_WORKSPACE/stage" && zip -r "$GITHUB_WORKSPACE/dist/NEO-REDLINE-Suite-Linux-VST3.zip" "NEO REDLINE Suite")
           fi
 
       - uses: actions/upload-artifact@v4

@@ -14,6 +14,18 @@ for NAME in "NEO REDLINE" "REDLINE SYNTH"; do
     chmod -R a+rX "$DEST/$NAME.component"
     xattr -dr com.apple.quarantine "$DEST/$NAME.component" 2>/dev/null || true
 done
+# VST3 versions, for hosts that use VST3 on the Mac (Cubase, FL Studio, Ableton Live, REAPER and others)
+VDEST="/Library/Audio/Plug-Ins/VST3"
+for NAME in "NEO REDLINE" "REDLINE SYNTH"; do
+    ZIP="$DIR/$NAME.vst3.zip"
+    [ -f "$ZIP" ] || continue
+    mkdir -p "$VDEST"
+    rm -rf "$VDEST/$NAME.vst3"
+    ditto -x -k "$ZIP" "$VDEST"
+    chown -R root:wheel "$VDEST/$NAME.vst3"
+    chmod -R a+rX "$VDEST/$NAME.vst3"
+    xattr -dr com.apple.quarantine "$VDEST/$NAME.vst3" 2>/dev/null || true
+done
 # The standalone app and the instructions go into /Applications/Fisher Dynamics. Only our own files are replaced.
 APPZIP="$DIR/Fisher Dynamics.zip"
 if [ -f "$APPZIP" ]; then
@@ -21,7 +33,7 @@ if [ -f "$APPZIP" ]; then
     ditto -x -k "$APPZIP" "$TMP"
     FD="/Applications/Fisher Dynamics"
     mkdir -p "$FD"
-    for ITEM in "REDLINE SYNTH.app" "REDLINE SYNTH Instructions.pdf" "REDLINE SYNTH App Guide.pdf"; do
+    for ITEM in "REDLINE SYNTH.app" "REDLINE SYNTH Instructions.pdf" "REDLINE SYNTH App Guide.pdf" "DAW Guides"; do
         [ -e "$TMP/Fisher Dynamics/$ITEM" ] || continue
         rm -rf "$FD/$ITEM"
         ditto "$TMP/Fisher Dynamics/$ITEM" "$FD/$ITEM"

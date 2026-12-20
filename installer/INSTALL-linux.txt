@@ -1,0 +1,20 @@
+NEO // REDLINE and REDLINE SYNTH  -  Linux (VST3)
+=================================================
+
+What is in this folder
+  NEO REDLINE.vst3       MIDI effect plugin: sends chords to an instrument
+  REDLINE SYNTH.vst3     Instrument plugin: the same chord sequencer with a built-in synthesizer, 36 sounds
+  DAW Guides/            "NEO REDLINE - Any VST3 Host.pdf": how to use them in a VST3 host
+                         (Ableton Live, FL Studio, Cubase and Pro Tools don't run on Linux, so their guides are not included)
+
+How to install
+  1. Copy the two .vst3 folders into  ~/.vst3   (for you only)  or  /usr/lib/vst3   (for everyone, needs root).
+         mkdir -p ~/.vst3 && cp -r "NEO REDLINE.vst3" "REDLINE SYNTH.vst3" ~/.vst3/
+  2. Start your VST3 host (REAPER, Bitwig Studio, Ardour and others) and rescan its plugins.
+  3. Open the guide in "DAW Guides".
+
+Notes
+  - The plugins need the usual desktop libraries that JUCE-based plugins use: X11, ALSA, FreeType and Fontconfig.
+    If your host reports a missing library, install it from your distribution.
+  - These builds have been through an automated build only. Nobody has run them on Linux by hand yet.
+  - Free and open source (AGPL-3.0): https://github.com/MattMyles/NeoRedline
