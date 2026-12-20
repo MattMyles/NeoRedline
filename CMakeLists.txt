@@ -84,7 +84,7 @@ else()
     set (RS_FORMATS VST3)
 endif()
 # The bundle ID is registered to Fisher Dynamics' Apple developer team. Anyone building the iPad version with their own
-# team must use their own, e.g. -DNR_SYNTH_BUNDLE_ID=com.yourname.redlinesynth (scripts/build_ipad.sh does this from BUNDLE_ID).
+# team must use their own, e.g. -DNR_SYNTH_BUNDLE_ID=com.yourname.redlinesynth (the iPad build script is kept on the local branch ipad-archive).
 set (NR_SYNTH_BUNDLE_ID "com.fisherdynamics.redlinesynth" CACHE STRING "Bundle ID of REDLINE SYNTH")
 if (IOS)
     set (RS_ICON "${CMAKE_CURRENT_SOURCE_DIR}/assets/AppIcon-ios-1024.png")   # full-bleed and opaque: iOS draws the rounded corners itself

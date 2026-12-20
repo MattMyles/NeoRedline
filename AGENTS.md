@@ -34,8 +34,8 @@ Instructions for AI coding agents (OpenCode, Claude Code, Cursor, Codex and othe
 | `presets/` | Demo sequences as `.nrseq` files |
 | `docs/` | `STATUS.md` (start here), `ARCHITECTURE.md`, `ROADMAP.md`, `HISTORY.md`, screenshots, `REDLINE SYNTH Instructions.pdf` (Logic Pro guide, built by `docs/tutorial/build_tutorial.py`) and `REDLINE SYNTH App Guide.pdf` (standalone app guide, `docs/tutorial/build_app_guide.py`); both use headless Chrome and `docs/tutorial/common.py`, and must be rebuilt when the UI changes |
 | `docs/guides/`, `docs/tutorial/build_daw_guides.py` | PDF guides for Ableton Live, FL Studio, Cubase, Pro Tools and any VST3 host; shipped by the Mac installer and the Windows and Linux suite zips (`installer/INSTALL-*.txt`). Written from the DAWs' documentation, untested inside the DAWs; rebuild when the UI or the packaging changes |
-| `Source/MidiImport.h` | JUCE-free MIDI-file to chord-sequence reader behind IMPORT .MID (standalone app and iPad) |
-| `scripts/build_ipad.sh`, `Source/IosEditorHost.h` | REDLINE SYNTH for iPad (AUv3): signed Xcode build and install; the host that scales the 1280x900 editor to the size Logic gives it |
+| `Source/MidiImport.h` | JUCE-free MIDI-file to chord-sequence reader behind IMPORT .MID (standalone app) |
+| `Source/IosEditorHost.h` | iPad-only editor host (scales the editor to the size the host gives it). Inactive in shipped builds: the iPad version is on hold; its build script lives on the local branch `ipad-archive` |
 | `assets/` | App icon: `AppIcon.svg` is the source, `AppIcon-1024.png` is rendered from it with headless Chrome and used by the standalone app |
 | `.github/workflows/build.yml` | CI: macOS/Windows/Linux, tests, `auval`, installer; attaches assets to GitHub releases |
 
