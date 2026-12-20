@@ -1,6 +1,7 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 #include "IosEditorHost.h"
+#include "MidiImport.h"
 #include <limits>
 #if NR_SYNTH
  #include "SynthPresets.h"
@@ -282,6 +283,18 @@ void Crimson8Processor::renderSynth (juce::AudioBuffer<float>& buffer, juce::Mid
     for (int i = 0; i < c8::syn::NumParams; ++i) values[i] = synthRaw[(size_t) i]->load();
     synth.setParams (values);
 
+    // keys played on the editor's test keyboard
+    for (;;)
+    {
+        int s1, n1, s2, n2;
+        testFifo.prepareToRead (1, s1, n1, s2, n2);
+        if (n1 <= 0) break;
+        const int code = testSlots[(size_t) s1];
+        testFifo.finishedRead (1);
+        const int note = code & 0x7f;
+        midi.addEvent ((code & 0x100) ? juce::MidiMessage::noteOn (1, note, (juce::uint8) 100) : juce::MidiMessage::noteOff (1, note), 0);
+    }
+
     const int n = buffer.getNumSamples();
     if (buffer.getNumChannels() < 2) return;
     float* left = buffer.getWritePointer (0);
@@ -477,6 +490,42 @@ bool Crimson8Processor::loadSequence (const juce::File& f)
     state.removeProperty ("version", nullptr);
     applyState (state);
     presetName = f.getFileNameWithoutExtension();
+    return true;
+}
+
+bool Crimson8Processor::importMidi (const juce::File& f, juce::String& message)
+{
+    juce::FileInputStream in (f);
+    juce::MidiFile mf;
+    if (! in.openedOk() || ! mf.readFrom (in)) { message = "NOT A MIDI FILE"; return false; }
+    const int tpq = mf.getTimeFormat();
+    if (tpq <= 0) { message = "THAT MIDI FILE USES SMPTE TIMING, WHICH IS NOT SUPPORTED"; return false; }
+
+    std::vector<c8::ImportNote> notes;
+    for (int t = 0; t < mf.getNumTracks(); ++t)
+    {
+        juce::MidiMessageSequence seq (*mf.getTrack (t));
+        seq.updateMatchedPairs();
+        for (int i = 0; i < seq.getNumEvents(); ++i)
+        {
+            auto* ev = seq.getEventPointer (i);
+            const auto& m = ev->message;
+            if (! m.isNoteOn() || m.getChannel() == 10) continue;   // channel 10 is drums
+            const double start = m.getTimeStamp() / tpq;
+            const double end = ev->noteOffObject != nullptr ? ev->noteOffObject->message.getTimeStamp() / tpq : start + 1.0;
+            notes.push_back ({ start, end, m.getNoteNumber(), m.getVelocity() });
+        }
+    }
+    if (notes.empty()) { message = "NO NOTES IN THAT MIDI FILE"; return false; }
+
+    const auto r = c8::importNotes (notes, currentSettings());
+    if (r.slots == 0) { message = "NO NOTES IN THAT MIDI FILE"; return false; }
+    setPattern (r.pattern);
+    if (auto* prm = params.getParameter ("length")) prm->setValueNotifyingHost (prm->convertTo0to1 ((float) r.bars));
+    presetName = f.getFileNameWithoutExtension();
+    message = "IMPORTED  " + f.getFileName().toUpperCase() + "  //  " + juce::String (r.bars) + (r.bars == 1 ? " BAR, " : " BARS, ")
+            + juce::String (r.slots) + (r.slots == 1 ? " CHORD" : " CHORDS")
+            + (r.tooLong ? "  //  ONLY THE FIRST 8 BARS FIT" : "");
     return true;
 }
 

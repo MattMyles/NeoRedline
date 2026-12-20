@@ -1,6 +1,7 @@
 // Unit tests for the NEO // REDLINE sequencing engine.
 #include "../Source/SeqEngine.h"
 #include "../Source/LiveTake.h"
+#include "../Source/MidiImport.h"
 #include "../Source/SynthPresets.h"
 #include <cmath>
 #include <algorithm>
@@ -916,6 +917,56 @@ int main()
         }
         CHECK (audible, "synth presets: each plays at a sensible level");
         CHECK (tidy, "synth presets: each releases to silence");
+    }
+
+    // ---- MIDI import: a sequence's own notes come back as the same chords
+    {
+        Settings s;
+        Pattern p; p.numMeasures = 4;
+        p.division[1] = 2; p.division[2] = 4;
+        p.cells[0].root = 0; p.cells[0].mask = bit ("maj");
+        p.cells[4].root = 5; p.cells[4].mask = bit ("maj7");
+        p.cells[6].root = 7; p.cells[6].mask = bit ("7");
+        p.cells[8].root = 9; p.cells[8].mask = bit ("min");
+        p.cells[9].root = 2; p.cells[9].mask = bit ("m7"); p.cells[9].octShift = -1;
+        p.cells[10].root = 7; p.cells[10].mask = bit ("maj"); p.cells[10].inversion = 1;   // an inversion: comes back as exact notes
+        p.cells[11].root = 0; p.cells[11].mask = bit ("maj"); p.cells[11].addMask = offsetBit (14);   // a keyboard edit
+        p.cells[12].root = 4; p.cells[12].mask = 0; p.cells[12].addMask = offsetBit (0) | offsetBit (7) | offsetBit (10);   // custom notes
+        std::vector<ImportNote> in;
+        for (int c = 0; c < kCells; ++c)
+        {
+            if (p.cells[c].isRest()) continue;
+            const int m = c / 4, sub = c % 4, step = Pattern::quarterStep (p.division[m]);
+            for (int n : p.cells[c].notes (s)) in.push_back ({ m * 4.0 + sub, m * 4.0 + sub + step, n, 100 });
+        }
+        const auto r = importNotes (in, s);
+        CHECK (r.bars == 4, "import: four bars");
+        bool same = r.pattern.division[1] == 2 && r.pattern.division[2] == 4 && r.pattern.division[0] == 1 && r.pattern.division[3] == 1;
+        CHECK (same, "import: bar splits found");
+        bool notesSame = true;
+        for (int c = 0; c < kCells; ++c) if (p.cells[c].notes (s) != r.pattern.cells[c].notes (s)) { notesSame = false; std::printf ("  import: slot %d differs\n", c); }
+        CHECK (notesSame, "import: every slot plays the same notes");
+        CHECK (r.pattern.cells[0].mask == bit ("maj") && r.pattern.cells[0].root == 0, "import: a plain chord is recognised as a chord type");
+        CHECK (r.pattern.cells[4].mask == bit ("maj7") && r.pattern.cells[6].mask == bit ("7"), "import: seventh chords are recognised");
+        CHECK (r.pattern.cells[12].mask == 0 && r.pattern.cells[12].root == 4, "import: unknown notes become custom notes on the lowest note");
+        CHECK (r.slots == 8, "import: slots counted");
+
+        // sustained chords, an arpeggio and notes past 8 bars
+        std::vector<ImportNote> arp;
+        const int cm[] = { 60, 64, 67, 64 };
+        for (int i = 0; i < 4; ++i) arp.push_back ({ (double) i, i + 1.0, cm[i], 90 });
+        const auto ra = importNotes (arp, s);
+        CHECK (ra.bars == 1 && ra.pattern.division[0] == 1 && ra.pattern.cells[0].mask == bit ("maj"), "import: an arpeggio becomes its chord");
+        std::vector<ImportNote> longer = { { 0, 40, 60, 100 } };
+        CHECK (importNotes (longer, s).tooLong && importNotes (longer, s).bars == kMaxMeasures, "import: more than 8 bars is cut and reported");
+        CHECK (importNotes ({}, s).slots == 0, "import: an empty file gives an empty sequence");
+
+        // the sequence's voicing must not change imported notes
+        Settings sp = s; sp.voicing = Spread; sp.inversion = 1;
+        const auto rs = importNotes (in, sp);
+        bool kept = true;
+        for (int c = 0; c < kCells; ++c) if (rs.pattern.cells[c].notes (sp) != p.cells[c].notes (s)) kept = false;
+        CHECK (kept, "import: voicing and inversion settings don't change the imported notes");
     }
 
     std::printf ("%d/%d checks passed\n", checks - fails, checks);

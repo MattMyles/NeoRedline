@@ -94,6 +94,8 @@ public:
     // sequence files (.nrseq) and MIDI export
     bool saveSequence (const juce::File&);
     bool loadSequence (const juce::File&);
+    // Reads the notes of a MIDI file as a chord sequence (replaces the current one). `message` says what happened.
+    bool importMidi (const juce::File&, juce::String& message);
     juce::MidiFile renderMidi (int loops = 1) const;
     bool exportMidi (const juce::File&, int loops = 1) const;
     bool armTake();
@@ -107,6 +109,15 @@ public:
     bool applySynthPreset (int index);
     int currentSynthPreset() const { return synthPresetIndex; }
     bool synthEdited() const;   // a sound parameter differs from the loaded preset
+
+    // Test keyboard: the editor's keys play the synth directly, for as long as the key is held.
+    // (Message thread writes, audio thread reads; a key press never touches the chords.)
+    void testKey (int midiNote, bool down)
+    {
+        int s1, n1, s2, n2;
+        testFifo.prepareToWrite (1, s1, n1, s2, n2);
+        if (n1 > 0) { testSlots[(size_t) s1] = midiNote | (down ? 0x100 : 0); testFifo.finishedWrite (1); }
+    }
    #endif
 
     // diagnostics (shown on screen in NR_DIAG builds)
@@ -134,6 +145,8 @@ private:
     c8::syn::Synth synth;
     std::array<std::atomic<float>*, c8::syn::NumParams> synthRaw {};
     int synthPresetIndex = -1;
+    juce::AbstractFifo testFifo { 64 };
+    std::array<int, 64> testSlots {};
     void renderSynth (juce::AudioBuffer<float>&, juce::MidiBuffer&);
    #endif
     std::vector<c8::NoteEvent> events;

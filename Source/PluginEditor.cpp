@@ -19,6 +19,10 @@ const char* kRootJp[] = { "ハ", "嬰ハ", "ニ", "嬰ニ", "ホ", "ヘ", "嬰�
 Crimson8Editor::Crimson8Editor (Crimson8Processor& p) : AudioProcessorEditor (p), proc (p)
 {
     familyOrder = { "TRIAD", "6TH", "7TH", "ADD", "9TH", "11TH", "13TH" };
+    fileMode = proc.wrapperType == juce::AudioProcessor::wrapperType_Standalone;
+   #if JUCE_IOS
+    fileMode = true;
+   #endif
     setSize (1280, 900);
     setWantsKeyboardFocus (true);
     // 10% transparency: Logic's window background shows through slightly
@@ -35,6 +39,9 @@ Crimson8Editor::Crimson8Editor (Crimson8Processor& p) : AudioProcessorEditor (p)
 
 Crimson8Editor::~Crimson8Editor()
 {
+   #if NR_SYNTH
+    stopTestNote();
+   #endif
     juce::PopupMenu::dismissAllActiveMenus();
 }
 
@@ -72,6 +79,14 @@ void Crimson8Editor::resized()
     if (synthPanel != nullptr) synthPanel->setBounds (0, 98, W, 432);
    #endif
     keyboardR = { 24, 534, W - 48, 118 };
+   #if NR_SYNTH
+    {
+        // [PLAY | EDIT NOTES] at the right end of the KEYBOARD title bar
+        const int y = keyboardR.getY() + 3;
+        keyModeR[1] = { keyboardR.getRight() - 96, y, 96, 20 };
+        keyModeR[0] = { keyModeR[1].getX() - 3 - 56, y, 56, 20 };
+    }
+   #endif
     timelineR = { 24, 672, W - 48, 210 };
     {
         // APPLY TO switch at the right end of the SLOT panel's title bar: [SEQUENCE | SLOT | reset]
@@ -800,10 +815,10 @@ Crimson8Editor::Hit Crimson8Editor::hitTest (juce::Point<int> p) const
     if (presetPrevR.contains (p)) return { HitKind::PresetPrev, 0, 0 };
     if (presetNextR.contains (p)) return { HitKind::PresetNext, 0, 0 };
     if (presetNameR.contains (p)) return { HitKind::PresetMenu, 0, 0 };
-    if (infoR.contains (p)) return { HitKind::DropInfo, 0, 0 };
+    if (infoR.contains (p) && ! fileMode) return { HitKind::DropInfo, 0, 0 };
     if (levelModeR.contains (p)) return { HitKind::LevelMode, 0, 0 };
     for (int i = 0; i < 2; ++i) if (faderR[i].expanded (14, 8).contains (p)) return { HitKind::Fader, i, 0 };
-    if (dragR.contains (p)) return { HitKind::DragMidi, 0, 0 };
+    if (dragR.contains (p)) return fileMode ? Hit { HitKind::SeqFile, 3, 0 } : Hit { HitKind::DragMidi, 0, 0 };
     for (int i = 0; i < 3; ++i) if (seqBtnR[i].contains (p)) return { HitKind::SeqFile, i, 0 };
     for (int i = 0; i < 12; ++i) if (rootRects[(size_t) i].contains (p)) return { HitKind::Root, i, 0 };
     for (int i = 0; i < (int) chordRects.size(); ++i) if (chordRects[(size_t) i].contains (p)) return { HitKind::Chord, i, 0 };
@@ -822,6 +837,9 @@ Crimson8Editor::Hit Crimson8Editor::hitTest (juce::Point<int> p) const
         }
     }
     for (int i = 0; i < (int) buttons.size(); ++i) if (buttons[(size_t) i].r.contains (p)) return { HitKind::Button, i, 0 };
+   #if NR_SYNTH
+    for (int i = 0; i < 2; ++i) if (keyModeR[i].contains (p)) return { HitKind::KeyMode, i, 0 };
+   #endif
     for (int i = (int) keys.size() - 1; i >= 0; --i) if (keys[(size_t) i].r.contains (p)) return { HitKind::Key, keyboardLowNote() + keys[(size_t) i].note, 0 };
     for (int i = 0; i < 3; ++i) if (scopeR[i].contains (p)) return { HitKind::SlotOct, i, 0 };
     if (scMenuR.contains (p)) return { HitKind::ScMenu, 0, 0 };
@@ -941,15 +959,11 @@ void Crimson8Editor::mouseDown (const juce::MouseEvent& e)
         case HitKind::SeqFile:
             if (h.a == 0) saveSequenceAs();
             else if (h.a == 1) showPresetMenu();
+            else if (h.a == 3) importMidiFrom();
             else exportMidiAs();
             break;
         case HitKind::DragMidi:
         {
-           #if JUCE_IOS
-            // no dragging files out of a plug-in on iPad: save the MIDI file instead
-            exportMidiAs();
-            break;
-           #endif
             dragFile = juce::File::getSpecialLocation (juce::File::tempDirectory)
                            .getChildFile ("NEO REDLINE").getChildFile (sequenceTitle() + ".mid");
             dragFile.getParentDirectory().createDirectory();
@@ -964,7 +978,18 @@ void Crimson8Editor::mouseDown (const juce::MouseEvent& e)
             if (h.a < (int) ctl.size()) step (ctl[(size_t) h.a].param, h.b);
             break;
         }
-        case HitKind::Key: toggleKey (h.a); break;
+        case HitKind::Key:
+           #if NR_SYNTH
+            if (keysPlay) { startTestNote (h.a); break; }
+           #endif
+            toggleKey (h.a);
+            break;
+        case HitKind::KeyMode:
+           #if NR_SYNTH
+            stopTestNote();
+            keysPlay = h.a == 0;
+           #endif
+            break;
         case HitKind::SlotOct:
             if (h.a == 0) slotScope = false;
             else if (h.a == 1) slotScope = true;
@@ -983,6 +1008,15 @@ void Crimson8Editor::mouseDown (const juce::MouseEvent& e)
 
 void Crimson8Editor::mouseDrag (const juce::MouseEvent& e)
 {
+   #if NR_SYNTH
+    if (heldTestNote >= 0)
+    {
+        // sliding across the keys plays each one in turn
+        const auto h = hitTest (e.getPosition());
+        if (h.kind == HitKind::Key && h.a != heldTestNote) startTestNote (h.a);
+        return;
+    }
+   #endif
     if (draggingFader >= 0) { setFaderFromY (draggingFader, e.getPosition().y); return; }
     if (! dragArmed || e.getDistanceFromDragStart() < 5) return;
     dragArmed = false;
@@ -994,6 +1028,9 @@ void Crimson8Editor::mouseDrag (const juce::MouseEvent& e)
 
 void Crimson8Editor::mouseUp (const juce::MouseEvent&)
 {
+   #if NR_SYNTH
+    if (heldTestNote >= 0) { stopTestNote(); repaint(); return; }
+   #endif
     if (draggingFader >= 0)
     {
         proc.params.getParameter (draggingFader == 0 ? "mix" : "level")->endChangeGesture();
@@ -1049,7 +1086,7 @@ void Crimson8Editor::clickTake()
     juce::PopupMenu menu;
     menu.setLookAndFeel (menuLook.get());
    #if JUCE_MAC
-    menu.addItem (1, "Place take on selected Logic track", ! proc.uiHostPlaying.load());
+    if (! fileMode) menu.addItem (1, "Place take on selected Logic track", ! proc.uiHostPlaying.load());
    #endif
     menu.addItem (2, "Save take as MIDI file...");
     menu.addItem (3, "Arm new take (replace this take)", ! proc.uiHostPlaying.load());
@@ -1202,8 +1239,30 @@ void Crimson8Editor::toggleKey (int note)
 
 void Crimson8Editor::drawKeyboard (juce::Graphics& g, const c8::Cell& cell)
 {
+   #if NR_SYNTH
+    sectionHeader (g, keyboardR.withHeight (26), "KEYBOARD", juce::String::fromUTF8 ("鍵盤"), "");
+    {
+        g.setColour (kGrey);
+        g.setFont (mono (9.f));
+        g.drawText (keysPlay ? "CLICK AND HOLD A KEY TO HEAR THE SOUND  //  THE CHORDS ARE NOT CHANGED"
+                             : "LIT = IN CHORD  //  CLICK TO ADD OR REMOVE NOTES  //  RING = ADDED  //  X = REMOVED",
+                    keyModeR[0].withX (keyboardR.getX() + 230).withRight (keyModeR[0].getX() - 10), juce::Justification::centredRight);
+        const char* lbl[] = { "PLAY", "EDIT NOTES" };
+        for (int i = 0; i < 2; ++i)
+        {
+            const bool on = (i == 0) == keysPlay;
+            const bool hov = hover.kind == HitKind::KeyMode && hover.a == i;
+            g.setColour (on ? kRed : (hov ? kPanel2.brighter (0.25f) : kPanel2));
+            g.fillRect (keyModeR[i].toFloat());
+            g.setColour (on ? kBg : kInk);
+            g.setFont (latin (11.f).withExtraKerningFactor (0.1f));
+            g.drawText (lbl[i], keyModeR[i], juce::Justification::centred);
+        }
+    }
+   #else
     sectionHeader (g, keyboardR.withHeight (26), "KEYBOARD", juce::String::fromUTF8 ("鍵盤"),
                    "LIT = IN CHORD  //  CLICK TO ADD OR REMOVE NOTES  //  RING = ADDED  //  X = REMOVED");
+   #endif
     const auto s = proc.currentSettings();
     const auto notes = cell.notes (s);
     const int low = keyboardLowNote();
@@ -1224,6 +1283,9 @@ void Crimson8Editor::drawKeyboard (juce::Graphics& g, const c8::Cell& cell)
             juce::Colour fill = k.black ? juce::Colour (0xff151517) : kInk.withAlpha (0.92f);
             if (hov) fill = k.black ? juce::Colour (0xff3a3a40) : kInk.darker (0.15f);
             if (on) fill = n == base ? kRedHot : kRed;
+           #if NR_SYNTH
+            if (n == heldTestNote) fill = juce::Colour (0xfff6c4cd);   // the key being played
+           #endif
             g.setColour (fill);
             g.fillRect (r);
             g.setColour (kBg);
@@ -1494,6 +1556,23 @@ void Crimson8Editor::loadSequenceFrom()
                           });
 }
 
+void Crimson8Editor::importMidiFrom()
+{
+    chooser = std::make_unique<juce::FileChooser> ("Import a MIDI file as a chord sequence", userFolder ("MIDI"), "*.mid;*.midi");
+    juce::Component::SafePointer<Crimson8Editor> safe (this);
+    chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                          [safe] (const juce::FileChooser& fc)
+                          {
+                              if (safe == nullptr) return;
+                              const auto f = fc.getResult();
+                              if (! f.existsAsFile()) return;
+                              juce::String msg;
+                              if (safe->proc.importMidi (f, msg)) { safe->wake(); safe->selected = 0; }
+                              safe->say (msg);
+                              safe->repaint();
+                          });
+}
+
 void Crimson8Editor::exportMidiAs()
 {
     chooser = std::make_unique<juce::FileChooser> ("Export sequence as MIDI",
@@ -1535,6 +1614,19 @@ void Crimson8Editor::drawSequenceTools (juce::Graphics& g)
         g.setColour (kInk);
         g.setFont (latin (12.f).withExtraKerningFactor (0.1f));
         g.drawText (lbl[i], br, juce::Justification::centred);
+    }
+
+    if (fileMode)
+    {
+        // IMPORT .MID, in the place of the drop handle
+        auto br = dragR.toFloat();
+        const bool ih = hover.kind == HitKind::SeqFile && hover.a == 3;
+        g.setColour (ih ? kRedHot : kRed);
+        g.fillRect (br);
+        g.setColour (kBg);
+        g.setFont (latin (12.f).withExtraKerningFactor (0.1f));
+        g.drawText ("IMPORT .MID", br, juce::Justification::centred);
+        return;
     }
 
     // drag handle: solid crimson with a grip and an arrow
@@ -2388,8 +2480,25 @@ void Crimson8Editor::drawOutput (juce::Graphics& g)
 
 
 #if NR_SYNTH
+void Crimson8Editor::startTestNote (int note)
+{
+    stopTestNote();
+    proc.testKey (note, true);
+    heldTestNote = note;
+    repaint();
+}
+
+void Crimson8Editor::stopTestNote()
+{
+    if (heldTestNote < 0) return;
+    proc.testKey (heldTestNote, false);
+    heldTestNote = -1;
+}
+
 void Crimson8Editor::showSynthPage (bool on)
 {
+    stopTestNote();
+    keysPlay = on;   // the SYNTH page's keyboard tries the sound; the sequencer page's picks chord notes
     page = on ? 1 : 0;
     synthPanel->setVisible (on);
     repaint();

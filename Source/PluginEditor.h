@@ -28,11 +28,12 @@ public:
     // for headless snapshot tests
     void selectCell (int c) { selected = c; proc.selectedCell.store (c); repaint(); }
     void setStackMode (bool b) { stackMode = b; repaint(); }
+    void setFileMode (bool b) { fileMode = b; repaint(); }
 
 private:
     void timerCallback() override;
 
-    enum class HitKind { None, Root, Chord, Cell, Division, Button, Step, Key, SlotOct, PlaySeq, Take, Tab, ScMenu, ScStep, SeqFile, DragMidi, PresetPrev, PresetNext, PresetMenu, Lamp, Transition, DropInfo, Fader, LevelMode };
+    enum class HitKind { None, Root, Chord, Cell, Division, Button, Step, Key, SlotOct, PlaySeq, Take, Tab, ScMenu, ScStep, SeqFile, DragMidi, PresetPrev, PresetNext, PresetMenu, Lamp, Transition, DropInfo, Fader, LevelMode, KeyMode };
     struct Hit { HitKind kind = HitKind::None; int a = 0; int b = 0; };
     Hit hitTest (juce::Point<int>) const;
 
@@ -118,6 +119,7 @@ private:
     void saveSequenceAs();
     void loadSequenceFrom();
     void exportMidiAs();
+    void importMidiFrom();
     void clickTake();
     void armTake();
     void saveTakeAs();
@@ -144,6 +146,16 @@ private:
     c8::Cell clip;
     bool hasClip = false;
     Hit hover;
+    // The standalone app and the iPad version have no Logic timeline to drop onto, so DROP MIDI becomes IMPORT .MID.
+    bool fileMode = false;
+   #if NR_SYNTH
+    // On the SYNTH page the keyboard is a test keyboard (PLAY); EDIT NOTES makes it pick the chord's notes again.
+    bool keysPlay = false;
+    int heldTestNote = -1;
+    juce::Rectangle<int> keyModeR[2];
+    void startTestNote (int note);
+    void stopTestNote();
+   #endif
 
     // layout
     juce::Rectangle<int> playSeqR, takeR, headerR, rootsR, chordsR, readoutR, timelineR, keyboardR, slotOctR, octDownR, octUpR;

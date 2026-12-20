@@ -207,6 +207,22 @@ static bool checkSynth()
         if (! (peak > 0.05f)) fail ("sequence preview makes no sound");
     }
 
+    // 2b. the test keyboard plays the synth while a key is held, and goes quiet after the release
+    {
+        Crimson8Processor proc;
+        proc.prepareToPlay (48000.0, 512);
+        proc.applySynthPreset (0);
+        juce::AudioBuffer<float> audio (2, 512);
+        proc.testKey (60, true);
+        float held = 0.f;
+        for (int b = 0; b < 20; ++b) { juce::MidiBuffer midi; proc.processBlock (audio, midi); held = std::max (held, peakOf (audio)); }
+        if (! (held > 0.05f)) fail ("a test key makes no sound");
+        proc.testKey (60, false);
+        float tail = 1.f;
+        for (int b = 0; b < 400; ++b) { juce::MidiBuffer midi; proc.processBlock (audio, midi); tail = peakOf (audio); }
+        if (! (tail < 0.01f)) fail ("a released test key keeps sounding");
+    }
+
     // 3. a sound survives save and load, and demo sequences leave it alone
     {
         Crimson8Processor a;
@@ -330,6 +346,9 @@ int main (int argc, char** argv)
     e->setStackMode (true);
     setParam ("scMode", 1.f); setParam ("scRate", 4.f); setParam ("scGate", 35.f);   // Gate, 1/8, 35%
     save (*e, out + "/redline_playing.png");
+    e->setFileMode (true);
+    save (*e, out + "/redline_filemode.png");
+    e->setFileMode (false);
     setParam ("scMode", 7.f); setParam ("scRate", 7.f); setParam ("scGate", 60.f); setParam ("arpOct", 2.f);   // Arp Up/Down, 1/16, 60 %, 2 octaves
     save (*e, out + "/redline_arp.png");
     setParam ("scMode", 1.f); setParam ("scRate", 4.f); setParam ("scGate", 35.f);
@@ -337,6 +356,26 @@ int main (int argc, char** argv)
     std::printf ("midi export %s\n", proc.exportMidi (juce::File (out + "/redline_export.mid")) ? "ok" : "FAILED");
     setParam ("scMode", 0.f);
     proc.exportMidi (juce::File (out + "/redline_export_plain.mid"));
+    {
+        // import what was just exported: the chords must come back as the same notes
+        const auto before = proc.getPattern();
+        const auto settings = proc.currentSettings();
+        juce::String msg;
+        const bool ok = proc.importMidi (juce::File (out + "/redline_export_plain.mid"), msg);
+        const auto after = proc.getPattern();
+        int compared = 0, differ = 0;
+        for (int c = 0; c < c8::kCells; ++c)
+        {
+            if (c / 4 >= before.numMeasures || before.cells[c].isRest()) continue;
+            const int next = before.cellFor (((c / 4) + ((c % 4) + 1 > 3 ? 1 : 0)) % before.numMeasures, 0);
+            if (before.cells[c].trType != 0 || before.cells[next].trType != 0) continue;   // transitions add or move notes near the change
+            ++compared;
+            if (before.cells[c].notes (settings) != after.cells[c].notes (settings)) { ++differ; std::printf ("  import: slot %d differs\n", c); }
+        }
+        std::printf ("midi import %s  (%s)  slots compared %d  differing %d\n", ok ? "ok" : "FAILED", msg.toRawUTF8(), compared, differ);
+        if (! ok || compared == 0 || differ != 0) return 1;
+        proc.setPattern (before);
+    }
     juce::File seqFile (out + "/redline.nrseq");
     const bool saved = proc.saveSequence (seqFile);
     auto pat = proc.getPattern(); pat.cells[0] = {}; proc.setPattern (pat);          // change something...
@@ -414,6 +453,29 @@ int main (int argc, char** argv)
         if (auto* prm = proc.params.getParameter ("s_res")) prm->setValueNotifyingHost (prm->convertTo0to1 (0.6f));
         save (*e, out + "/redline_synth_edited.png");
         e->showSynthPage (false);
+    }
+    {
+        // the SYNTH page's keyboard is for trying the sound: a click must not change the chord; EDIT NOTES makes it edit again
+        auto cellOf = [&] { const auto c = proc.getPattern().cells[0]; return std::array<uint64_t, 4> { (uint64_t) c.root + 1, c.mask, c.addMask, c.remMask }; };
+        auto click = [&] (juce::Point<float> at)
+        {
+            auto ev = [&] { return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), at, juce::ModifierKeys::leftButtonModifier, 1.f, 0.f, 0.f, 0.f, 0.f,
+                                                      e, e, juce::Time::getCurrentTime(), at, juce::Time::getCurrentTime(), 1, false); };
+            e->mouseDown (ev()); e->mouseUp (ev());
+        };
+        proc.applySynthPreset (0);
+        e->selectCell (0);
+        auto before = proc.getPattern();
+        e->showSynthPage (true);
+        const auto c0 = cellOf();
+        click ({ 430.f, 640.f });
+        if (cellOf() != c0) { std::fputs ("keyboard test FAILED: a key click on the SYNTH page changed the chord\n", stderr); return 1; }
+        click ({ 1208.f, 547.f });   // EDIT NOTES
+        click ({ 430.f, 640.f });
+        if (cellOf() == c0) { std::fputs ("keyboard test FAILED: EDIT NOTES did not make the keys edit the chord\n", stderr); return 1; }
+        proc.setPattern (before);
+        e->showSynthPage (false);
+        std::puts ("test keyboard test passed");
     }
    #endif
     {

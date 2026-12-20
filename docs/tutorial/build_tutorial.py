@@ -200,7 +200,7 @@ pages.append(page(3, "QUICK START", "クイックスタート", f"""
       <li><b>Play.</b> Press Play in Logic. The sequence follows Logic's tempo and loops over your <b>LENGTH</b>. (Or press <span class="kbd">SPACE</span> in the plug-in window to hear it without starting Logic.)</li>
       <li><b>Choose a sound.</b> Click the <b>SYNTH</b> tab at the top, then use <b>◀ ▶</b> to step through the 36 sounds, or click the name for the list.</li>
       <li><b>Make it move.</b> Back on <b>SEQUENCER</b>, open the dropdown under the chord grid and try an <b>ARP</b> mode.</li>
-      <li><b>Put it on the timeline.</b> Drag the <b>DROP MIDI</b> handle onto a track, or use <b>REC TAKE</b> (page 14).</li>
+      <li><b>Put it on the timeline.</b> Drag the <b>DROP MIDI</b> handle onto a track, or use <b>REC TAKE</b> (page 14). In the standalone app, use <b>EXPORT .MID</b> and bring the file into your DAW.</li>
     </ol>
   </div>
   <div style="flex:.95">
@@ -223,9 +223,9 @@ legend4 = [
     "<b>SIDECHAIN + ARP</b>: Gate, Pump, Trigger and the arpeggiator.",
     "<b>SLOT</b>: the chord you're editing, plus octave, velocity, voicing and inversion.",
     "<b>OUTPUT</b>: MIX, LEVEL and MIDI channel.",
-    "<b>KEYBOARD</b>: shows the chord. Click keys to add or remove notes.",
+    "<b>KEYBOARD</b>: shows the chord. Click keys to add or remove notes. On the SYNTH page it plays the sound instead (<b>PLAY | EDIT NOTES</b>).",
     "<b>SEQUENCE timeline</b>: up to 8 bars. Click a slot to edit it. The diamonds are transitions.",
-    "<b>SAVE · LOAD · EXPORT .MID · DROP MIDI</b>: keep it, or put it on the timeline.",
+    "<b>SAVE · LOAD · EXPORT .MID · DROP MIDI</b>: keep it, or put it on the timeline. In the standalone app DROP MIDI is <b>IMPORT .MID</b>.",
 ]
 pages.append(page(4, "THE WINDOW", "画面", f"""
 <div class="cols">
@@ -251,7 +251,7 @@ pages.append(page(5, "BUILDING A PROGRESSION", "和音を作る", f"""
     <ul>
       <li><b>Click a slot</b> in the SEQUENCE timeline, then a <b>ROOT</b> and a <b>chord</b>. Slots start empty (a rest).</li>
       <li><b>Stack</b> chord types on one root: hold <span class="kbd">SHIFT</span> while clicking, or turn on <b>STACK</b>. Example: C maj + sus4.</li>
-      <li><b>Edit notes</b> on the KEYBOARD: click a key to add a note (a ring), click a lit key to remove it (an ✕). Edits follow the root if you change it. In an empty slot, the first key you click becomes the root.</li>
+      <li><b>Edit notes</b> on the KEYBOARD (on the SYNTH page, first switch the keyboard to <b>EDIT NOTES</b>): click a key to add a note (a ring), click a lit key to remove it (an ✕). Edits follow the root if you change it. In an empty slot, the first key you click becomes the root.</li>
       <li><b>CLEAR</b> or <b>right-click</b> a slot to empty it. <b>COPY</b> and <b>PASTE</b> move a chord to another slot.</li>
     </ul>
     <h3>BARS AND LENGTH</h3>
@@ -331,7 +331,8 @@ pages.append(page(7, "THE SYNTH PAGE", "音色", f"""
   <ul><li><b>Drag a knob</b> up or down. <b>Double-click</b> it to reset it to its default. The value shows under the knob.</li>
   <li>Click a <b>waveform</b> or <b>CHORUS</b> button to switch it on or off. <b>RANGE</b> and <b>PWM SOURCE</b> pick one of three.</li></ul></div>
   <div><h3>GOOD TO KNOW</h3>
-  <ul><li>The synth has <b>16 voices</b>, so big chords with long releases are fine.</li>
+  <ul><li>The <b>KEYBOARD</b> under the synth is a <b>test keyboard</b>: <b>click and hold</b> a key to hear the sound, and slide across the keys to play a run. It never changes your chords. Press <b>EDIT NOTES</b> (top right of the keyboard) to pick the chord's notes with it instead; <b>PLAY</b> switches back. Going back to the SEQUENCER tab switches to EDIT NOTES.</li>
+  <li>The synth has <b>16 voices</b>, so big chords with long releases are fine.</li>
   <li>It answers <b>velocity</b>, <b>pitch bend</b>, the <b>mod wheel</b> (vibrato), the <b>sustain pedal</b>, and <b>CC7 / CC11</b> as volume and expression.</li></ul></div>
 </div>
 <h3 style="margin-top:14px">THREE THINGS TO TRY</h3>
@@ -560,6 +561,11 @@ pages.append(page(14, "ON THE TIMELINE", "書き出し", f"""
       <li>The region includes your chords, key edits, slot settings, transitions and arpeggio. <b>EXPORT .MID</b> saves the same thing as a file.</li>
       <li>After a drop, the status box shows <span class="chip">ON TIMELINE</span>: the plug-in stays quiet while Logic plays, so the region isn't doubled. <b>Click it</b>, or edit anything, to wake the plug-in. Delete the old region first.</li>
     </ul>
+    <h3>IN THE STANDALONE APP: IMPORT AND EXPORT</h3>
+    <ul>
+      <li>There is no Logic timeline to drop onto, so <b>DROP MIDI</b> is replaced by <b>IMPORT .MID</b> (the same on iPad). <b>EXPORT .MID</b> saves the sequence as a MIDI file to bring into any DAW.</li>
+      <li><b>IMPORT .MID</b> reads a MIDI file as a chord sequence and <b>replaces</b> the current one. Notes played together become a chord (a plain chord is recognised by name; other notes are kept exactly as <b>custom</b> notes). An arpeggio or a run inside a bar becomes one chord. Up to <b>8 bars</b>, read as 4/4; drums (channel 10) are skipped. Transitions and settings are not part of a MIDI file, so they start fresh.</li>
+    </ul>
     <h3>REC TAKE</h3>
     <p>Captures what the plug-in <b>actually plays</b>, including changes you make while it runs. This works without Logic's own recording setup.</p>
     <ol>
@@ -573,6 +579,9 @@ pages.append(page(14, "ON THE TIMELINE", "書き出し", f"""
     <div style="height:6px"></div>
     {fig("main.png", 380, [(1117, 684)], crop=(840, 666, 420, 40), start=2)}
     <div style="margin-top:8px">{legend(["<b>REC TAKE</b> button and the status box beside it", "<b>SAVE · LOAD · EXPORT .MID · DROP MIDI</b>"])}</div>
+    <div style="height:8px"></div>
+    {fig("filemode.png", 380, [(1243, 684)], crop=(840, 666, 420, 40), start=3)}
+    <p class="muted mono" style="font-size:9.5px;margin-top:4px;letter-spacing:.06em">3 · IN THE STANDALONE APP, IMPORT .MID TAKES THE PLACE OF DROP MIDI</p>
     {note("ONE-CLICK PLACEMENT", "The Helper app is built by <code>build.command</code> from the source folder; it isn't part of the installer. Dragging DROP MIDI and saving a take as a file always work.")}
     {note("IN LOGIC", "If the plug-in window doesn't change when you select another track, turn on Logic's <b>Link</b> button in the plug-in window header (Control-click it and choose <b>Multi</b>).")}
   </div>
@@ -591,12 +600,14 @@ pages.append(page(15, "REFERENCE", "早見表", """
       <tr><td>RIGHT-CLICK a SLOT value</td><td>Follow the sequence again</td></tr>
       <tr><td>DOUBLE-CLICK a knob or fader</td><td>Reset to the default</td></tr>
       <tr><td>DOUBLE-CLICK a diamond</td><td>Open the transition</td></tr>
+      <tr><td>CLICK a key (SYNTH page)</td><td>Hear the sound (PLAY). In EDIT NOTES it adds or removes a note instead</td></tr>
       <tr><td>ESC</td><td>Close a popup</td></tr>
     </table>
     <h3>SAVING</h3>
     <ul>
       <li><b>SAVE</b> writes a <code>.nrseq</code> sequence (default folder <code>~/Music/NEO REDLINE/Sequences</code>). <b>LOAD</b> opens one, or a built-in demo.</li>
       <li>In REDLINE SYNTH a saved sequence also carries the sound it was saved with. Loading a sequence file made without a sound leaves your current sound alone.</li>
+      <li><b>EXPORT .MID</b> writes the sequence as a MIDI file; in the standalone app <b>IMPORT .MID</b> reads one back in.</li>
       <li>Everything is also stored in the Logic project.</li>
     </ul>
   </div>
