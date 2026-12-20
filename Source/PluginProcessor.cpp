@@ -1,5 +1,6 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include "IosEditorHost.h"
 #include <limits>
 #if NR_SYNTH
  #include "SynthPresets.h"
@@ -643,6 +644,13 @@ bool Crimson8Processor::exportMidi (const juce::File& f, int loops) const
     return mf.writeTo (os, 1);
 }
 
-juce::AudioProcessorEditor* Crimson8Processor::createEditor() { return new Crimson8Editor (*this); }
+juce::AudioProcessorEditor* Crimson8Processor::createEditor()
+{
+   #if JUCE_IOS
+    return new IosEditorHost (*this);
+   #else
+    return new Crimson8Editor (*this);
+   #endif
+}
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new Crimson8Processor(); }

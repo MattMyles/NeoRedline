@@ -12,3 +12,4 @@ helper/last-*
 helper/axprobe*
 helper/getcrash.command
 docs/tutorial/tutorial.html
+build-ipad/

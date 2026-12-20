@@ -58,6 +58,8 @@ The new build was confirmed installed, but Matt's same-track recording test did 
 
 Matt then asked for the standalone macOS app to install into an Applications folder called Fisher Dynamics, together with the instructions, and for an app icon. The installer now unpacks a Fisher Dynamics folder holding REDLINE SYNTH.app and the PDF. The icon and the 15-page PDF were made from source files in `assets/` and `docs/tutorial/`. Finding on the way: `set(CMAKE_OSX_ARCHITECTURES ... CACHE)` in `CMakeLists.txt` never took effect, so default builds were for one architecture; the universal app was built with the flag passed explicitly, and CI now does the same.
 
+Matt then asked for an AUv3 for Logic Pro for iPad. Apple's guide lists third-party Audio Unit Extensions under Audio FX and Instrument, not MIDI FX, so only REDLINE SYNTH was built for iPad. Building needed Xcode's iOS platform (an 8.5 GB download), Matt's Apple Developer team, and his iPad registered for development.
+
 NEO now records its own live MIDI with REC TAKE, following host playback instead of relying on Logic's recording flag. A finished take can be placed through the existing helper or saved as a MIDI file. Standby is explicit after placement rather than assumed from a host stop.
 
 ## Key decisions

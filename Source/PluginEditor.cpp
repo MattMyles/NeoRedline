@@ -945,6 +945,11 @@ void Crimson8Editor::mouseDown (const juce::MouseEvent& e)
             break;
         case HitKind::DragMidi:
         {
+           #if JUCE_IOS
+            // no dragging files out of a plug-in on iPad: save the MIDI file instead
+            exportMidiAs();
+            break;
+           #endif
             dragFile = juce::File::getSpecialLocation (juce::File::tempDirectory)
                            .getChildFile ("NEO REDLINE").getChildFile (sequenceTitle() + ".mid");
             dragFile.getParentDirectory().createDirectory();

@@ -32,6 +32,7 @@ Instructions for AI coding agents (OpenCode, Claude Code, Cursor, Codex and othe
 | `build-dev.command` | Mac: separate "NEO // REDLINE DEV" plugin with on-screen diagnostics, no password |
 | `presets/` | Demo sequences as `.nrseq` files |
 | `docs/` | `STATUS.md` (start here), `ARCHITECTURE.md`, `ROADMAP.md`, `HISTORY.md`, screenshots, and `REDLINE SYNTH Instructions.pdf` (built by `docs/tutorial/build_tutorial.py` with headless Chrome; rebuild it when the UI changes) |
+| `scripts/build_ipad.sh`, `Source/IosEditorHost.h` | REDLINE SYNTH for iPad (AUv3): signed Xcode build and install; the host that scales the 1280x900 editor to the size Logic gives it |
 | `assets/` | App icon: `AppIcon.svg` is the source, `AppIcon-1024.png` is rendered from it with headless Chrome and used by the standalone app |
 | `.github/workflows/build.yml` | CI: macOS/Windows/Linux, tests, `auval`, installer; attaches assets to GitHub releases |
 
