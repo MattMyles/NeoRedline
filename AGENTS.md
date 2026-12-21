@@ -15,13 +15,14 @@ Instructions for AI coding agents (OpenCode, Claude Code, Cursor, Codex and othe
 | Path | What |
 |---|---|
 | `Source/ChordTable.h` | 52 chord types, note naming (Logic octaves, C3 = 60), `chordNotes()` |
-| `Source/SeqEngine.h` | JUCE-free engine: `Cell`, `Pattern`, `SharedPattern`, `Settings`, `Engine`, sidechain, transitions |
+| `Source/SeqEngine.h` | JUCE-free engine: `Cell`, `Pattern`, `SharedPattern`, `Settings`, `Engine`, `LayeredEngine` (the four layers), sidechain, transitions |
 | `Source/FactoryPresets.h` | Built-in demo sequences (XML strings) |
 | `Source/PluginProcessor.*` | Parameters, playhead, MIDI in/out, state, `.nrseq` save/load, MIDI rendering |
 | `Source/PluginEditor.*` | The whole UI: one custom-painted 1280×900 component, popups via `CallOutBox` |
 | `Source/SynthEngine.h`, `Source/SynthPresets.h` | REDLINE SYNTH: JUCE-free synthesizer, its parameter table (`s_` ids) and the 36 factory sounds |
 | `Source/SynthPanel.*`, `Source/UiStyle.h` | The SYNTH page (only built when `NR_SYNTH=1`); palette, fonts and helpers shared with the editor |
 | `Source/LiveTake.h` | REC TAKE capture buffer |
+| `Source/AudioExport.h`, `Source/Mp3Encoder.h`, `third_party/lame/` | REDLINE SYNTH's EXPORT .MP3: offline render through the synth, and the bundled LAME 3.100 encoder (LGPL) |
 | `tests/engine_test.cpp` | Engine, live-take and synthesizer unit tests; must stay green |
 | `tools/RenderPresets.cpp` | `RedlineSynthRender`: writes a WAV preview of each synth sound and prints measurements |
 | `tools/Snapshot.cpp` | Headless renderer of the UI to PNG, including popups (`-DC8_SNAPSHOT=ON`) |
@@ -64,6 +65,7 @@ The helper is built with `helper/build-helper.command`, which `build.command` al
 - Keep `SeqEngine.h` and `ChordTable.h` free of JUCE, and cover every engine change with tests in `tests/engine_test.cpp`.
 - The audio thread never locks or allocates on the hot path. UI ↔ audio goes through atomics (`SharedPattern`, the `ui*` fields).
 - REDLINE SYNTH is a second plugin built from the same files (`NR_SYNTH=1`). Keep NEO // REDLINE's behavior unchanged. New synth parameters go in `paramTable()` in `SynthEngine.h`, with an `s_` id; the SYNTH page and presets reference them by enum, and the table drives the host parameters. Never let loading a sequence overwrite the sound (see `applyState`). Append new factory sounds to the END of `presets()` (a project remembers its sound by list position), and level-match them like the others (peak 0.5 on their own test phrase in `RedlineSynthRender`). Factory sounds are measured with `RedlineSynthRender`; don't claim a sound "sounds like" its style, because nobody has listened until Matt says so.
+- There are four layers, each its own `Pattern` and `SharedPattern` (`layerData[]`). The editor's `getPattern()` / `setPattern()` act on the active layer; anything that plays or renders the sequence (processBlock, `renderMidi`, the MP3 render) must go through `LayeredEngine` with every layer, not a single `Engine`.
 - New per-slot data needs four changes: the `Cell` field, the `SharedPattern` atomic (read and write), state save/load in `PluginProcessor.cpp` (the `C` child attributes), and a test.
 - Write Japanese UI strings with `juce::String::fromUTF8(...)`. Don't use compiler builtins such as `__builtin_popcountll`, because Windows breaks; use `c8::popcount64`.
 - Palette: `kRed 0xffd9506a`, `kRedHot 0xffe87a8e`, `kRedDim 0xff4a1a24`, `kBg 0xff09090b`, `kInk 0xfff2ede3`. Fonts: `latin()`, `jp()` and `mono()` helpers in `UiStyle.h`.

@@ -12,6 +12,8 @@
 #include <atomic>
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
+#include <cstring>
 #include <utility>
 #include <vector>
 
@@ -19,6 +21,27 @@ namespace c8
 {
 constexpr int kMaxMeasures = 8;
 constexpr int kCells = kMaxMeasures * 4;
+constexpr int kLayers = 4;   // chord layers that play together, each with its own Pattern
+
+// transitions between slots; a change from one slot to the next can carry several of these at once
+enum TrType { TrCut = 0, TrGlitch, TrSlide, TrFade, TrStrum, TrTapeStop, TrNumTypes };
+inline const char* trName (int t)
+{
+    static const char* n[] = { "CUT", "GLITCH", "SLIDE", "FADE", "STRUM", "TAPE STOP" };
+    return n[std::max (0, std::min (TrNumTypes - 1, t))];
+}
+constexpr int kSlideAuto = -1000;   // TrSet::d: glide to the next chord's root
+
+// the settings of one transition effect
+struct TrSet
+{
+    int len = 4;           // length in 16th notes (1..16), before the boundary (fade also after it)
+    int a = -1;            // type setting A (-1 = that type's default)
+    int b = -1;            // type setting B
+    int c = -1;            // curve (TrCurve) of SLIDE, TAPE STOP and FADE; -1 = that type's default
+    int d = kSlideAuto;    // SLIDE: semitones to travel; kSlideAuto = glide to the next chord's root
+    bool operator== (const TrSet& o) const { return len == o.len && a == o.a && b == o.b && c == o.c && d == o.d; }
+};
 
 struct Cell
 {
@@ -30,16 +53,25 @@ struct Cell
     int vel = 0;           // per-slot velocity, 1..127; 0 = follow the sequence
     int voicing = -1;      // per-slot voicing; -1 = follow the sequence
     int inversion = -1;    // per-slot inversion; -1 = follow the sequence
-    // transition INTO this slot (from the slot before it; for the first slot, from the end of the loop)
-    int trType = 0;        // TrCut, TrGlitch, TrSlide, TrFade, TrStrum, TrTapeStop
-    int trLen = 4;         // length in 16th notes (1..16), before the boundary (fade also after it)
-    int trA = -1;          // type setting A (-1 = that type's default)
-    int trB = -1;          // type setting B
-    int trC = -1;          // curve (TrCurve) of SLIDE, TAPE STOP and FADE; -1 = that type's default
-    int trD = -1000;       // SLIDE: semitones to travel; kSlideAuto (-1000) = glide to the next chord's root
+    // the transitions INTO this slot (from the slot before it; for the first slot, from the end of the loop). Any number of
+    // effects can be on at once: bit t of trMask says whether TrGlitch, TrSlide, TrFade, TrStrum or TrTapeStop (t) is on,
+    // and tr[t] holds that effect's settings. No bits set = a plain cut.
+    int trMask = 0;
+    TrSet tr[TrNumTypes];
+    bool hasTr (int type) const { return type > 0 && type < TrNumTypes && ((trMask >> type) & 1) != 0; }
+    bool hasAnyTr() const { return trMask != 0; }
+    int numTr() const { int n = 0; for (int t = 1; t < TrNumTypes; ++t) n += hasTr (t) ? 1 : 0; return n; }
+    void addTr (int type) { if (type > 0 && type < TrNumTypes) { trMask |= 1 << type; tr[type] = TrSet(); } }
+    void removeTr (int type) { if (type > 0 && type < TrNumTypes) { trMask &= ~(1 << type); tr[type] = TrSet(); } }
+    void clearTr() { trMask = 0; for (auto& t : tr) t = TrSet(); }
+    void setOnlyTr (int type) { clearTr(); addTr (type); }
+    // this slot's own sidechain choice; -1 = follow the layer. scMode is the sidechain menu index: 0 Off, 1 Gate, 5..8 Arp up / down / up-down / random
+    // (Pump and Trigger belong to the whole layer). scRate is an index into scRates(), scGate a percentage, scArpOct 1..3.
+    int scMode = -1, scRate = -1, scGate = -1, scArpOct = -1;
     bool isRest() const { return root < 0 || (mask == 0 && addMask == 0); }
-    bool hasOverrides() const { return octShift != 0 || vel > 0 || voicing >= 0 || inversion >= 0; }
-    void clearOverrides() { octShift = 0; vel = 0; voicing = -1; inversion = -1; }
+    bool hasScOverride() const { return scMode >= 0 || scRate >= 0 || scGate >= 0 || scArpOct >= 0; }
+    bool hasOverrides() const { return octShift != 0 || vel > 0 || voicing >= 0 || inversion >= 0 || hasScOverride(); }
+    void clearOverrides() { octShift = 0; vel = 0; voicing = -1; inversion = -1; scMode = scRate = scGate = scArpOct = -1; }
     std::vector<int> notes (const struct Settings& s) const;
     int velocity (const struct Settings& s) const;
 };
@@ -51,6 +83,13 @@ struct Pattern
     Cell cells[kCells];
 
     static int quarterStep (int division) { return 4 / division; } // 1->4, 2->2, 4->1
+
+    // no slot in the loop holds a chord
+    bool isBlank() const
+    {
+        for (const auto& c : cells) if (! c.isRest()) return false;
+        return true;
+    }
 
     // which cell a (measure, quarter) position plays
     int cellFor (int measure, int quarter) const
@@ -84,11 +123,18 @@ struct SharedPattern
     std::atomic<int> vel[kCells];
     std::atomic<int> voicing[kCells];
     std::atomic<int> inversion[kCells];
-    std::atomic<int> trType[kCells], trLen[kCells], trA[kCells], trB[kCells], trC[kCells], trD[kCells];
+    std::atomic<int> trMask[kCells];
+    std::atomic<int> trSet[kCells][TrNumTypes][5];   // len, a, b, c, d of each effect
+    std::atomic<int> scMode[kCells], scRate[kCells], scGate[kCells], scArpOct[kCells];
 
     SharedPattern()
     {
-        for (int i = 0; i < kCells; ++i) { trType[i].store (0); trLen[i].store (4); trA[i].store (-1); trB[i].store (-1); trC[i].store (-1); trD[i].store (-1000); }
+        for (int i = 0; i < kCells; ++i)
+        {
+            trMask[i].store (0);
+            for (int t = 0; t < TrNumTypes; ++t) { const TrSet d; trSet[i][t][0].store (d.len); trSet[i][t][1].store (d.a); trSet[i][t][2].store (d.b); trSet[i][t][3].store (d.c); trSet[i][t][4].store (d.d); }
+        }
+        for (int i = 0; i < kCells; ++i) { scMode[i].store (-1); scRate[i].store (-1); scGate[i].store (-1); scArpOct[i].store (-1); }
         for (auto& o : octShift) o.store (0);
         for (auto& v : vel) v.store (0);
         for (auto& v : voicing) v.store (-1);
@@ -111,8 +157,13 @@ struct SharedPattern
             p.cells[i].addMask = addMask[i].load(); p.cells[i].remMask = remMask[i].load();
             p.cells[i].octShift = octShift[i].load();
             p.cells[i].vel = vel[i].load(); p.cells[i].voicing = voicing[i].load(); p.cells[i].inversion = inversion[i].load();
-            p.cells[i].trType = trType[i].load(); p.cells[i].trLen = trLen[i].load(); p.cells[i].trA = trA[i].load(); p.cells[i].trB = trB[i].load();
-            p.cells[i].trC = trC[i].load(); p.cells[i].trD = trD[i].load();
+            p.cells[i].trMask = trMask[i].load();
+            for (int t = 0; t < TrNumTypes; ++t)
+            {
+                auto& x = p.cells[i].tr[t];
+                x.len = trSet[i][t][0].load(); x.a = trSet[i][t][1].load(); x.b = trSet[i][t][2].load(); x.c = trSet[i][t][3].load(); x.d = trSet[i][t][4].load();
+            }
+            p.cells[i].scMode = scMode[i].load(); p.cells[i].scRate = scRate[i].load(); p.cells[i].scGate = scGate[i].load(); p.cells[i].scArpOct = scArpOct[i].load();
         }
         return p;
     }
@@ -127,8 +178,13 @@ struct SharedPattern
             addMask[i].store (p.cells[i].addMask); remMask[i].store (p.cells[i].remMask);
             octShift[i].store (p.cells[i].octShift);
             vel[i].store (p.cells[i].vel); voicing[i].store (p.cells[i].voicing); inversion[i].store (p.cells[i].inversion);
-            trType[i].store (p.cells[i].trType); trLen[i].store (p.cells[i].trLen); trA[i].store (p.cells[i].trA); trB[i].store (p.cells[i].trB);
-            trC[i].store (p.cells[i].trC); trD[i].store (p.cells[i].trD);
+            trMask[i].store (p.cells[i].trMask);
+            for (int t = 0; t < TrNumTypes; ++t)
+            {
+                const auto& x = p.cells[i].tr[t];
+                trSet[i][t][0].store (x.len); trSet[i][t][1].store (x.a); trSet[i][t][2].store (x.b); trSet[i][t][3].store (x.c); trSet[i][t][4].store (x.d);
+            }
+            scMode[i].store (p.cells[i].scMode); scRate[i].store (p.cells[i].scRate); scGate[i].store (p.cells[i].scGate); scArpOct[i].store (p.cells[i].scArpOct);
         }
     }
 };
@@ -142,22 +198,17 @@ inline double mixWet (int mix) { return std::min (1.0, std::max (0.0, 2.0 * mix 
 // scale a note-on velocity; 0 means "don't send it"
 inline int scaleVelocity (int v, double f) { return f <= 0.0 ? 0 : std::max (1, std::min (127, (int) std::lround (v * f))); }
 
-// transitions between slots
-enum TrType { TrCut = 0, TrGlitch, TrSlide, TrFade, TrStrum, TrTapeStop, TrNumTypes };
-inline const char* trName (int t)
-{
-    static const char* n[] = { "CUT", "GLITCH", "SLIDE", "FADE", "STRUM", "TAPE STOP" };
-    return n[std::max (0, std::min (TrNumTypes - 1, t))];
-}
 // glitch stutter rates in quarter notes: 1/16, 1/32, 1/64, 1/16T, 1/32T
 inline double trGlitchRate (int a) { static const double r[] = { 0.25, 0.125, 0.0625, 1.0 / 6.0, 1.0 / 12.0 }; return r[std::max (0, std::min (4, a < 0 ? 1 : a))]; }
+// how much of each glitch step sounds (the rest is silence): 50 % unless set, 10 to 90 %
+inline double trGlitchGate (int b) { return b < 0 ? 0.5 : std::max (10, std::min (90, b)) / 100.0; }
+inline int trGlitchGatePct (int b) { return (int) std::lround (trGlitchGate (b) * 100.0); }
 inline const char* trGlitchRateName (int a) { static const char* r[] = { "1/16", "1/32", "1/64", "1/16T", "1/32T" }; return r[std::max (0, std::min (4, a < 0 ? 1 : a))]; }
 // pitch-bend range of the instrument (semitones); set it to match the synth
 inline int trBendRange (int a) { static const int r[] = { 2, 12, 24 }; return r[std::max (0, std::min (2, a < 0 ? 0 : a))]; }
 
 // how a glide, a dive or a fade travels from start to finish: all run 0 -> 1 and never go backwards
 enum TrCurve { CurveLinear = 0, CurveSmooth, CurveSharp, CurveEarly, CurveLate, CurveDive, CurveCount };
-constexpr int kSlideAuto = -1000;   // Cell::trD: glide to the next chord's root
 inline const char* trCurveName (int c)
 {
     static const char* n[] = { "LINEAR", "SMOOTH", "SHARP", "EARLY", "LATE", "DIVE" };
@@ -214,6 +265,21 @@ inline const std::vector<std::pair<const char*, double>>& scRates()
     return r;
 }
 
+// the settings one slot plays with: the layer's, with the slot's own Off / Gate / Arp choice, rate, gate length and octaves on top.
+// A layer in Trigger mode is never overridden (the slots are played by incoming notes), and Pump stays with the layer (it is a
+// controller for the whole channel); RATE and GATE of a slot only change how its own notes are chopped or arpeggiated.
+inline bool applySlotSidechain (Settings& s, const Cell& c)
+{
+    if (! c.hasScOverride() || s.scMode == ScTrigger) return false;
+    if (c.scMode == 0) s.scMode = ScOff;
+    else if (c.scMode == 1) s.scMode = ScGate;
+    else if (c.scMode >= 5 && c.scMode <= 8) { s.scMode = ScArp; s.arpPattern = c.scMode - 5; }
+    if (c.scRate >= 0 && c.scRate < (int) scRates().size()) s.scRate = scRates()[(size_t) c.scRate].second;
+    if (c.scGate >= 0) s.scGate = std::min (100, std::max (5, c.scGate)) / 100.0;
+    if (c.scArpOct >= 1) s.arpOctaves = std::min (3, c.scArpOct);
+    return true;
+}
+
 // pump envelope: full level, an instant dip at each grid step, then an eased swell back
 inline int pumpValue (double phase, const Settings& s)
 {
@@ -251,6 +317,7 @@ struct NoteEvent
     int channel;
     bool cc = false;  // true: a controller change (note = controller number)
     bool bend = false; // true: pitch bend, value 0..16383 in velocity (8192 = centre)
+    int layer = 0;     // which layer made the event (set by LayeredEngine)
 };
 
 // an incoming note used by the Trigger sidechain mode
@@ -284,12 +351,12 @@ public:
         if (slotLenOut) *slotLenOut = slotLen;
     }
 
-    // the transition window before the boundary at `next` (into nextCell); returns its start (or next if none)
-    static double windowStart (const Pattern& p, int nextCell, double next, double slotLen)
+    // the window of one transition effect before the boundary at `next` (into nextCell); returns its start (or next if it has none)
+    static double windowStart (const Pattern& p, int nextCell, double next, double slotLen, int type)
     {
         const auto& c = p.cells[nextCell];
-        if (c.trType == TrCut || c.trType == TrStrum) return next;
-        return next - std::min (slotLen, std::max (1, std::min (16, c.trLen)) * 0.25);
+        if (! c.hasTr (type) || type == TrStrum) return next;
+        return next - std::min (slotLen, std::max (1, std::min (16, c.tr[type].len)) * 0.25);
     }
 
     void process (const Pattern& p, const Settings& s, const Transport& t, std::vector<NoteEvent>& out)
@@ -330,11 +397,6 @@ public:
         bool jump = ! wasPlaying || std::abs (t.ppq - expectedPpq) > tol;
         if (jump) lastGridIdx = -1;
 
-        const bool gate = s.scMode == ScGate;
-        const bool arp = s.scMode == ScArp;
-        const double rate = std::max (1.0 / 64.0, s.scRate);
-        const double gateLen = std::min (1.0, std::max (0.02, s.scGate)) * rate;
-
         // strummed notes still to come from the previous block
         flushStrum (t.numSamples, s, out);
 
@@ -348,10 +410,20 @@ public:
             locate (p, ppqNow, barLen, cell, next, &slotLen);
             int nextCell; double dummy;
             locate (p, next + 1e-6, barLen, nextCell, dummy);
-            const double wStart = trigger ? next : windowStart (p, nextCell, next, slotLen);
-            const bool glitching = ! trigger && ! arp && p.cells[nextCell].trType == TrGlitch && ppqNow >= wStart - 1e-7;
+            // this slot may have its own Off / Gate / Arp (see applySlotSidechain); pump and the controllers stay with the layer
+            Settings slotCopy;
+            const Settings* sp = &s;
+            if (p.cells[cell].hasScOverride()) { slotCopy = s; if (applySlotSidechain (slotCopy, p.cells[cell])) sp = &slotCopy; }
+            const Settings& se = *sp;
+            const bool gate = se.scMode == ScGate;
+            const bool arp = se.scMode == ScArp;
+            const double rate = std::max (1.0 / 64.0, se.scRate);
+            const double gateLen = std::min (1.0, std::max (0.02, se.scGate)) * rate;
+            const bool nextGlitch = ! trigger && p.cells[nextCell].hasTr (TrGlitch);
+            const double wStart = nextGlitch ? windowStart (p, nextCell, next, slotLen, TrGlitch) : next;
+            const bool glitching = nextGlitch && ! arp && ppqNow >= wStart - 1e-7;
 
-            const uint64_t h = hashCell (p.cells[cell], s);
+            const uint64_t h = hashCell (p.cells[cell], se);
             const bool changed = jump || cell != currentCell || h != currentHash;
             double nextEvent = next;
 
@@ -375,8 +447,8 @@ public:
                 {
                     // GLITCH: inside its window, stutter on its own grid (50% gate) anchored to the window start
                     // ARP: one note per step, the steps counted from the start of the slot
-                    const double r  = glitching ? trGlitchRate (p.cells[nextCell].trA) : rate;
-                    const double gl = glitching ? r * 0.5 : gateLen;
+                    const double r  = glitching ? trGlitchRate (p.cells[nextCell].tr[TrGlitch].a) : rate;
+                    const double gl = glitching ? r * trGlitchGate (p.cells[nextCell].tr[TrGlitch].b) : gateLen;
                     const double anchor = glitching ? wStart : (arp ? next - slotLen : 0.0);
                     idx = (long long) std::floor ((ppqNow - anchor) / r);
                     double ph = (ppqNow - anchor) - (double) idx * r;
@@ -385,7 +457,7 @@ public:
                     nextEvent = std::min (next, ppqNow - ph + (open ? gl : r));
                     if (glitching) idx += 1000000000LL;     // its own step numbers, so the window start retriggers
                 }
-                if (! glitching && ! arp && p.cells[nextCell].trType == TrGlitch) nextEvent = std::min (nextEvent, wStart);
+                if (! glitching && ! arp && nextGlitch) nextEvent = std::min (nextEvent, wStart);
                 const bool newStep = (gate || glitching || arp) && idx != lastGridIdx;
                 if (changed || (open && (newStep || ! gateOpen)))
                 {
@@ -394,8 +466,8 @@ public:
                     if (open)
                     {
                         const auto& c = p.cells[cell];
-                        if (arp) playArp (samplePos, c, s, c.velocity (s), cell, h, idx, out);
-                        else if (cell != currentCell && c.trType == TrStrum)
+                        if (arp) playArp (samplePos, c, se, c.velocity (s), cell, h, idx, out);
+                        else if (cell != currentCell && c.hasTr (TrStrum))
                             strum (samplePos, t.numSamples, t.sampleRate, c, s, out);
                         else play (samplePos, c, s, c.velocity (s), out);
                     }
@@ -465,6 +537,10 @@ public:
         for (size_t i = 1; i + 1 < n; ++i) up.push_back (down[i]);   // up, then back down without repeating the ends
         return up;
     }
+
+    // The next controller / pitch-bend value is sent even if it equals the last one sent. LayeredEngine calls this
+    // after it has put those controllers back to neutral itself.
+    void forgetControllers() { lastCC = -1; lastBend = -1; }
 
     void reset() { arpCell = -1; sounding.clear(); previewCount = 0; pendingPreview = false; wasPlaying = false; currentCell = -1; previewLeft = 0; held = false; gateOpen = false; lastGridIdx = -1; lastCC = -1; lastCCNum = -1; lastBend = -1; pendingStrum.clear(); }
 
@@ -553,8 +629,9 @@ private:
         soundingChannel = s.channel;
         if (c.isRest()) return;
         auto notes = c.notes (s);
-        if (trStrumDown (c.trB)) std::reverse (notes.begin(), notes.end());
-        const long gap = (long) std::lround (trStrumMs (c.trA) * 0.001 * sampleRate);
+        const auto& st = c.tr[TrStrum];
+        if (trStrumDown (st.b)) std::reverse (notes.begin(), notes.end());
+        const long gap = (long) std::lround (trStrumMs (st.a) * 0.001 * sampleRate);
         const int vel = c.velocity (s);
         for (size_t k = 0; k < notes.size(); ++k)
         {
@@ -583,7 +660,7 @@ private:
         lastBend = value;
     }
 
-    // expression (0..1) and pitch bend (semitones) shaped by transitions at a position
+    // expression (0..1) and pitch bend (semitones) shaped by transitions at a position. Effects stack: levels multiply, glides add up.
     void shapeAt (const Pattern& p, double ppq, double barLen, double& expr, double& semis, int& range) const
     {
         expr = 1.0; semis = 0.0; range = 2;
@@ -591,44 +668,58 @@ private:
         locate (p, ppq, barLen, cell, next, &slotLen);
         int nextCell; double dummy;
         locate (p, next + 1e-6, barLen, nextCell, dummy);
-        const auto& out = p.cells[nextCell];   // transition leaving this slot
-        const auto& in  = p.cells[cell];       // transition that brought us into this slot
-        const double w0 = windowStart (p, nextCell, next, slotLen);
-        if (ppq >= w0 - 1e-9 && next > w0)
+        const auto& out = p.cells[nextCell];   // transitions leaving this slot
+        const auto& in  = p.cells[cell];       // transitions that brought us into this slot
+        bool rangeSet = false;
+        auto useRange = [&] (int r) { range = rangeSet ? std::max (range, r) : r; rangeSet = true; };
+        // where in its window (0 -> 1) the position is, or -1 outside it
+        auto windowPos = [&] (int type)
         {
-            const double x = std::min (1.0, std::max (0.0, (ppq - w0) / (next - w0)));   // 0 -> 1 across the window
-            if (out.trType == TrFade) expr *= 1.0 - trCurve (trCurveOf (TrFade, out.trC), x) * trFadeDepth (out.trA) / 100.0;
-            if (out.trType == TrTapeStop)
+            if (! out.hasTr (type)) return -1.0;
+            const double w0 = windowStart (p, nextCell, next, slotLen, type);
+            if (ppq >= w0 - 1e-9 && next > w0) return std::min (1.0, std::max (0.0, (ppq - w0) / (next - w0)));
+            return -1.0;
+        };
+        if (const double x = windowPos (TrFade); x >= 0.0)
+        {
+            const auto& f = out.tr[TrFade];
+            expr *= 1.0 - trCurve (trCurveOf (TrFade, f.c), x) * trFadeDepth (f.a) / 100.0;
+        }
+        if (const double x = windowPos (TrTapeStop); x >= 0.0)
+        {
+            const auto& t = out.tr[TrTapeStop];
+            const int r = trBendRange (t.a);
+            useRange (r);
+            const double k = trCurve (trCurveOf (TrTapeStop, t.c), x);   // by default pitch and volume dive faster at the end
+            expr *= 1.0 - k;
+            semis += -std::min (12, r) * k;
+        }
+        if (const double x = windowPos (TrSlide); x >= 0.0 && ! in.isRest())
+        {
+            const auto& sl = out.tr[TrSlide];
+            const int r = trBendRange (sl.a);
+            useRange (r);
+            double target = 0.0;
+            if (sl.d != kSlideAuto)
+                target = std::max (-r, std::min (r, sl.d));                  // a fixed number of semitones
+            else if (! out.isRest())
             {
-                range = trBendRange (out.trA);
-                const double k = trCurve (trCurveOf (TrTapeStop, out.trC), x);   // by default pitch and volume dive faster at the end
-                expr *= 1.0 - k;
-                semis = -std::min (12, range) * k;
+                int iv = ((out.root - in.root) % 12 + 12) % 12;              // nearest way to the next root
+                if (iv > 6) iv -= 12;
+                target = std::max (-r, std::min (r, iv));
             }
-            if (out.trType == TrSlide && ! in.isRest())
-            {
-                range = trBendRange (out.trA);
-                double target = 0.0;
-                if (out.trD != kSlideAuto)
-                    target = std::max (-range, std::min (range, out.trD));         // a fixed number of semitones
-                else if (! out.isRest())
-                {
-                    int iv = ((out.root - in.root) % 12 + 12) % 12;                // nearest way to the next root
-                    if (iv > 6) iv -= 12;
-                    target = std::max (-range, std::min (range, iv));
-                }
-                semis = target * trCurve (trCurveOf (TrSlide, out.trC), x);
-            }
+            semis += target * trCurve (trCurveOf (TrSlide, sl.c), x);
         }
         // FADE also brings the next slot back in over the same length
-        if (in.trType == TrFade)
+        if (in.hasTr (TrFade))
         {
+            const auto& f = in.tr[TrFade];
             const double start = next - slotLen;
-            const double len = std::min (slotLen, std::max (1, std::min (16, in.trLen)) * 0.25);
+            const double len = std::min (slotLen, std::max (1, std::min (16, f.len)) * 0.25);
             if (ppq < start + len)
             {
                 const double x = std::min (1.0, std::max (0.0, (ppq - start) / len));
-                expr *= 1.0 - (1.0 - trCurve (trCurveOf (TrFade, in.trC), x)) * trFadeDepth (in.trA) / 100.0;
+                expr *= 1.0 - (1.0 - trCurve (trCurveOf (TrFade, f.c), x)) * trFadeDepth (f.a) / 100.0;
             }
         }
     }
@@ -637,8 +728,7 @@ private:
     {
         for (int i = 0; i < kCells; ++i)
         {
-            const int t = p.cells[i].trType;
-            if (t == TrFade || t == TrTapeStop || t == TrSlide) return true;
+            if (p.cells[i].hasTr (TrFade) || p.cells[i].hasTr (TrTapeStop) || p.cells[i].hasTr (TrSlide)) return true;
         }
         return false;
     }
@@ -771,5 +861,178 @@ private:
     std::vector<PendingNote> pendingStrum;
     int previewChannel = 1;
     long previewLeft = 0;
+};
+
+// Several layers playing together. Every layer is a complete Pattern with its own Engine, so each has its own chords,
+// bar splits and transitions; the settings (octave, velocity, voicing, sidechain, channel ...) are shared.
+// The result is one event list, as if a single engine had played it:
+//  - a note two layers play at once is either sounded once, with the velocities added, or sent twice (see setCombineNotes)
+//  - controllers and pitch bend are channel-wide, so only one layer drives them (a layer in Pump mode if there is one, else the
+//    first layer that is on and has chords); when that changes, they are put back to neutral first
+class LayeredEngine
+{
+public:
+    LayeredEngine()
+    {
+        for (auto& v : scratch) v.reserve (512);
+        tagged.reserve (2048);
+    }
+
+    // pats: kLayers patterns; on: which layers are switched on (a layer that is off is stopped, so it goes silent).
+    // The trigger events (sidechain Trigger mode) fire every layer that is on.
+    // This overload gives every layer the same settings.
+    void process (const Pattern* pats, const bool* on, const Settings& s, const Transport& t,
+                  const std::vector<TriggerEvent>& trig, std::vector<NoteEvent>& out)
+    {
+        const Settings all[kLayers] = { s, s, s, s };
+        process (pats, on, all, t, trig, out);
+    }
+
+    // settings: one per layer (the layers may differ in octave, velocity, voicing and inversion; everything else must match)
+    void process (const Pattern* pats, const bool* on, const Settings* settings, const Transport& t,
+                  const std::vector<TriggerEvent>& trig, std::vector<NoteEvent>& out)
+    {
+        static const std::vector<TriggerEvent> none;
+        // the layer that drives the channel-wide controllers: preferably one in Pump mode (its pump is the one asked for), then the
+        // first that is on and holds chords, then (so pump still has a driver when nothing is written) the first that is on
+        int primary = -1;
+        for (int l = 0; l < kLayers && primary < 0; ++l) if (on[l] && ! pats[l].isBlank() && settings[l].scMode == ScPump) primary = l;
+        for (int l = 0; l < kLayers && primary < 0; ++l) if (on[l] && ! pats[l].isBlank()) primary = l;
+        for (int l = 0; l < kLayers && primary < 0; ++l) if (on[l] && settings[l].scMode == ScPump) primary = l;
+        for (int l = 0; l < kLayers && primary < 0; ++l) if (on[l]) primary = l;
+
+        tagged.clear();
+        if (! perLayerControllers && primary != lastPrimary)
+        {
+            // hand the channel-wide controllers over cleanly
+            if (lastCC[0] != 127) tagged.push_back ({ cc (0, 7, 127), -1 });
+            if (lastCC[1] != 127) tagged.push_back ({ cc (0, 11, 127), -1 });
+            if (lastBend != 8192) { NoteEvent b { 0, false, 0, 8192, ctlChannel }; b.bend = true; tagged.push_back ({ b, -1 }); }
+            if (primary >= 0) engines[primary].forgetControllers();
+            lastPrimary = primary;
+        }
+        for (int l = 0; l < kLayers; ++l)
+        {
+            Transport tl = t;
+            if (! on[l]) tl.playing = false;
+            engines[l].process (pats[l], settings[l], tl, on[l] ? trig : none, scratch[l]);
+            for (const auto& e : scratch[l])
+            {
+                if ((e.cc || e.bend) && ! perLayerControllers && l != primary) continue;
+                auto tagged1 = e; tagged1.layer = l;
+                tagged.push_back ({ tagged1, l });
+            }
+        }
+
+        // order by time, note-offs first at the same moment (so a note handed from one layer to another is struck again);
+        // an insertion sort keeps equal times in their layer order and never allocates
+        for (size_t i = 1; i < tagged.size(); ++i)
+        {
+            auto x = tagged[i];
+            size_t j = i;
+            while (j > 0 && before (x, tagged[j - 1])) { tagged[j] = tagged[j - 1]; --j; }
+            tagged[j] = x;
+        }
+
+        out.clear();
+        for (auto& row : lastOn) for (int& v : row) v = -1;
+        for (const auto& te : tagged)
+        {
+            const auto& e = te.e;
+            if (e.cc)
+            {
+                if (e.note == 7) lastCC[0] = e.velocity; else if (e.note == 11) lastCC[1] = e.velocity;
+                ctlChannel = e.channel;
+                out.push_back (e);
+                continue;
+            }
+            if (e.bend) { lastBend = e.velocity; ctlChannel = e.channel; out.push_back (e); continue; }
+
+            // which layers hold which notes, so a note two layers play can be handled (kept in both modes, in case the switch is moved while playing)
+            const int l = te.layer < 0 ? 0 : te.layer;
+            const int ch = std::max (0, std::min (15, e.channel - 1)), n = e.note & 127;
+            if (! e.on)
+            {
+                bool others = false;
+                for (int k = 0; k < kLayers; ++k) if (k != l && heldVel[k][ch][n] > 0) others = true;
+                heldVel[l][ch][n] = 0;
+                if (! combine || ! others) out.push_back (e);   // combined: the note goes on until the last layer lets go
+                continue;
+            }
+            int othersVel = 0;
+            for (int k = 0; k < kLayers; ++k) if (k != l) othersVel += heldVel[k][ch][n];
+            heldVel[l][ch][n] = (uint8_t) std::max (1, std::min (127, e.velocity));
+            if (! combine || othersVel == 0)
+            {
+                out.push_back (e);
+                lastOn[ch][n] = (int) out.size() - 1;
+                continue;
+            }
+            // another layer holds this note: one note, as loud as the layers together
+            const int total = std::min (127, std::max (1, e.velocity) + othersVel);
+            const int at = lastOn[ch][n];
+            if (at >= 0 && at < (int) out.size() && out[(size_t) at].on && out[(size_t) at].note == e.note && out[(size_t) at].channel == e.channel
+                && out[(size_t) at].sample == e.sample)
+                out[(size_t) at].velocity = total;                // struck by the other layer at this very moment: just louder
+            else
+            {
+                NoteEvent off { e.sample, false, e.note, 0, e.channel };
+                off.layer = e.layer;
+                out.push_back (off);
+                NoteEvent on = e; on.velocity = total;
+                out.push_back (on);
+                lastOn[ch][n] = (int) out.size() - 1;
+            }
+        }
+    }
+
+    // true: a note two layers play at once is sounded once, with their velocities added (up to 127), and goes on until
+    // the last layer lets go. false: every layer plays its own notes, so the instrument gets the note twice, and one
+    // layer letting go of it ends the other's too.
+    void setCombineNotes (bool b) { combine = b; }
+
+    // false (the MIDI FX plug-in, MIDI files): controllers and pitch bend are channel-wide, so one layer drives them.
+    // true (the synthesizer): every layer keeps its own, and each event says which layer it belongs to (NoteEvent::layer),
+    // so a fade or a slide on one layer doesn't touch the others.
+    void setPerLayerControllers (bool b) { perLayerControllers = b; }
+
+    void requestPreview (int layer, const Cell& c, double seconds) { engines[clampLayer (layer)].requestPreview (c, seconds); }
+    void requestNotePreview (int layer, int note, double seconds) { engines[clampLayer (layer)].requestNotePreview (note, seconds); }
+    int playingCell (int layer) const { return engines[clampLayer (layer)].playingCell(); }
+
+    void reset()
+    {
+        for (auto& e : engines) e.reset();
+        std::memset (heldVel, 0, sizeof heldVel);
+        lastPrimary = -2; lastCC[0] = lastCC[1] = 127; lastBend = 8192; ctlChannel = 1;
+    }
+
+private:
+    struct Tagged { NoteEvent e; int layer; };
+    static int clampLayer (int l) { return std::max (0, std::min (kLayers - 1, l)); }
+    static bool before (const Tagged& a, const Tagged& b)
+    {
+        if (a.e.sample != b.e.sample) return a.e.sample < b.e.sample;
+        const bool aOff = ! a.e.on && ! a.e.cc && ! a.e.bend, bOff = ! b.e.on && ! b.e.cc && ! b.e.bend;
+        return aOff && ! bOff;
+    }
+    NoteEvent cc (int sample, int num, int value) const
+    {
+        NoteEvent e { sample, false, num, value, ctlChannel };
+        e.cc = true;
+        return e;
+    }
+
+    Engine engines[kLayers];
+    std::vector<NoteEvent> scratch[kLayers];
+    std::vector<Tagged> tagged;
+    uint8_t heldVel[kLayers][16][128] {};   // the velocity each layer struck a note with; 0 = not held
+    int lastOn[16][128] {};                  // index in this block's output of the last note-on sent for a note
+    bool combine = false;
+    bool perLayerControllers = false;
+    int lastPrimary = -2;
+    int lastCC[2] = { 127, 127 };   // CC7, CC11 as last passed on
+    int lastBend = 8192;
+    int ctlChannel = 1;
 };
 } // namespace c8

@@ -221,10 +221,28 @@ void Crimson8Editor::resized()
         auto row = juce::Rectangle<int> (timelineR.getX(), timelineR.getY(), timelineR.getWidth(), 24);
         infoR = row.removeFromRight (24);
         row.removeFromRight (4);
-        dragR = row.removeFromRight (128);
+        dragR = row.removeFromRight (112);
         row.removeFromRight (6);
+       #if NR_SYNTH
+        mp3R = row.removeFromRight (96); row.removeFromRight (5);
+        const int w[3] = { 52, 52, 96 };
+       #else
+        mp3R = {};
         const int w[3] = { 64, 64, 104 };
+       #endif
         for (int i = 2; i >= 0; --i) { seqBtnR[i] = row.removeFromRight (w[i]); row.removeFromRight (5); }
+
+        // layers 1 to 4 (number + lamp) and CLEAR LAYER, just right of the SEQUENCE title
+        const int lx = timelineR.getX() + 164, ly = timelineR.getY() + 2;
+        for (int i = 0; i < c8::kLayers; ++i)
+        {
+            layerBoxR[i]  = { lx + i * 46, ly, 26, 20 };
+            layerLampR[i] = { lx + i * 46 + 27, ly, 16, 20 };
+        }
+        layerClearR = { lx + c8::kLayers * 46 + 6, ly, 80, 20 };
+        linkSettingsR = { layerClearR.getRight() + 8, ly, 106, 20 };
+        linkChordsR = { linkSettingsR.getRight() + 5, ly, 94, 20 };
+        combineR = { linkChordsR.getRight() + 5, ly, 108, 20 };
     }
 
     // timeline
@@ -644,7 +662,7 @@ void Crimson8Editor::drawReadout (juce::Graphics& g, const c8::Pattern& pat)
         g.setFont (jp (10.f));
         g.drawText (st.jp, row.withTrimmedLeft ((float) lw + 10.f), juce::Justification::centredLeft);
 
-        auto* prm = proc.params.getParameter (st.param);
+        auto* prm = proc.params.getParameter (paramFor (st.param));
         juce::String val = prm->getCurrentValueAsText();
         if (st.param == "octave") val = "C" + val;
         if (st.param == "length") val << (val == "1" ? " BAR" : " BARS");
@@ -665,6 +683,16 @@ void Crimson8Editor::drawReadout (juce::Graphics& g, const c8::Pattern& pat)
             g.setColour (kBg);
             g.setFont (mono (7.5f));
             g.drawText ("SLOT", tag, juce::Justification::centred);
+        }
+        if (! slotParam && ! proc.isSettingsLinked() && isSlotParam (st.param))
+        {
+            // settings are per layer: say which layer this value belongs to
+            auto tag = st.value.toFloat().withWidth (44.f).withHeight (11.f).translated (2.f, 2.f);
+            g.setColour (kRedDim);
+            g.fillRect (tag);
+            g.setColour (kBg);
+            g.setFont (mono (7.5f));
+            g.drawText ("LAYER " + juce::String (proc.activeLayer.load() + 1), tag, juce::Justification::centred);
         }
         g.setColour (overridden ? kRedHot : (dimmed ? kGrey : kInk));
         g.setFont (mono (13.f));
@@ -759,7 +787,7 @@ void Crimson8Editor::drawTimeline (juce::Graphics& g, const c8::Pattern& pat)
                 juce::String tag;
                 if (c.octShift) tag << (c.octShift > 0 ? "+" : "") << c.octShift << (narrow ? "" : " OCT");
                 if (c.addMask || c.remMask) tag << (tag.isEmpty() ? "" : " ") << (narrow ? "*" : "EDIT");
-                if (c.vel > 0 || c.voicing >= 0 || c.inversion >= 0) tag << (tag.isEmpty() ? "" : " ") << (narrow ? "S" : "SET");
+                if (c.vel > 0 || c.voicing >= 0 || c.inversion >= 0 || c.hasScOverride()) tag << (tag.isEmpty() ? "" : " ") << (narrow ? "S" : "SET");
                 if (tag.isNotEmpty())
                 {
                     auto tagR = tr.removeFromBottom (14.f);
@@ -786,6 +814,19 @@ void Crimson8Editor::drawTimeline (juce::Graphics& g, const c8::Pattern& pat)
                     }
             }
         }
+    }
+
+    // the layer being edited is switched off: show it dimmed, so it is clear it isn't heard
+    if (! proc.isLayerOn (proc.activeLayer.load()))
+    {
+        for (int m = 0; m < c8::kMaxMeasures; ++m)
+        {
+            g.setColour (kBg.withAlpha (0.6f));
+            g.fillRect (measureRects[m]);
+        }
+        g.setColour (kInk);
+        g.setFont (latin (22.f).withExtraKerningFactor (0.15f));
+        g.drawText ("LAYER " + juce::String (proc.activeLayer.load() + 1) + " IS OFF", timelineR.withTrimmedTop (34 + 30).withHeight (60), juce::Justification::centred);
     }
 
     // playhead line
@@ -818,6 +859,16 @@ Crimson8Editor::Hit Crimson8Editor::hitTest (juce::Point<int> p) const
     if (infoR.contains (p) && ! fileMode) return { HitKind::DropInfo, 0, 0 };
     if (levelModeR.contains (p)) return { HitKind::LevelMode, 0, 0 };
     for (int i = 0; i < 2; ++i) if (faderR[i].expanded (14, 8).contains (p)) return { HitKind::Fader, i, 0 };
+    for (int i = 0; i < c8::kLayers; ++i)
+    {
+        if (layerBoxR[i].contains (p))  return { HitKind::Layer, i, 0 };
+        if (layerLampR[i].contains (p)) return { HitKind::LayerLamp, i, 0 };
+    }
+    if (layerClearR.contains (p)) return { HitKind::LayerClear, 0, 0 };
+    if (linkSettingsR.contains (p)) return { HitKind::LinkSettings, 0, 0 };
+    if (linkChordsR.contains (p)) return { HitKind::LinkChords, 0, 0 };
+    if (combineR.contains (p)) return { HitKind::Combine, 0, 0 };
+    if (! mp3R.isEmpty() && mp3R.contains (p)) return { HitKind::Mp3, 0, 0 };
     if (dragR.contains (p)) return fileMode ? Hit { HitKind::SeqFile, 3, 0 } : Hit { HitKind::DragMidi, 0, 0 };
     for (int i = 0; i < 3; ++i) if (seqBtnR[i].contains (p)) return { HitKind::SeqFile, i, 0 };
     for (int i = 0; i < 12; ++i) if (rootRects[(size_t) i].contains (p)) return { HitKind::Root, i, 0 };
@@ -919,7 +970,10 @@ void Crimson8Editor::mouseDown (const juce::MouseEvent& e)
             else step (id, h.b);
             break;
         }
-        case HitKind::ScMenu: showSidechainMenu(); break;
+        case HitKind::ScMenu:
+            if (slotScope) { if (e.mods.isPopupMenu()) resetSlotSidechain (0); else showSlotSidechainMenu(); }
+            else showSidechainMenu();
+            break;
         case HitKind::DropInfo: showDropInfo(); break;
         case HitKind::LevelMode:
         {
@@ -962,6 +1016,13 @@ void Crimson8Editor::mouseDown (const juce::MouseEvent& e)
             else if (h.a == 3) importMidiFrom();
             else exportMidiAs();
             break;
+        case HitKind::Layer: clickLayer (h.a); break;
+        case HitKind::LayerLamp: clickLayerLamp (h.a); break;
+        case HitKind::LayerClear: clickLayerClear(); break;
+        case HitKind::LinkSettings: clickLinkSettings(); break;
+        case HitKind::LinkChords: clickLinkChords(); break;
+        case HitKind::Combine: clickCombine(); break;
+        case HitKind::Mp3: showMp3Menu(); break;
         case HitKind::DragMidi:
         {
             dragFile = juce::File::getSpecialLocation (juce::File::tempDirectory)
@@ -975,7 +1036,14 @@ void Crimson8Editor::mouseDown (const juce::MouseEvent& e)
             wake();
         {
             const auto ctl = sidechainControls();
-            if (h.a < (int) ctl.size()) step (ctl[(size_t) h.a].param, h.b);
+            if (h.a >= (int) ctl.size()) break;
+            const juce::String param = ctl[(size_t) h.a].param;
+            if (slotScope && (param == "scRate" || param == "scGate" || param == "arpOct"))
+            {
+                if (e.mods.isPopupMenu()) resetSlotSidechain (param == "scRate" ? 1 : param == "scGate" ? 2 : 3);   // right-click: back to the layer's value
+                else stepSlotSidechain (param, h.b);
+            }
+            else if (! slotScope) step (param, h.b);
             break;
         }
         case HitKind::Key:
@@ -1182,11 +1250,17 @@ void Crimson8Editor::setDivision (int m, int div)
             prm->setValueNotifyingHost (prm->convertTo0to1 ((float) (m + 1)));
 }
 
+juce::String Crimson8Editor::paramFor (const juce::String& id) const
+{
+    if (isLayerParam (id) && ! proc.isSettingsLinked()) return Crimson8Processor::layerParamId (id, proc.activeLayer.load());
+    return id;
+}
+
 void Crimson8Editor::step (const juce::String& id, int delta)
 {
     if (id == "scGate" || id == "scDepth" || id == "scRelease" || id == "velocity")
         delta *= 5;   // percentages and velocity move in steps of 5
-    auto* prm = dynamic_cast<juce::RangedAudioParameter*> (proc.params.getParameter (id));
+    auto* prm = dynamic_cast<juce::RangedAudioParameter*> (proc.params.getParameter (paramFor (id)));
     if (prm == nullptr) return;
     const auto range = prm->getNormalisableRange();
     const float cur = prm->convertFrom0to1 (prm->getValue());
@@ -1344,9 +1418,95 @@ void Crimson8Editor::focusLost (FocusChangeType)
 
 
 // ---------------- sidechain ----------------
+int Crimson8Editor::layerScMode() const
+{
+    return juce::jlimit (0, 8, (int) proc.params.getRawParameterValue (paramFor ("scMode"))->load());
+}
+
 int Crimson8Editor::sidechainMode() const
 {
-    return juce::jlimit (0, 8, (int) proc.params.getRawParameterValue ("scMode")->load());
+    if (slotScope)
+    {
+        const int own = proc.getPattern().cells[selected].scMode;
+        if (own >= 0) return juce::jlimit (0, 8, own);
+    }
+    return layerScMode();
+}
+
+bool Crimson8Editor::slotScOverridden (int field) const
+{
+    const auto& c = proc.getPattern().cells[selected];
+    return field == 0 ? c.scMode >= 0 : field == 1 ? c.scRate >= 0 : field == 2 ? c.scGate >= 0 : c.scArpOct >= 0;
+}
+
+// the value a control of the strip shows: the layer's, or in SLOT mode the slot's own when it has one
+juce::String Crimson8Editor::scValueText (const juce::String& param) const
+{
+    auto* prm = proc.params.getParameter (paramFor (param));
+    const auto& c = proc.getPattern().cells[selected];
+    if (slotScope)
+    {
+        if (param == "scRate" && c.scRate >= 0) return c8::scRates()[(size_t) c.scRate].first;
+        if (param == "scGate" && c.scGate >= 0) return juce::String (c.scGate);
+        if (param == "arpOct" && c.scArpOct >= 0) return juce::String (c.scArpOct);
+    }
+    return prm->getCurrentValueAsText();
+}
+
+void Crimson8Editor::stepSlotSidechain (const juce::String& param, int delta)
+{
+    auto p = proc.getPattern();
+    auto& c = p.cells[selected];
+    auto layerValue = [&] (const char* id) { return (int) proc.params.getRawParameterValue (paramFor (id))->load(); };
+    if (param == "scRate")
+        c.scRate = juce::jlimit (0, (int) c8::scRates().size() - 1, (c.scRate >= 0 ? c.scRate : layerValue ("scRate")) + delta);
+    else if (param == "scGate")
+        c.scGate = juce::jlimit (5, 100, (c.scGate >= 0 ? c.scGate : layerValue ("scGate")) + delta * 5);
+    else if (param == "arpOct")
+        c.scArpOct = juce::jlimit (1, 3, (c.scArpOct >= 0 ? c.scArpOct : layerValue ("arpOct")) + delta);
+    else return;
+    editPattern (p);
+}
+
+void Crimson8Editor::resetSlotSidechain (int field)
+{
+    auto p = proc.getPattern();
+    auto& c = p.cells[selected];
+    if (field < 0 || field == 0) c.scMode = -1;
+    if (field < 0 || field == 1) c.scRate = -1;
+    if (field < 0 || field == 2) c.scGate = -1;
+    if (field < 0 || field == 3) c.scArpOct = -1;
+    editPattern (p);
+    say (field == 0 ? "THIS SLOT'S SIDECHAIN FOLLOWS THE LAYER AGAIN" : "THIS SLOT FOLLOWS THE LAYER'S SIDECHAIN SETTING AGAIN");
+}
+
+void Crimson8Editor::showSlotSidechainMenu()
+{
+    juce::PopupMenu m;
+    m.setLookAndFeel (menuLook.get());
+    const int own = proc.getPattern().cells[selected].scMode;
+    m.addSectionHeader ("THIS SLOT");
+    m.addItem (juce::PopupMenu::Item ("FOLLOW THE LAYER   -   use the layer's sidechain / arp").setID (100).setTicked (own < 0));
+    const int allowed[] = { 0, 1, 5, 6, 7, 8 };
+    const char* desc[] = { "hold the chord", "chop the chord into stabs", "", "", "", "play the notes one by one, climbing",
+                           "play the notes one by one, descending", "climb, then come back down", "pick the notes in a fixed random order" };
+    for (int i : allowed)
+    {
+        if (i == 5) { m.addSeparator(); m.addSectionHeader ("ARPEGGIATOR"); }
+        m.addItem (juce::PopupMenu::Item (juce::String (kScMenuNames[i]) + "   -   " + desc[i]).setID (i + 1).setTicked (own == i));
+    }
+    juce::Component::SafePointer<Crimson8Editor> safe (this);
+    m.showMenuAsync (menuOptionsFor (*this, juce::PopupMenu::Options().withTargetComponent (this)
+                                               .withTargetScreenArea (localAreaToGlobal (scMenuR))
+                                               .withMinimumWidth (scMenuR.getWidth())),
+                     [safe] (int result)
+                     {
+                         if (safe == nullptr || result <= 0) return;
+                         auto p = safe->proc.getPattern();
+                         p.cells[safe->selected].scMode = result == 100 ? -1 : result - 1;
+                         safe->editPattern (p);
+                         safe->repaint();
+                     });
 }
 
 std::vector<Crimson8Editor::ScControl> Crimson8Editor::sidechainControls() const
@@ -1355,7 +1515,7 @@ std::vector<Crimson8Editor::ScControl> Crimson8Editor::sidechainControls() const
     {
         case 1:  return { { "scRate", "RATE", "速さ" }, { "scGate", "GATE", "長さ" } };
         case 2:
-        case 3:  return { { "scRate", "RATE", "速さ" }, { "scDepth", "DEPTH", "深さ" }, { "scRelease", "RELEASE", "戻り" } };
+        case 3:  return slotScope ? std::vector<ScControl>{} : std::vector<ScControl> { { "scRate", "RATE", "速さ" }, { "scDepth", "DEPTH", "深さ" }, { "scRelease", "RELEASE", "戻り" } };
         case 5:
         case 6:
         case 7:
@@ -1368,7 +1528,7 @@ void Crimson8Editor::showSidechainMenu()
 {
     juce::PopupMenu m;
     m.setLookAndFeel (menuLook.get());
-    const int cur = sidechainMode();
+    const int cur = layerScMode();
     const char* desc[] = { "chords hold for the whole slot", "chop chords into rhythmic stabs",
                            "duck and swell, sent as MIDI expression", "duck and swell, sent as MIDI volume",
                            "notes on this track fire the chord",
@@ -1388,7 +1548,7 @@ void Crimson8Editor::showSidechainMenu()
                      [safe] (int result)
                      {
                          if (safe == nullptr || result <= 0) return;
-                         if (auto* prm = safe->proc.params.getParameter ("scMode"))
+                         if (auto* prm = safe->proc.params.getParameter (safe->paramFor ("scMode")))
                          {
                              prm->beginChangeGesture();
                              prm->setValueNotifyingHost (prm->convertTo0to1 ((float) (result - 1)));
@@ -1421,6 +1581,20 @@ void Crimson8Editor::drawSidechain (juce::Graphics& g)
     g.setFont (jp (10.f));
     g.drawText (juce::String::fromUTF8 ("サイドチェイン"), title.withTrimmedTop (28), juce::Justification::topLeft);
 
+    // which layer or slot this strip edits
+    {
+        auto tag = [&] (juce::Rectangle<float> r, const juce::String& text, bool hot)
+        {
+            g.setColour (hot ? kRedHot : kRedDim);
+            g.fillRect (r);
+            g.setColour (kBg);
+            g.setFont (mono (7.5f));
+            g.drawText (text, r, juce::Justification::centred);
+        };
+        if (! proc.isSettingsLinked()) tag ({ (float) sidechainR.getX() + 14.f, (float) sidechainR.getY() + 4.f, 44.f, 11.f }, "LAYER " + juce::String (proc.activeLayer.load() + 1), false);
+        if (slotScope) tag ({ (float) scMenuR.getRight() - 32.f, (float) sidechainR.getY() + 4.f, 32.f, 11.f }, "SLOT", slotScOverridden (0));
+    }
+
     // MODE dropdown
     g.setColour (kGrey);
     g.setFont (mono (9.f));
@@ -1451,7 +1625,8 @@ void Crimson8Editor::drawSidechain (juce::Graphics& g)
     {
         g.setColour (mode == 4 ? kInk : kGrey);
         g.setFont (mono (10.5f));
-        const juce::String hint = mode == 4 ? "NOTES ON THIS TRACK FIRE THE CHORD  //  KEY UP RELEASES"
+        const juce::String hint = slotScope && (mode == 2 || mode == 3) ? "PUMP BELONGS TO THE WHOLE LAYER  //  SET APPLY TO: SEQUENCE TO EDIT IT"
+                                : mode == 4 ? "NOTES ON THIS TRACK FIRE THE CHORD  //  KEY UP RELEASES"
                                             : "CHORDS HOLD FOR THE WHOLE SLOT";
         g.drawFittedText (hint, scHintR, juce::Justification::centredLeft, 1, 0.8f);
         if (mode == 4)
@@ -1473,13 +1648,23 @@ void Crimson8Editor::drawSidechain (juce::Graphics& g)
         g.setFont (jp (9.f));
         g.drawText (juce::String::fromUTF8 (ctl[i].jp), c.label.withTrimmedLeft (lw + 6), juce::Justification::centredLeft);
 
-        juce::String val = proc.params.getParameter (ctl[i].param)->getCurrentValueAsText();
+        juce::String val = scValueText (ctl[i].param);
         if (juce::String (ctl[i].param) != "scRate" && juce::String (ctl[i].param) != "arpOct") val << "%";
         g.setColour (kBg);
         g.fillRect (c.value.toFloat());
         g.setColour (kRedDim);
         g.drawRect (c.value.toFloat(), 1.f);
-        g.setColour (kInk);
+        const bool own = slotScope && slotScOverridden (juce::String (ctl[i].param) == "scRate" ? 1 : juce::String (ctl[i].param) == "scGate" ? 2 : 3);
+        if (slotScope)
+        {
+            auto tagR = c.value.toFloat().withWidth (26.f).withHeight (9.f).translated (2.f, 2.f);
+            g.setColour (own ? kRedHot : kRedDim);
+            g.fillRect (tagR);
+            g.setColour (kBg);
+            g.setFont (mono (7.f));
+            g.drawText ("SLOT", tagR, juce::Justification::centred);
+        }
+        g.setColour (own ? kRedHot : kInk);
         g.setFont (mono (12.f));
         g.drawText (val.toUpperCase(), c.value, juce::Justification::centred);
         for (int k = 0; k < 2; ++k)
@@ -1591,16 +1776,233 @@ void Crimson8Editor::exportMidiAs()
                           });
 }
 
+// ---------------- layers ----------------
+void Crimson8Editor::clickLayer (int layer)
+{
+    if (layer == proc.activeLayer.load()) return;
+    proc.activeLayer.store (layer);
+    clearArmedUntil = 0;
+    say ("LAYER " + juce::String (layer + 1) + (proc.isLayerOn (layer) ? "  //  EDITING THIS LAYER" : "  //  OFF - IT STAYS SILENT UNTIL YOU TURN ITS LAMP ON"));
+}
+
+void Crimson8Editor::clickLayerLamp (int layer)
+{
+    const bool nowOn = ! proc.isLayerOn (layer);
+    proc.setLayerOn (layer, nowOn);
+    wake();
+    say ("LAYER " + juce::String (layer + 1) + (nowOn ? " ON" : " OFF  //  MUTED, ITS CHORDS ARE KEPT"));
+}
+
+void Crimson8Editor::clickLayerClear()
+{
+    const int layer = proc.activeLayer.load();
+    if (! clearIsArmed())
+    {
+        armClearLayer();
+        say ("CLICK AGAIN TO ERASE EVERY CHORD ON LAYER " + juce::String (layer + 1));
+        return;
+    }
+    clearArmedUntil = 0;
+    proc.clearLayer (layer);
+    wake();
+    say ("LAYER " + juce::String (layer + 1) + " CLEARED");
+}
+
+void Crimson8Editor::clickLinkSettings()
+{
+    const bool nowLinked = ! proc.isSettingsLinked();
+    proc.setSettingsLinked (nowLinked);
+    wake();
+    say (nowLinked ? "SETTINGS LINKED  //  EVERY LAYER USES LAYER 1'S OCTAVE, VELOCITY, VOICING AND INVERSION"
+                   : "SETTINGS UNLINKED  //  EACH LAYER HAS ITS OWN OCTAVE, VELOCITY, VOICING AND INVERSION (THEY START AS LAYER 1'S)");
+}
+
+void Crimson8Editor::clickCombine()
+{
+    auto* prm = proc.params.getParameter ("combineNotes");
+    const bool nowOn = ! proc.isCombiningNotes();
+    prm->beginChangeGesture(); prm->setValueNotifyingHost (nowOn ? 1.f : 0.f); prm->endChangeGesture();
+    wake();
+   #if NR_SYNTH
+    say (juce::String (nowOn ? "COMBINE NOTES ON" : "COMBINE NOTES OFF") + "  //  FOR EXPORTED MIDI ONLY: REDLINE SYNTH ITSELF GIVES EVERY LAYER ITS OWN VOICES, SO EACH LAYER'S EFFECTS ALWAYS WORK");
+   #else
+    say (nowOn ? "COMBINE NOTES ON  //  A NOTE TWO LAYERS PLAY AT ONCE SOUNDS ONCE, AS LOUD AS THEIR VELOCITIES ADDED"
+               : "COMBINE NOTES OFF  //  EACH LAYER PLAYS ITS OWN NOTES: A SHARED NOTE IS SENT TWICE, AND ONE LAYER LETTING GO ENDS BOTH");
+   #endif
+}
+
+void Crimson8Editor::clickLinkChords()
+{
+    if (proc.isChordsLinked())
+    {
+        proc.setChordsLinked (false);
+        say ("CHORDS UNLINKED  //  EACH LAYER KEEPS ITS OWN COPY AND EDITS NO LONGER REACH THE OTHERS");
+        return;
+    }
+    auto same = [] (const c8::Pattern& a, const c8::Pattern& b)
+    {
+        for (int m = 0; m < c8::kMaxMeasures; ++m) if (a.division[m] != b.division[m]) return false;
+        for (int i = 0; i < c8::kCells; ++i)
+        {
+            const auto &x = a.cells[i], &y = b.cells[i];
+            if (x.root != y.root || x.mask != y.mask || x.addMask != y.addMask || x.remMask != y.remMask || x.octShift != y.octShift || x.vel != y.vel
+                || x.voicing != y.voicing || x.inversion != y.inversion || x.trMask != y.trMask) return false;
+            for (int t = 1; t < c8::TrNumTypes; ++t) if (x.hasTr (t) && ! (x.tr[t] == y.tr[t])) return false;
+        }
+        return true;
+    };
+    bool replaces = false;
+    for (int l = 1; l < c8::kLayers; ++l)
+        if (! proc.getPattern (l).isBlank() && ! same (proc.getPattern (l), proc.getPattern (0))) replaces = true;
+    if (replaces && juce::Time::getMillisecondCounter() >= linkArmedUntil)
+    {
+        linkArmedUntil = juce::Time::getMillisecondCounter() + 3000;
+        say ("LINKING REPLACES THE CHORDS OF LAYERS 2 TO 4 WITH LAYER 1'S  //  CLICK LINK CHORDS AGAIN TO DO IT");
+        return;
+    }
+    linkArmedUntil = 0;
+    proc.setChordsLinked (true);
+    wake();
+    say ("CHORDS LINKED  //  ALL LAYERS PLAY LAYER 1'S CHORDS, AND EVERY EDIT GOES TO ALL OF THEM. GIVE EACH LAYER ITS OWN OCTAVE OR VOICING WITH LINK SETTINGS OFF");
+}
+
+void Crimson8Editor::drawLayers (juce::Graphics& g)
+{
+    auto toggle = [&] (juce::Rectangle<int> r, const char* label, bool on, bool hov, bool armed)
+    {
+        auto br = r.toFloat();
+        g.setColour (hov ? kPanel2.brighter (0.25f) : kPanel2);
+        g.fillRect (br);
+        g.setColour (armed ? kRedHot : (hov ? kRed : kGreyDim));
+        g.drawRect (br, 1.f);
+        auto dot = juce::Rectangle<float> (8.f, 8.f).withCentre ({ br.getX() + 12.f, br.getCentreY() });
+        if (on) { g.setColour (kRedHot.withAlpha (0.25f)); g.fillEllipse (dot.expanded (3.f)); g.setColour (kRedHot); g.fillEllipse (dot); }
+        else { g.setColour (kGrey); g.drawEllipse (dot, 1.3f); }
+        g.setColour (on ? kInk : kGrey);
+        g.setFont (latin (11.f).withExtraKerningFactor (0.08f));
+        g.drawText (label, br.withTrimmedLeft (22.f), juce::Justification::centredLeft);
+    };
+    toggle (linkSettingsR, "LINK SETTINGS", proc.isSettingsLinked(), hover.kind == HitKind::LinkSettings, false);
+    toggle (combineR, "COMBINE NOTES", proc.isCombiningNotes(), hover.kind == HitKind::Combine, false);
+    toggle (linkChordsR, "LINK CHORDS", proc.isChordsLinked(), hover.kind == HitKind::LinkChords, juce::Time::getMillisecondCounter() < linkArmedUntil);
+
+    const int active = proc.activeLayer.load();
+    for (int i = 0; i < c8::kLayers; ++i)
+    {
+        const bool isActive = i == active, on = proc.isLayerOn (i), has = proc.layerHasChords (i);
+        const bool hovBox = hover.kind == HitKind::Layer && hover.a == i;
+        const bool hovLamp = hover.kind == HitKind::LayerLamp && hover.a == i;
+
+        auto br = layerBoxR[i].toFloat();
+        g.setColour (isActive ? kRed : (hovBox ? kPanel2.brighter (0.25f) : kPanel2));
+        g.fillRect (br);
+        if (! isActive)
+        {
+            g.setColour (hovBox ? kRed : kGreyDim);
+            g.drawRect (br, 1.f);
+        }
+        g.setColour (isActive ? kBg : (has && on ? kInk : kGrey));
+        g.setFont (latin (15.f));
+        g.drawText (juce::String (i + 1), br, juce::Justification::centred);
+        if (has && ! isActive)
+        {
+            g.setColour (on ? kRed : kGreyDim);
+            g.fillRect (br.getX() + 3.f, br.getBottom() - 3.f, br.getWidth() - 6.f, 2.f);   // this layer holds chords
+        }
+
+        auto lr = layerLampR[i].toFloat();
+        g.setColour (hovLamp ? kPanel2.brighter (0.25f) : kPanel2);
+        g.fillRect (lr);
+        g.setColour (hovLamp ? kRed : kGreyDim);
+        g.drawRect (lr, 1.f);
+        auto dot = juce::Rectangle<float> (9.f, 9.f).withCentre (lr.getCentre());
+        if (on)
+        {
+            g.setColour (kRedHot.withAlpha (0.25f));
+            g.fillEllipse (dot.expanded (3.f));
+            g.setColour (kRedHot);
+            g.fillEllipse (dot);
+        }
+        else
+        {
+            g.setColour (kGrey);
+            g.drawEllipse (dot, 1.3f);
+        }
+    }
+
+    const bool armed = clearIsArmed();
+    const bool hov = hover.kind == HitKind::LayerClear;
+    auto cr = layerClearR.toFloat();
+    g.setColour (armed ? kRedHot : (hov ? kPanel2.brighter (0.25f) : kPanel2));
+    g.fillRect (cr);
+    g.setColour (armed ? kRedHot : (hov ? kRed : kGreyDim));
+    g.drawRect (cr, 1.f);
+    g.setColour (armed ? kBg : kInk);
+    g.setFont (latin (12.f).withExtraKerningFactor (0.1f));
+    g.drawText (armed ? "SURE? CLICK" : "CLEAR LAYER", cr, juce::Justification::centred);
+}
+
+// ---------------- MP3 export (REDLINE SYNTH) ----------------
+void Crimson8Editor::showMp3Menu()
+{
+   #if NR_SYNTH
+    const int bars = proc.getLength();
+    juce::PopupMenu m;
+    m.setLookAndFeel (menuLook.get());
+    m.addSectionHeader ("EXPORT MP3  //  EVERY LAYER THAT IS ON");
+    const int passes[] = { 1, 2, 4 };
+    for (int i = 0; i < 3; ++i)
+        m.addItem (i + 1, juce::String (passes[i]) + (passes[i] == 1 ? " PASS" : " PASSES") + "  (" + juce::String (bars * passes[i]) + (bars * passes[i] == 1 ? " BAR)" : " BARS)"));
+    juce::Component::SafePointer<Crimson8Editor> safe (this);
+    m.showMenuAsync (menuOptionsFor (*this, juce::PopupMenu::Options().withTargetComponent (this)
+                                               .withTargetScreenArea (localAreaToGlobal (mp3R))
+                                               .withMinimumWidth (mp3R.getWidth() + 80)),
+                     [safe, passes] (int r)
+                     {
+                         if (safe != nullptr && r >= 1 && r <= 3) safe->exportMp3As (passes[r - 1]);
+                     });
+   #endif
+}
+
+void Crimson8Editor::exportMp3As (int loops)
+{
+   #if NR_SYNTH
+    chooser = std::make_unique<juce::FileChooser> ("Export the sequence as an MP3",
+                                                   userFolder ("Audio").getChildFile (sequenceTitle().replace ("NEO REDLINE", "REDLINE SYNTH") + ".mp3"), "*.mp3");
+    juce::Component::SafePointer<Crimson8Editor> safe (this);
+    chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles
+                              | juce::FileBrowserComponent::warnAboutOverwriting,
+                          [safe, loops] (const juce::FileChooser& fc)
+                          {
+                              if (safe == nullptr) return;
+                              auto f = fc.getResult();
+                              if (f == juce::File()) return;
+                              f = f.withFileExtension ("mp3");
+                              juce::String msg;
+                              {
+                                  juce::MouseCursor::showWaitCursor();   // rendering takes a moment, and the window waits for it
+                                  safe->proc.exportMp3 (f, loops, msg);
+                                  juce::MouseCursor::hideWaitCursor();
+                              }
+                              safe->say (msg);
+                          });
+   #else
+    juce::ignoreUnused (loops);
+   #endif
+}
+
 void Crimson8Editor::drawSequenceTools (juce::Graphics& g)
 {
     // hint, or a short status message after saving / exporting
-    auto hintR = juce::Rectangle<int> (timelineR.getX() + 230, timelineR.getY(), seqBtnR[0].getX() - timelineR.getX() - 240, 26);
+    drawLayers (g);
 
+    // hint, or a short status message after saving / exporting, in the strip under the sequence
     const bool showToast = toast.isNotEmpty() && juce::Time::getMillisecondCounter() < toastUntil;
+    auto hintR = juce::Rectangle<int> (timelineR.getX(), timelineR.getBottom() + 2, timelineR.getWidth(), getHeight() - timelineR.getBottom() - 4);
     g.setFont (mono (10.f));
     g.setColour (showToast ? kRedHot : kGrey);
     g.drawFittedText (showToast ? toast : juce::String ("CLICK A SLOT, THEN PICK ROOT + CHORD  //  SPLIT BARS WITH 1 . 1/2 . 1/4"),
-                      hintR, juce::Justification::centredRight, 1, 0.7f);
+                      hintR, juce::Justification::centredLeft, 1, 0.7f);
 
     const char* lbl[] = { "SAVE", "LOAD", "EXPORT .MID" };
     for (int i = 0; i < 3; ++i)
@@ -1614,6 +2016,19 @@ void Crimson8Editor::drawSequenceTools (juce::Graphics& g)
         g.setColour (kInk);
         g.setFont (latin (12.f).withExtraKerningFactor (0.1f));
         g.drawText (lbl[i], br, juce::Justification::centred);
+    }
+
+    if (! mp3R.isEmpty())
+    {
+        auto br = mp3R.toFloat();
+        const bool hov = hover.kind == HitKind::Mp3;
+        g.setColour (hov ? kPanel2.brighter (0.25f) : kPanel2);
+        g.fillRect (br);
+        g.setColour (hov ? kRed : kGreyDim);
+        g.drawRect (br, 1.f);
+        g.setColour (kInk);
+        g.setFont (latin (12.f).withExtraKerningFactor (0.1f));
+        g.drawText ("EXPORT .MP3", br, juce::Justification::centred);
     }
 
     if (fileMode)
@@ -1820,7 +2235,7 @@ juce::String trLenText (int sixteenths)
 const char* kTrJp[] = { "切替", "グリッチ", "スライド", "フェード", "ストラム", "テープ停止" };
 const char* kTrHelp[] = {
     "STRAIGHT CHANGE, NO TRANSITION",
-    "STUTTERS THE OUTGOING CHORD BEFORE THE CHANGE",
+    "STUTTERS THE OUTGOING CHORD BEFORE THE CHANGE  //  GATE = HOW MUCH OF EACH STEP SOUNDS",
     "GLIDES INTO THE NEXT CHORD  //  DRAG THE DOTS, SET RANGE TO MATCH YOUR SYNTH",
     "FADES OUT AND BACK IN (CC11)  //  DRAG THE DOTS",
     "ROLLS THE NEXT CHORD'S NOTES IN ONE BY ONE",
@@ -1834,6 +2249,8 @@ struct TransitionPanel : juce::Component
     {
         setSize (372, 404);
         setWantsKeyboardFocus (true);
+        const auto c = get();
+        for (int t = c8::TrNumTypes - 1; t >= 1; --t) if (c.hasTr (t)) sel = t;   // the first effect that is on
     }
 
     c8::Cell get() const { return editor.processor().getPattern().cells[cell]; }
@@ -1851,7 +2268,8 @@ struct TransitionPanel : juce::Component
     SlideInfo slideInfo (const c8::Cell& c) const
     {
         SlideInfo si;
-        si.range = c8::trBendRange (c.trA);
+        const auto& ts = c.tr[std::max (1, sel)];
+        si.range = c8::trBendRange (ts.a);
         const auto pat = editor.processor().getPattern();
         const auto& in = pat.cells[pat.previousCell (cell)];
         if (! in.isRest() && ! c.isRest())
@@ -1861,8 +2279,8 @@ struct TransitionPanel : juce::Component
             si.natural = iv;
         }
         si.naturalClamped = juce::jlimit (-si.range, si.range, si.natural);
-        si.autoMode = c.trD == c8::kSlideAuto;
-        si.semis = si.autoMode ? si.naturalClamped : juce::jlimit (-si.range, si.range, c.trD);
+        si.autoMode = ts.d == c8::kSlideAuto;
+        si.semis = si.autoMode ? si.naturalClamped : juce::jlimit (-si.range, si.range, ts.d);
         return si;
     }
 
@@ -1878,25 +2296,28 @@ struct TransitionPanel : juce::Component
     {
         const auto c = get();
         std::vector<Row> r;
-        auto lenRow = [this, c] {
-            return Row { "LENGTH", trLenText (c.trLen), [this] (int d) { set ([d] (c8::Cell& x) {
-                int i = 0; while (i < 7 && kTrLens[i] < x.trLen) ++i;
-                x.trLen = kTrLens[juce::jlimit (0, 7, i + d)]; }); } };
+        if (sel <= 0) return r;
+        const int t = sel;                 // the effect being edited
+        const auto& ts = c.tr[t];
+        auto lenRow = [&] {
+            return Row { "LENGTH", trLenText (ts.len), [this, t] (int d) { set ([d, t] (c8::Cell& x) {
+                int i = 0; while (i < 7 && kTrLens[i] < x.tr[t].len) ++i;
+                x.tr[t].len = kTrLens[juce::jlimit (0, 7, i + d)]; }); } };
         };
-        auto rangeRow = [this, c] {
-            return Row { "BEND RANGE", juce::String::fromUTF8 ("±") + juce::String (c8::trBendRange (c.trA)), [this] (int d) { set ([d] (c8::Cell& x) {
-                x.trA = juce::jlimit (0, 2, (x.trA < 0 ? 0 : x.trA) + d); }); } };
+        auto rangeRow = [&] {
+            return Row { "BEND RANGE", juce::String::fromUTF8 ("±") + juce::String (c8::trBendRange (ts.a)), [this, t] (int d) { set ([d, t] (c8::Cell& x) {
+                x.tr[t].a = juce::jlimit (0, 2, (x.tr[t].a < 0 ? 0 : x.tr[t].a) + d); }); } };
         };
-        auto curveRow = [this, c] {
-            const int type = c.trType;
-            return Row { "CURVE", c8::trCurveName (c8::trCurveOf (type, c.trC)), [this, type] (int d) { set ([d, type] (c8::Cell& x) {
-                x.trC = juce::jlimit (0, (int) c8::CurveCount - 1, c8::trCurveOf (type, x.trC) + d); }); } };
+        auto curveRow = [&] {
+            return Row { "CURVE", c8::trCurveName (c8::trCurveOf (t, ts.c)), [this, t] (int d) { set ([d, t] (c8::Cell& x) {
+                x.tr[t].c = juce::jlimit (0, (int) c8::CurveCount - 1, c8::trCurveOf (t, x.tr[t].c) + d); }); } };
         };
-        switch (c.trType)
+        switch (t)
         {
             case c8::TrGlitch:
                 r.push_back (lenRow());
-                r.push_back ({ "RATE", c8::trGlitchRateName (c.trA), [this] (int d) { set ([d] (c8::Cell& x) { x.trA = juce::jlimit (0, 4, (x.trA < 0 ? 1 : x.trA) + d); }); } });
+                r.push_back ({ "RATE", c8::trGlitchRateName (ts.a), [this] (int d) { set ([d] (c8::Cell& x) { auto& g = x.tr[c8::TrGlitch]; g.a = juce::jlimit (0, 4, (g.a < 0 ? 1 : g.a) + d); }); } });
+                r.push_back ({ "GATE", juce::String (c8::trGlitchGatePct (ts.b)) + "%", [this] (int d) { set ([d] (c8::Cell& x) { auto& g = x.tr[c8::TrGlitch]; g.b = juce::jlimit (10, 90, c8::trGlitchGatePct (g.b) + d * 10); }); } });
                 break;
             case c8::TrSlide:
             {
@@ -1906,7 +2327,7 @@ struct TransitionPanel : juce::Component
                 const juce::String amt = juce::String (si.semis > 0 ? "+" : "") + juce::String (si.semis) + " ST";
                 r.push_back ({ "AMOUNT", si.autoMode ? "AUTO  " + amt : amt, [this] (int d) { set ([d, this] (c8::Cell& x) {
                     const auto info = slideInfo (x);
-                    x.trD = juce::jlimit (-info.range, info.range, info.semis + d); }); } });
+                    x.tr[c8::TrSlide].d = juce::jlimit (-info.range, info.range, info.semis + d); }); } });
                 r.push_back (rangeRow());
                 break;
             }
@@ -1914,11 +2335,11 @@ struct TransitionPanel : juce::Component
             case c8::TrFade:
                 r.push_back (lenRow());
                 r.push_back (curveRow());
-                r.push_back ({ "DEPTH", juce::String (c8::trFadeDepth (c.trA)) + "%", [this] (int d) { set ([d] (c8::Cell& x) { x.trA = juce::jlimit (10, 100, c8::trFadeDepth (x.trA) + d * 10); }); } });
+                r.push_back ({ "DEPTH", juce::String (c8::trFadeDepth (ts.a)) + "%", [this] (int d) { set ([d] (c8::Cell& x) { auto& f = x.tr[c8::TrFade]; f.a = juce::jlimit (10, 100, c8::trFadeDepth (f.a) + d * 10); }); } });
                 break;
             case c8::TrStrum:
-                r.push_back ({ "SPEED", juce::String (c8::trStrumMs (c.trA)) + " MS", [this] (int d) { set ([d] (c8::Cell& x) { x.trA = juce::jlimit (10, 200, c8::trStrumMs (x.trA) + d * 10); }); } });
-                r.push_back ({ "DIRECTION", c8::trStrumDown (c.trB) ? "DOWN" : "UP", [this] (int) { set ([] (c8::Cell& x) { x.trB = c8::trStrumDown (x.trB) ? 0 : 1; }); } });
+                r.push_back ({ "SPEED", juce::String (c8::trStrumMs (ts.a)) + " MS", [this] (int d) { set ([d] (c8::Cell& x) { auto& m = x.tr[c8::TrStrum]; m.a = juce::jlimit (10, 200, c8::trStrumMs (m.a) + d * 10); }); } });
+                r.push_back ({ "DIRECTION", c8::trStrumDown (ts.b) ? "DOWN" : "UP", [this] (int) { set ([] (c8::Cell& x) { auto& m = x.tr[c8::TrStrum]; m.b = c8::trStrumDown (m.b) ? 0 : 1; }); } });
                 break;
             default: break;
         }
@@ -1941,19 +2362,20 @@ struct TransitionPanel : juce::Component
         return g;
     }
     bool hasCurveBox (int type) const { return type == c8::TrSlide || type == c8::TrTapeStop || type == c8::TrFade; }
+    juce::Rectangle<int> closeR (int t) const { auto r = typeRect (t); return r.removeFromRight (20).withHeight (16); }   // the small x on a chip that is on
 
     // the dot at the start of the curve, and the dot at its end (where the change happens)
     juce::Point<float> startDot (const c8::Cell& c) const
     {
         const auto g = geo();
-        return { g.xb - (float) juce::jlimit (1, 16, c.trLen) * g.unit, c.trType == c8::TrFade ? g.yTop : g.yc };
+        return { g.xb - (float) juce::jlimit (1, 16, c.tr[sel].len) * g.unit, sel == c8::TrFade ? g.yTop : g.yc };
     }
     juce::Point<float> endDot (const c8::Cell& c) const
     {
         const auto g = geo();
-        if (c.trType == c8::TrFade) return { g.xb, g.yTop + (g.yBot - g.yTop) * (float) c8::trFadeDepth (c.trA) / 100.f };
+        if (sel == c8::TrFade) return { g.xb, g.yTop + (g.yBot - g.yTop) * (float) c8::trFadeDepth (c.tr[sel].a) / 100.f };
         const auto si = slideInfo (c);
-        if (c.trType == c8::TrTapeStop) return { g.xb, g.yc + (float) std::min (12, si.range) / (float) si.range * g.halfH };
+        if (sel == c8::TrTapeStop) return { g.xb, g.yc + (float) std::min (12, si.range) / (float) si.range * g.halfH };
         return { g.xb, g.yc - (float) si.semis / (float) si.range * g.halfH };
     }
 
@@ -1961,7 +2383,7 @@ struct TransitionPanel : juce::Component
     {
         const auto gm = geo();
         const auto a = startDot (c), b = endDot (c);
-        const int curve = c8::trCurveOf (c.trType, c.trC);
+        const int curve = c8::trCurveOf (sel, c.tr[sel].c);
         const float rightEdge = boxR().toFloat().reduced (10.f, 8.f).getRight();
 
         juce::Path before, glide, after, drop;
@@ -1973,16 +2395,16 @@ struct TransitionPanel : juce::Component
             glide.lineTo (a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * (float) c8::trCurve (curve, t));
         }
         float afterY = b.y;
-        if (c.trType == c8::TrTapeStop || (c.trType == c8::TrSlide && c.trD != c8::kSlideAuto))
+        if (sel == c8::TrTapeStop || (sel == c8::TrSlide && c.tr[sel].d != c8::kSlideAuto))
         {
             afterY = gm.yc;   // the bend springs back at the change
             drop.startNewSubPath (b.x, b.y); drop.lineTo (b.x, afterY);
         }
-        if (c.trType == c8::TrFade)
+        if (sel == c8::TrFade)
         {
             // the next slot fades back in over the same length
             after.startNewSubPath (b.x, b.y);
-            const float len = juce::jmin (rightEdge - b.x, (float) juce::jlimit (1, 16, c.trLen) * gm.unit);
+            const float len = juce::jmin (rightEdge - b.x, (float) juce::jlimit (1, 16, c.tr[sel].len) * gm.unit);
             for (int i = 1; i <= 24; ++i) { const float t = (float) i / 24.f; after.lineTo (b.x + len * t, b.y + (gm.yTop - b.y) * (float) c8::trCurve (curve, t)); }
             after.lineTo (rightEdge, gm.yTop);
         }
@@ -2021,13 +2443,13 @@ struct TransitionPanel : juce::Component
             if (movable) { g.setColour (lit ? kRedHot : kRed); g.fillEllipse (p.x - 2.5f, p.y - 2.5f, 5.f, 5.f); }
         };
         dot (a, true, dragging == 1 || hoverDot == 1);
-        dot (b, c.trType != c8::TrTapeStop, dragging == 2 || hoverDot == 2);
+        dot (b, sel != c8::TrTapeStop, dragging == 2 || hoverDot == 2);
 
         // readouts
         g.setFont (mono (9.5f));
         g.setColour (kInk);
-        g.drawText ("LENGTH  " + trLenText (c.trLen), boxR().getX() + 8, boxR().getY() + 4, 150, 14, juce::Justification::centredLeft);
-        if (c.trType == c8::TrSlide)
+        g.drawText ("LENGTH  " + trLenText (c.tr[sel].len), boxR().getX() + 8, boxR().getY() + 4, 150, 14, juce::Justification::centredLeft);
+        if (sel == c8::TrSlide)
         {
             const auto si = slideInfo (c);
             g.drawText ("AMOUNT  " + juce::String (si.semis > 0 ? "+" : "") + juce::String (si.semis) + " ST", boxR().getX() + 130, boxR().getY() + 4, 120, 14, juce::Justification::centredLeft);
@@ -2053,10 +2475,30 @@ struct TransitionPanel : juce::Component
                             boxR().getX() + 8, boxR().getBottom() - 14, boxR().getWidth() - 16, 12, juce::Justification::centredLeft);
             }
         }
-        else if (c.trType == c8::TrFade)
-            g.drawText ("DEPTH  " + juce::String (c8::trFadeDepth (c.trA)) + "%", boxR().getX() + 130, boxR().getY() + 4, 120, 14, juce::Justification::centredLeft);
+        else if (sel == c8::TrFade)
+            g.drawText ("DEPTH  " + juce::String (c8::trFadeDepth (c.tr[sel].a)) + "%", boxR().getX() + 130, boxR().getY() + 4, 120, 14, juce::Justification::centredLeft);
         else
-            g.drawText ("DIVES " + juce::String (std::min (12, c8::trBendRange (c.trA))) + " ST", boxR().getX() + 130, boxR().getY() + 4, 120, 14, juce::Justification::centredLeft);
+            g.drawText ("DIVES " + juce::String (std::min (12, c8::trBendRange (c.tr[sel].a))) + " ST", boxR().getX() + 130, boxR().getY() + 4, 120, 14, juce::Justification::centredLeft);
+    }
+
+    // nothing chosen: a plain cut, or a hint to pick the effect to edit
+    void drawEmpty (juce::Graphics& g, const c8::Cell& c)
+    {
+        const auto gm = geo();
+        const float rightEdge = boxR().toFloat().reduced (10.f, 8.f).getRight();
+        g.setColour (kGreyDim);
+        g.drawLine (gm.x0, gm.yc, rightEdge, gm.yc, 1.f);
+        g.setColour (kRedDim);
+        g.drawLine (gm.xb, gm.yTop - 6.f, gm.xb, gm.yBot + 6.f, 1.f);
+        g.setColour (kGrey);
+        g.setFont (mono (8.f));
+        g.drawText ("CHANGE", (int) gm.xb - 24, (int) gm.yBot + 4, 48, 10, juce::Justification::centred);
+        g.setColour (kInk.withAlpha (0.55f));
+        g.fillRect (gm.x0, gm.yc - 4.f, gm.xb - gm.x0, 8.f);
+        g.fillRect (gm.xb, gm.yc - 4.f, rightEdge - gm.xb, 8.f);
+        g.setColour (kGrey);
+        g.setFont (mono (9.5f));
+        g.drawText (c.hasAnyTr() ? "PICK AN EFFECT ABOVE TO SEE ITS SETTINGS" : "A PLAIN CUT: NOTHING ADDED", boxR().withTrimmedTop (6), juce::Justification::centredTop);
     }
 
     // a still picture for the types with nothing to drag
@@ -2073,24 +2515,24 @@ struct TransitionPanel : juce::Component
         g.drawText ("CHANGE", (int) gm.xb - 24, (int) gm.yBot + 4, 48, 10, juce::Justification::centred);
         g.setColour (kRed);
         const float h = 22.f;
-        if (c.trType == c8::TrGlitch)
+        if (sel == c8::TrGlitch)
         {
             const float quarter = gm.unit * 4.f;
-            const float start = gm.xb - (float) c.trLen * gm.unit;
+            const float start = gm.xb - (float) c.tr[sel].len * gm.unit;
             g.setColour (kInk.withAlpha (0.55f));
             g.fillRect (gm.x0, gm.yc - h * 0.5f, start - gm.x0, h);
             g.setColour (kRed);
-            const float r = (float) c8::trGlitchRate (c.trA) * quarter;
-            for (float x = start; x < gm.xb - 1.f; x += r) g.fillRect (x, gm.yc - h * 0.5f, juce::jmin (r * 0.5f, gm.xb - x), h);
+            const float r = (float) c8::trGlitchRate (c.tr[sel].a) * quarter;
+            for (float x = start; x < gm.xb - 1.f; x += r) g.fillRect (x, gm.yc - h * 0.5f, juce::jmin (r * (float) c8::trGlitchGate (c.tr[sel].b), gm.xb - x), h);
             g.setColour (kInk.withAlpha (0.55f));
             g.fillRect (gm.xb, gm.yc - h * 0.5f, rightEdge - gm.xb, h);
         }
-        else if (c.trType == c8::TrStrum)
+        else if (sel == c8::TrStrum)
         {
             g.setColour (kInk.withAlpha (0.55f));
             g.fillRect (gm.x0, gm.yc - 4.f, gm.xb - gm.x0, 8.f);
-            const float gap = juce::jlimit (4.f, 14.f, (float) c8::trStrumMs (c.trA) / 200.f * 36.f);
-            const bool down = c8::trStrumDown (c.trB);
+            const float gap = juce::jlimit (4.f, 14.f, (float) c8::trStrumMs (c.tr[sel].a) / 200.f * 36.f);
+            const bool down = c8::trStrumDown (c.tr[sel].b);
             g.setColour (kRed);
             for (int k = 0; k < 4; ++k)
             {
@@ -2126,17 +2568,31 @@ struct TransitionPanel : juce::Component
 
         for (int t = 0; t < c8::TrNumTypes; ++t)
         {
+            // an effect that is on is filled; the one whose settings are shown below is the bright one. CUT is lit when nothing is on.
             auto r = typeRect (t).toFloat();
-            const bool on = c.trType == t;
+            const bool on = t == 0 ? ! c.hasAnyTr() : c.hasTr (t);
+            const bool shown = sel == t;
             const bool hov = hoverType == t;
-            g.setColour (on ? kRed : (hov ? kPanel2.brighter (0.25f) : kPanel2));
+            g.setColour (on ? (shown ? kRed : kRed.withAlpha (0.55f)) : (hov ? kPanel2.brighter (0.25f) : kPanel2));
             g.fillRect (r);
+            if (shown && on) { g.setColour (kInk); g.drawRect (r, 1.5f); }
             g.setColour (on ? kBg : kInk);
             g.setFont (latin (13.f).withExtraKerningFactor (0.08f));
             g.drawText (c8::trName (t), r.withTrimmedBottom (9.f), juce::Justification::centred);
             g.setColour (on ? kBg.withAlpha (0.75f) : kRed);
             g.setFont (jp (8.f, false));
             g.drawText (juce::String::fromUTF8 (kTrJp[t]), r.withTrimmedTop (17.f), juce::Justification::centred);
+            if (t > 0 && on)
+            {
+                // the little x takes this effect off again
+                const auto x = closeR (t).toFloat();
+                const bool xh = hoverClose == t;
+                g.setColour (xh ? kBg : kBg.withAlpha (0.45f));
+                g.fillRect (x);
+                g.setColour (xh ? kRedHot : kInk);
+                g.setFont (latin (11.f));
+                g.drawText (juce::String::fromUTF8 ("×"), x, juce::Justification::centred);
+            }
         }
 
         // the picture
@@ -2147,7 +2603,7 @@ struct TransitionPanel : juce::Component
         {
             juce::Graphics::ScopedSaveState ss (g);
             g.reduceClipRegion (boxR().reduced (1));
-            if (hasCurveBox (c.trType)) drawCurve (g, c); else drawSketch (g, c);
+            if (sel <= 0) drawEmpty (g, c); else if (hasCurveBox (sel)) drawCurve (g, c); else drawSketch (g, c);
         }
 
         const auto rs = rows();
@@ -2174,7 +2630,9 @@ struct TransitionPanel : juce::Component
         }
         g.setColour (kGrey);
         g.setFont (mono (9.f));
-        g.drawFittedText (kTrHelp[juce::jlimit (0, (int) c8::TrNumTypes - 1, c.trType)], 10, getHeight() - 22, 352, 16, juce::Justification::centredLeft, 1, 0.8f);
+        g.drawFittedText (sel <= 0 ? juce::String (c.hasAnyTr() ? "CLICK AN EFFECT TO EDIT IT  //  X TAKES IT OFF" : "CLICK ONE OR MORE EFFECTS  //  THEY STACK, EACH WITH ITS OWN SETTINGS")
+                                    : juce::String (kTrHelp[juce::jlimit (0, (int) c8::TrNumTypes - 1, sel)]) + (c.numTr() > 1 ? "  //  " + juce::String (c.numTr()) + " EFFECTS ON" : juce::String()),
+                          10, getHeight() - 22, 352, 16, juce::Justification::centredLeft, 1, 0.8f);
     }
 
     void hit (juce::Point<int> p, int& type, int& row, int& side) const
@@ -2193,9 +2651,9 @@ struct TransitionPanel : juce::Component
     // which dot is under the pointer: 1 = start (length), 2 = end (amount or depth)
     int dotAt (juce::Point<int> p, const c8::Cell& c) const
     {
-        if (! hasCurveBox (c.trType)) return 0;
+        if (! hasCurveBox (sel)) return 0;
         const auto pf = p.toFloat();
-        if (endDot (c).getDistanceFrom (pf) <= 10.f && c.trType != c8::TrTapeStop) return 2;
+        if (endDot (c).getDistanceFrom (pf) <= 10.f && sel != c8::TrTapeStop) return 2;
         if (startDot (c).getDistanceFrom (pf) <= 10.f) return 1;
         return 0;
     }
@@ -2203,23 +2661,40 @@ struct TransitionPanel : juce::Component
     void mouseMove (const juce::MouseEvent& e) override
     {
         hit (e.getPosition(), hoverType, hoverRow, hoverSide);
+        hoverClose = -1;
+        { const auto c = get(); for (int t = 1; t < c8::TrNumTypes; ++t) if (c.hasTr (t) && closeR (t).contains (e.getPosition())) hoverClose = t; }
         hoverDot = dotAt (e.getPosition(), get());
         repaint();
     }
-    void mouseExit (const juce::MouseEvent&) override { hoverType = hoverRow = -1; hoverSide = 0; hoverDot = 0; repaint(); }
+    void mouseExit (const juce::MouseEvent&) override { hoverType = hoverRow = hoverClose = -1; hoverSide = 0; hoverDot = 0; repaint(); }
     void mouseDown (const juce::MouseEvent& e) override
     {
         const auto c = get();
-        if (c.trType == c8::TrSlide && autoR().contains (e.getPosition()))
+        if (sel == c8::TrSlide && autoR().contains (e.getPosition()))
         {
             const auto si = slideInfo (c);
-            set ([si] (c8::Cell& x) { x.trD = si.autoMode ? si.semis : c8::kSlideAuto; });   // manual starts where AUTO was
+            set ([si] (c8::Cell& x) { x.tr[c8::TrSlide].d = si.autoMode ? si.semis : c8::kSlideAuto; });   // manual starts where AUTO was
             return;
         }
         dragging = dotAt (e.getPosition(), c);
         if (dragging != 0) { mouseDrag (e); return; }
         int t, r, sd; hit (e.getPosition(), t, r, sd);
-        if (t >= 0) set ([t] (c8::Cell& x) { if (x.trType != t) { x.trType = t; x.trA = -1; x.trB = -1; x.trC = -1; x.trD = c8::kSlideAuto; } });
+        if (t >= 0)
+        {
+            const auto cc = get();
+            if (t == 0) { set ([] (c8::Cell& x) { x.clearTr(); }); sel = 0; }                                   // CUT: take everything off
+            else if (cc.hasTr (t) && closeR (t).contains (e.getPosition()))
+            {
+                set ([t] (c8::Cell& x) { x.removeTr (t); });                                                     // the x: take just this one off
+                if (sel == t) { sel = 0; const auto n = get(); for (int k = 1; k < c8::TrNumTypes; ++k) if (n.hasTr (k)) { sel = k; break; } }
+            }
+            else
+            {
+                if (! cc.hasTr (t)) set ([t] (c8::Cell& x) { x.addTr (t); });                                    // a new effect stacks onto the others
+                sel = t;
+                repaint();
+            }
+        }
         else if (r >= 0) { auto rs = rows(); if (r < (int) rs.size()) rs[(size_t) r].step (sd); }
     }
     void mouseDrag (const juce::MouseEvent& e) override
@@ -2230,19 +2705,19 @@ struct TransitionPanel : juce::Component
         if (dragging == 1)
         {
             const int len = snapLength ((int) std::lround ((g.xb - (float) e.x) / g.unit));
-            if (len != c.trLen) set ([len] (c8::Cell& x) { x.trLen = len; });
+            if (len != c.tr[sel].len) set ([len, t = sel] (c8::Cell& x) { x.tr[t].len = len; });
         }
-        else if (c.trType == c8::TrSlide)
+        else if (sel == c8::TrSlide)
         {
             const auto si = slideInfo (c);
             const int semis = juce::jlimit (-si.range, si.range, (int) std::lround ((g.yc - (float) e.y) / g.halfH * (float) si.range));
-            if (c.trD != semis) set ([semis] (c8::Cell& x) { x.trD = semis; });
+            if (c.tr[sel].d != semis) set ([semis] (c8::Cell& x) { x.tr[c8::TrSlide].d = semis; });
         }
-        else if (c.trType == c8::TrFade)
+        else if (sel == c8::TrFade)
         {
             const float f = juce::jlimit (0.f, 1.f, ((float) e.y - g.yTop) / (g.yBot - g.yTop));
             const int depth = juce::jlimit (10, 100, 10 * (int) std::lround (f * 10.f));
-            if (c8::trFadeDepth (c.trA) != depth) set ([depth] (c8::Cell& x) { x.trA = depth; });
+            if (c8::trFadeDepth (c.tr[sel].a) != depth) set ([depth] (c8::Cell& x) { x.tr[c8::TrFade].a = depth; });
         }
     }
     void mouseUp (const juce::MouseEvent&) override { dragging = 0; repaint(); }
@@ -2256,7 +2731,8 @@ struct TransitionPanel : juce::Component
     Crimson8Editor& editor;
     int cell;
     juce::String title;
-    int hoverType = -1, hoverRow = -1, hoverSide = 0, hoverDot = 0, dragging = 0;
+    int hoverType = -1, hoverRow = -1, hoverSide = 0, hoverDot = 0, hoverClose = -1, dragging = 0;
+    int sel = 0;   // the effect whose settings and picture are shown (0 = none)
 };
 } // namespace
 
@@ -2336,7 +2812,7 @@ void Crimson8Editor::drawTransitionIcons (juce::Graphics& g, const c8::Pattern& 
     for (const auto& ic : transitionIcons (pat))
     {
         const auto& c = pat.cells[ic.cell];
-        const bool set = c.trType != c8::TrCut;
+        const bool set = c.hasAnyTr();
         const bool hov = hover.kind == HitKind::Transition && hover.a == ic.cell;
         const bool open = popupCell == ic.cell;
         const float r = set || hov || open ? 8.f : 6.f;
@@ -2351,7 +2827,9 @@ void Crimson8Editor::drawTransitionIcons (juce::Graphics& g, const c8::Pattern& 
         {
             g.setColour (kBg);
             g.setFont (latin (9.f));
-            g.drawText (juce::String::charToString (c8::trName (c.trType)[0]), juce::Rectangle<float> (ic.centre.x - 6.f, ic.centre.y - 6.f, 12.f, 12.f), juce::Justification::centred);
+            // one effect: its first letter; several: how many
+            int only = 0; for (int t = 1; t < c8::TrNumTypes; ++t) if (c.hasTr (t)) only = t;
+            g.drawText (c.numTr() > 1 ? juce::String (c.numTr()) : juce::String::charToString (c8::trName (only)[0]), juce::Rectangle<float> (ic.centre.x - 6.f, ic.centre.y - 6.f, 12.f, 12.f), juce::Justification::centred);
         }
     }
 }

@@ -29,11 +29,13 @@ public:
     void selectCell (int c) { selected = c; proc.selectedCell.store (c); repaint(); }
     void setStackMode (bool b) { stackMode = b; repaint(); }
     void setFileMode (bool b) { fileMode = b; repaint(); }
+    void selectLayer (int l) { proc.activeLayer.store (juce::jlimit (0, c8::kLayers - 1, l)); clearArmedUntil = 0; repaint(); }
+    void armClearLayer() { clearArmedUntil = juce::Time::getMillisecondCounter() + 3000; repaint(); }
 
 private:
     void timerCallback() override;
 
-    enum class HitKind { None, Root, Chord, Cell, Division, Button, Step, Key, SlotOct, PlaySeq, Take, Tab, ScMenu, ScStep, SeqFile, DragMidi, PresetPrev, PresetNext, PresetMenu, Lamp, Transition, DropInfo, Fader, LevelMode, KeyMode };
+    enum class HitKind { None, Root, Chord, Cell, Division, Button, Step, Key, SlotOct, PlaySeq, Take, Tab, ScMenu, ScStep, SeqFile, DragMidi, PresetPrev, PresetNext, PresetMenu, Lamp, Transition, DropInfo, Fader, LevelMode, KeyMode, Layer, LayerLamp, LayerClear, Mp3, LinkSettings, LinkChords, Combine };
     struct Hit { HitKind kind = HitKind::None; int a = 0; int b = 0; };
     Hit hitTest (juce::Point<int>) const;
 
@@ -55,6 +57,11 @@ public:
 private:
     juce::Rectangle<int> scopeR[3];   // SEQUENCE, SLOT, RESET SLOT
     bool isSlotParam (const juce::String& id) const { return id == "octave" || id == "velocity" || id == "voicing" || id == "inversion"; }
+    // everything that a layer can have its own copy of when LINK SETTINGS is off
+    bool isLayerParam (const juce::String& id) const
+    {
+        return isSlotParam (id) || id == "scMode" || id == "scRate" || id == "scGate" || id == "scDepth" || id == "scRelease" || id == "arpOct";
+    }
     void stepSlot (const juce::String& id, int delta);
     void resetSlotField (const juce::String& id);
     juce::String slotValueText (const juce::String& id, const c8::Cell&, bool& overridden) const;
@@ -97,14 +104,35 @@ private:
     // sidechain strip: the controls shown depend on the selected mode
     struct ScControl { const char* param; const char* label; const char* jp; };
     std::vector<ScControl> sidechainControls() const;
-    int sidechainMode() const;
+    int sidechainMode() const;        // the mode the strip shows: the selected slot's own, in SLOT mode, else the layer's
+    int layerScMode() const;
+    bool slotScOverridden (int field) const;   // 0 mode, 1 rate, 2 gate, 3 arp octaves
+    juce::String scValueText (const juce::String& param) const;
+    void stepSlotSidechain (const juce::String& param, int delta);
+    void resetSlotSidechain (int field);       // -1 = all four
+    void showSlotSidechainMenu();
     juce::Rectangle<int> sidechainR, scMenuR, scHintR;
     struct ScCol { juce::Rectangle<int> label, minus, value, plus; };
     ScCol scCols[3];
     std::unique_ptr<juce::LookAndFeel> menuLook;
 
-    // sequence files and MIDI export
-    juce::Rectangle<int> seqBtnR[3], dragR, infoR;
+    // layers: 1 2 3 4 with an on/off lamp each, and CLEAR LAYER (asks twice) at the left of the SEQUENCE header
+    juce::Rectangle<int> layerBoxR[c8::kLayers], layerLampR[c8::kLayers], layerClearR, linkSettingsR, linkChordsR, combineR;
+    juce::uint32 clearArmedUntil = 0, linkArmedUntil = 0;
+    void clickLinkSettings();
+    void clickLinkChords();
+    void clickCombine();
+    juce::String paramFor (const juce::String& id) const;   // the parameter a stepper edits: the active layer's own when settings aren't linked
+    void clickLayer (int layer);
+    void clickLayerLamp (int layer);
+    void clickLayerClear();
+    void drawLayers (juce::Graphics&);
+    bool clearIsArmed() const { return juce::Time::getMillisecondCounter() < clearArmedUntil; }
+
+    // sequence files and MIDI export (and, in REDLINE SYNTH, MP3 export)
+    juce::Rectangle<int> seqBtnR[3], dragR, infoR, mp3R;
+    void showMp3Menu();
+    void exportMp3As (int loops);
     // OUTPUT column: MIX and LEVEL faders (and CHANNEL)
     juce::Rectangle<int> outputR, faderR[2], levelModeR;
     int draggingFader = -1;

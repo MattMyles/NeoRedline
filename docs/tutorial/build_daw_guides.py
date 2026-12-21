@@ -73,14 +73,14 @@ def status_rows(rows):
 
 
 def basics(name, extra_note=""):
-    pins = [(735, 27), (136, 127), (300, 127), (160, 547), (200, 685), (1117, 684)]
+    pins = [(735, 27), (136, 127), (300, 127), (160, 547), (200, 685), (1122, 684)]
     leg = [
         "<b>SYNTH tab</b>: choose one of 36 sounds with <b>◀ ▶</b>, and shape it with the knobs.",
         "<b>ROOT</b>: pick the note a chord is built on.",
         "<b>CHORD</b>: pick the chord (52 types). <b>SHIFT</b>+click stacks chords.",
         "<b>KEYBOARD</b>: on the SYNTH tab, click and hold a key to hear the sound (<b>PLAY</b>). On the SEQUENCER tab it edits the chord's notes (<b>EDIT NOTES</b>).",
         "<b>SEQUENCE timeline</b>: each box is a chord, up to 8 bars. Click a box, then pick a root and a chord.",
-        "<b>EXPORT .MID</b> saves the sequence as a MIDI file.",
+        "<b>EXPORT .MID</b> saves the sequence as a MIDI file. <b>EXPORT .MP3</b> (next to it) saves it as sound.",
     ]
     return f"""
 <div class="cols">
@@ -103,6 +103,8 @@ def basics(name, extra_note=""):
       <li><b>ARPEGGIO:</b> the dropdown under the chord grid (<b>SIDECHAIN + ARP</b>) has ARP UP, DOWN, UP-DN and RANDOM.</li>
       <li><b>GLIDE:</b> double-click a diamond between two boxes for SLIDE, GLITCH, FADE, STRUM and TAPE STOP.</li>
       <li><b>SPLIT A BAR:</b> the <b>1 · 1/2 · 1/4</b> buttons above a bar put two or four chords in it.</li>
+      <li><b>LAYERS:</b> the buttons <b>1 2 3 4</b> above the timeline are four layers that play together (a bass line under the chords, say). The lamp beside each number switches a layer on or off.</li>
+      <li><b>EXPORT .MP3:</b> saves the whole sequence, every layer, as a 320 kbps MP3 with the current sound, no DAW needed.</li>
       <li><b>SAVE / LOAD</b> keep a sequence as a file. The project also stores it.</li>
     </ul>
     {extra_note}

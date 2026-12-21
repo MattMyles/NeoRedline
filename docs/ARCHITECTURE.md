@@ -22,6 +22,8 @@ Crimson8Editor ──writes──► SharedPattern ──reads──► Crimson8
 | `Source/PluginProcessor.*` | Parameters (APVTS), playhead reading, the internal preview clock, MIDI assembly, state save/load, and UI/diagnostic atomics. |
 | `Source/PluginEditor.*` | One custom-painted 1280×900 component. Hit-testing, layout and drawing are all hand-written. |
 | `Source/LiveTake.h` | The REC TAKE capture buffer (see below). |
+| `Source/AudioExport.h`, `Source/Mp3Encoder.h` | REDLINE SYNTH's EXPORT .MP3: the offline render of a sequence through the synth, and the LAME wrapper (see "Layers" and "MP3 export" below). |
+| `third_party/lame/` | LAME 3.100, bundled and built as the static library `mp3lame` (LGPL; see its `README-NEO.md`). |
 | `Source/SynthEngine.h`, `SynthPresets.h` | REDLINE SYNTH: the JUCE-free synthesizer, its parameter table and the 36 factory sounds. |
 | `Source/SynthPanel.*`, `UiStyle.h` | REDLINE SYNTH's SYNTH page; the palette and drawing helpers shared with the main editor. |
 | `tests/engine_test.cpp` | Engine, chord, live-take and synthesizer unit tests (all must pass). |
@@ -30,9 +32,30 @@ Crimson8Editor ──writes──► SharedPattern ──reads──► Crimson8
 ## Data model
 
 - **Cell** (one slot): `root` (−1 means a rest, 0–11 is C–B), `mask` (a 64-bit set of chord types; stacking is OR), `addMask` and `remMask` (keyboard edits as bits for offsets −12…+51 from the root), and `octShift` (−3…+3), and optional per-slot `vel` (0 = follow), `voicing` and `inversion` (−1 = follow). `Cell::notes()` and `Cell::velocity()` resolve these against the sequence `Settings`.
-- **Pattern**: `numMeasures` (1–8), `division[8]` (1, 2 or 4 slots per bar) and `cells[32]` (4 per bar). A half-bar division uses cells 0 and 2 of the bar, and a whole bar uses cell 0.
-- **SharedPattern**: the same data stored as atomics. The editor writes and the audio thread reads, with no locks.
+- **Pattern**: `numMeasures` (1–8), `division[8]` (1, 2 or 4 slots per bar) and `cells[32]` (4 per bar). A half-bar division uses cells 0 and 2 of the bar, and a whole bar uses cell 0. One Pattern is one **layer** (see Layers below).
+- **SharedPattern**: the same data stored as atomics. The editor writes and the audio thread reads, with no locks. There is one per layer.
 - **Settings** come from parameters: octave, velocity, voicing, inversion and channel.
+
+## Layers
+
+There are four layers (`c8::kLayers`), each a complete `Pattern` with its own `SharedPattern` (`layerData[]` in the processor). The processor's `getPattern()` / `setPattern()` work on the **active layer** (`activeLayer`, what the editor shows); `getPattern (layer)` reads any layer. LENGTH (`numMeasures`) comes from the shared `length` parameter. Each layer's on/off switch is a host parameter, `layer1` to `layer4` (default on).
+
+`c8::LayeredEngine` (in `SeqEngine.h`) owns one `Engine` per layer and turns their events into one list:
+
+- A layer that is off is run with `Transport::playing = false`, so it releases its notes and stays silent (previews still work on it).
+- Notes are tracked across layers (`heldVel[layer][channel][note]`). With `setCombineNotes (true)` (the `combineNotes` parameter, default on in the plugins) a note two layers hold at once is sounded once: the strike carries the sum of the holders' velocities (capped at 127), a second layer striking at the same sample just raises the velocity of the note-on already sent, one joining later makes a note-off and note-on at the combined velocity, and a layer letting go of a note others still hold sends nothing. Off, everything passes through untouched: the note is sent twice and a note-off from one layer ends the other's too (MIDI has one note per pitch and channel). Note-offs sort before note-ons at the same sample, so a note handed from one layer to another is struck again.
+- In the MIDI FX plug-in and for MIDI files, CC and pitch bend are channel-wide, so only the **primary layer** passes them on: a layer in Pump mode that is on and holds chords, else the first that is on and holds chords, else a pumping layer that is on, else the first that is on. When the primary layer changes, the merger sends CC7 / CC11 = 127 and bend = centre first and calls `Engine::forgetControllers()` on the new one.
+- With one layer on, the result is event-for-event what a plain `Engine` produces (the tests check this for every sidechain mode and several block sizes).
+
+**Links.** `settingsLink` (default on): on, every layer uses layer 1's `octave`, `velocity`, `voicing`, `inversion` and sidechain / arp (`scMode`, `scRate`, `scGate`, `scDepth`, `scRelease`, `arpOct`); off, layers 2 to 4 use their own (`octave2` … `arpOct4`; `layerSettings()` swaps them in, `LayeredEngine::process` takes one `Settings` per layer, and the trigger notes go to every layer, each of which uses them only if it is in Trigger mode). `setSettingsLinked (false)` copies layer 1's values first. `chordLink` (default off): on, `setPattern()` writes the pattern to every layer, so edits, `clearLayer()` and MIDI import reach all of them; `setChordsLinked (true)` copies layer 1 onto the rest first. Neither the audio thread nor the file format needs to know: linked layers simply hold identical data.
+
+State: layer 1 is the `SEQ` node, exactly as before; layers 2 to 4 are `SEQ2` to `SEQ4`, written only when they hold chords, so old projects and `.nrseq` files load as "everything on layer 1" and a state without a layer clears it. `renderMidi()` runs a `LayeredEngine` too.
+
+- In REDLINE SYNTH, `setPerLayerControllers (true)`: no primary layer, every layer's CC and bend pass through, each event carrying its `NoteEvent::layer`. `processBlock` turns the layer into the MIDI channel (layer n = channel n) for the synth only, external keys are put on channel 1, LEVEL via CC goes to all four channels, and `c8::syn::Synth` keeps pitch bend and CC7 / CC11 (and each voice's gain) per channel (`kChannels` = 4), and its voices are keyed by note **and channel** (32 voices; a note-off names its channel), so two layers on the same note are two voices and one letting go leaves the other. For that reason the synth path runs `LayeredEngine` with combining off (`setCombineNotes (false)`); COMBINE NOTES only affects MIDI output (`renderMidi`, takes, and the MIDI FX plug-in). A REC TAKE keeps the original channel and only the first layer's controllers. `renderSequenceAudio` does the same through `NoteEvent::layer`.
+
+## MP3 export (REDLINE SYNTH)
+
+`c8::renderSequenceAudio()` (`AudioExport.h`, JUCE-free) runs a `LayeredEngine` and a private `c8::syn::Synth` offline, in 256-sample blocks, at the loop's tempo and meter (`uiBpm`, `uiTsNum` / `uiTsDen`). It applies MIX (the wet side) and LEVEL the same way `renderMidi()` and `processBlock()` do, plays the requested number of passes, releases, and lets the sound ring out until it has been quiet for 0.25 s (at most 10 s). A result above −1 dBFS is turned down to that. `c8::encodeMp3()` (`Mp3Encoder.h`) encodes it with LAME as 320 kbps CBR joint stereo and writes the Info frame, so players show the right length. It never touches the live synth or the audio thread; it runs on the message thread while the editor waits.
 
 ## Engine timing
 
@@ -76,9 +99,13 @@ All the modes live in the engine (`Settings::scMode`):
 
 - **Arp**: like Gate, it walks the grid (`scRate`, `scGate`), but anchors the steps to the start of the slot, so every slot restarts its pattern, and plays one note per step. `Engine::arpCycle()` builds the order (up, down, or up-and-back without repeating the ends, over 1 to 3 octaves); the cycle is cached per slot and settings, so steps don't rebuild it. Random picks by a hash of the slot and step, so it is the same on every pass and in DROP MIDI. GLITCH and STRUM are skipped.
 
+## Sidechain per slot
+
+A `Cell` can carry its own sidechain choice: `scMode` (the menu index: 0 Off, 1 Gate, 5 to 8 Arp up / down / up-down / random; −1 = follow the layer), `scRate` (index into `scRates()`), `scGate` (%) and `scArpOct`. In `Engine::process()` the slot walk makes a per-slot copy of the `Settings` with `applySlotSidechain()` (unless the layer is in Trigger mode) and uses it for the gate / arp grid, the arp cycle and the change hash. Pump and the controller / pitch-bend pass (`runShapes`) keep using the layer's settings: they are channel-wide. State: `scm`, `scr`, `scg`, `sco` attributes on the `C` nodes, written only when set.
+
 ## Transitions
 
-Each `Cell` stores the transition **into** it (`trType`, `trLen` in 16ths, settings `trA` and `trB`, a curve `trC` and, for SLIDE, an amount `trD`; `-1` and `kSlideAuto` mean "the default"). For the first slot, that's the loop wrap. While walking the block, the engine also finds the next slot and its transition window (`windowStart`):
+Each `Cell` stores the transitions **into** it: a set `trMask` (bit t = effect t is on: GLITCH, SLIDE, FADE, STRUM, TAPE STOP; no bits = a cut) and, per effect, a `TrSet` `tr[t]` with `len` (16ths), settings `a` and `b`, a curve `c` and, for SLIDE, an amount `d` (`-1` and `kSlideAuto` mean "the default"). Effects stack, each with its own window: `windowStart()` takes the effect's type, `shapeAt()` multiplies the FADE and TAPE STOP levels and adds the SLIDE and TAPE STOP pitch moves (the larger bend range wins), GLITCH and STRUM are handled in the slot walk (GLITCH's `tr[TrGlitch].a` is the step rate and `.b` the gate, the share of each step that sounds, `trGlitchGate()`). For the first slot, that's the loop wrap. While walking the block, the engine also finds the next slot and its transition window (`windowStart`):
 
 - **GLITCH** acts as a 50% gate on its own grid inside the window.
 - **STRUM** staggers the new chord's note-ons. Notes that fall past the end of the block wait in `pendingStrum`.
@@ -96,7 +123,7 @@ Stopping the transport resets both.
 
 ## State
 
-The APVTS tree is saved with a `SEQ` child: `M` nodes hold divisions, and `C` nodes hold each cell's root, mask, add, rem (as hex) and octave shift.
+The APVTS tree is saved with a `SEQ` child (layer 1; `SEQ2` to `SEQ4` hold the other layers when they have chords): `M` nodes hold divisions, and `C` nodes hold each cell's root, mask, add, rem (as hex) and octave shift. Transitions are `tm` (the effect set) plus `t<type>l / a / b / c / d` for each effect that is on; the older single-effect attributes `tt tl ta tb tc td` are still read.
 
 ## REDLINE SYNTH
 
@@ -115,7 +142,7 @@ The synth build (`NR_SYNTH=1`, target `RedlineSynth`) is the same processor and 
 | default | AU + VST3 on macOS, VST3 elsewhere. Product name "NEO REDLINE", plugin code `Nrdl`, manufacturer `Fsdy`. |
 | `-DNR_DEV=ON` | A separate "NEO // REDLINE DEV" plugin (code `Nrdv`) with the on-screen diagnostic line (`NR_DIAG`). |
 | `-DNR_COPY_AFTER_BUILD=OFF` | Don't copy into the user's plug-in folders (used by CI and the installer build). |
-| always | A second plugin, `RedlineSynth` ("REDLINE SYNTH", code `Nrsy`, `aumu`): AU, VST3 and, on macOS, Standalone. Also `RedlineSynthRender` (plain C++). |
+| always | The static library `mp3lame` (LAME), linked into REDLINE SYNTH, `C8SnapshotSynth` and `NeoRedlineTests`. A second plugin, `RedlineSynth` ("REDLINE SYNTH", code `Nrsy`, `aumu`): AU, VST3 and, on macOS, Standalone. Also `RedlineSynthRender` (plain C++). |
 | `-DC8_SNAPSHOT=ON` | Also builds `C8SnapshotSynth`, the synth variant of the renderer. |
 | `-DC8_SNAPSHOT=ON` | Also build the `C8Snapshot` UI renderer. |
 

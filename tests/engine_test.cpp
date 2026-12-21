@@ -3,6 +3,8 @@
 #include "../Source/LiveTake.h"
 #include "../Source/MidiImport.h"
 #include "../Source/SynthPresets.h"
+#include "../Source/AudioExport.h"
+#include "../Source/Mp3Encoder.h"
 #include <cmath>
 #include <algorithm>
 #include <cstdio>
@@ -510,7 +512,7 @@ int main()
         Pattern p; p.numMeasures = 2;
         p.cells[0] = { 0, bit ("maj") };
         p.cells[4] = { 7, bit ("maj") };
-        p.cells[4].trType = type; p.cells[4].trLen = len; p.cells[4].trA = a; p.cells[4].trB = b;
+        p.cells[4].setOnlyTr (type); p.cells[4].tr[type].len = len; p.cells[4].tr[type].a = a; p.cells[4].tr[type].b = b;
         return p;
     };
     const double PPS = 120.0 / 60.0 / 48000.0;
@@ -604,7 +606,7 @@ int main()
     // the shared copy carries transitions
     {
         Pattern p = twoBars (TrFade, 8, 60, 1); SharedPattern sp; sp.write (p); auto q = sp.read();
-        CHECK (q.cells[4].trType == TrFade && q.cells[4].trLen == 8 && q.cells[4].trA == 60 && q.cells[4].trB == 1, "transitions: survive the UI -> audio handoff");
+        CHECK (q.cells[4].hasTr (TrFade) && q.cells[4].numTr() == 1 && q.cells[4].tr[TrFade].len == 8 && q.cells[4].tr[TrFade].a == 60 && q.cells[4].tr[TrFade].b == 1, "transitions: survive the UI -> audio handoff");
     }
 
 
@@ -636,23 +638,23 @@ int main()
         // C -> G, nearest G is 5 down, clamped to the +-2 range: the full dive is 2 semitones = 8191 steps of the +-2 range
         Pattern base = twoBars (TrSlide, 4, 0, -1);
         CHECK (near (bendAt (base, 3.5), 4096.5), "slide: the default curve is smooth, half way at the middle");
-        Pattern lin = base; lin.cells[4].trC = CurveLinear;
-        Pattern late = base; late.cells[4].trC = CurveLate;
+        Pattern lin = base; lin.cells[4].tr[TrSlide].c = CurveLinear;
+        Pattern late = base; late.cells[4].tr[TrSlide].c = CurveLate;
         CHECK (near (bendAt (lin, 3.25), 8192 - 0.25 * 8191) && near (bendAt (base, 3.25), 8192 - 0.15625 * 8191) && near (bendAt (late, 3.25), 8192 - 0.015625 * 8191),
                "slide: linear, smooth and late curves move differently");
         // a fixed amount: +1 semitone on a +-12 range, ignoring the next chord
-        Pattern fixedUp = twoBars (TrSlide, 4, 1, -1); fixedUp.cells[4].trD = 1;
+        Pattern fixedUp = twoBars (TrSlide, 4, 1, -1); fixedUp.cells[4].tr[TrSlide].d = 1;
         CHECK (near (bendAt (fixedUp, 3.99), 8192 + 8191.0 / 12.0, 120.0), "slide: a fixed amount rises by exactly that many semitones");
-        Pattern clamped = twoBars (TrSlide, 4, 0, -1); clamped.cells[4].trD = -7;
+        Pattern clamped = twoBars (TrSlide, 4, 0, -1); clamped.cells[4].tr[TrSlide].d = -7;
         CHECK (bendAt (clamped, 3.99) < 150, "slide: a fixed amount is limited by the bend range");
-        Pattern sameRoot = twoBars (TrSlide, 4, 0, -1); sameRoot.cells[4].root = 0; sameRoot.cells[4].trD = 2;
+        Pattern sameRoot = twoBars (TrSlide, 4, 0, -1); sameRoot.cells[4].root = 0; sameRoot.cells[4].tr[TrSlide].d = 2;
         CHECK (bendAt (sameRoot, 3.99) > 16000, "slide: a fixed amount works even when the next chord has the same root");
-        Pattern intoRest = twoBars (TrSlide, 4, 0, -1); intoRest.cells[4].root = -1; intoRest.cells[4].mask = 0; intoRest.cells[4].trD = -2;
+        Pattern intoRest = twoBars (TrSlide, 4, 0, -1); intoRest.cells[4].root = -1; intoRest.cells[4].mask = 0; intoRest.cells[4].tr[TrSlide].d = -2;
         CHECK (bendAt (intoRest, 3.99) < 150, "slide: a fixed amount works when the next slot is a rest");
         Pattern autoSame = twoBars (TrSlide, 4, 0, -1); autoSame.cells[4].root = 0;
         CHECK (bendAt (autoSame, 3.99) == 8192, "slide: gliding to the same root stays still");
         // tape stop and fade take the curve too
-        Pattern tape = twoBars (TrTapeStop, 4, 1, -1), tapeLate = tape; tapeLate.cells[4].trC = CurveLate;
+        Pattern tape = twoBars (TrTapeStop, 4, 1, -1), tapeLate = tape; tapeLate.cells[4].tr[TrTapeStop].c = CurveLate;
         CHECK (near (bendAt (tape, 3.5), 8192 - 0.25 * 8191.0, 100.0) && near (bendAt (tapeLate, 3.5), 8192 - 0.125 * 8191.0, 100.0),
                "tape stop: dives like x squared by default, and follows a chosen curve");
         auto ccAt = [&] (Pattern p, double q)
@@ -661,12 +663,79 @@ int main()
             int v = 127; for (auto& e : all) if (e.cc && e.sample * PPS <= q) v = e.velocity;
             return v;
         };
-        Pattern fade = twoBars (TrFade, 4, 80, -1), fadeLate = fade; fadeLate.cells[4].trC = CurveLate;
+        Pattern fade = twoBars (TrFade, 4, 80, -1), fadeLate = fade; fadeLate.cells[4].tr[TrFade].c = CurveLate;
         CHECK (std::abs (ccAt (fade, 3.5) - 76) <= 3 && std::abs (ccAt (fadeLate, 3.5) - 114) <= 3, "fade: linear by default, and follows a chosen curve");
         // the shared copy carries the new settings, and untouched slots keep their defaults
-        Pattern sp0 = twoBars (TrSlide, 8, 1, -1); sp0.cells[4].trC = CurveEarly; sp0.cells[4].trD = -7;
+        Pattern sp0 = twoBars (TrSlide, 8, 1, -1); sp0.cells[4].tr[TrSlide].c = CurveEarly; sp0.cells[4].tr[TrSlide].d = -7;
         SharedPattern sp; sp.write (sp0); auto q = sp.read();
-        CHECK (q.cells[4].trC == CurveEarly && q.cells[4].trD == -7 && q.cells[0].trC == -1 && q.cells[0].trD == kSlideAuto, "slide: curve and amount survive the UI -> audio handoff");
+        CHECK (q.cells[4].tr[TrSlide].c == CurveEarly && q.cells[4].tr[TrSlide].d == -7 && q.cells[0].tr[TrSlide].c == -1 && q.cells[0].tr[TrSlide].d == kSlideAuto, "slide: curve and amount survive the UI -> audio handoff");
+
+        // ---- transitions stack: several effects on one change, each with its own settings, removable one by one
+        {
+            // FADE + TAPE STOP: the levels multiply, the bend is the tape stop's alone
+            Pattern both = twoBars (TrFade, 4, 80, -1);
+            both.cells[4].addTr (TrTapeStop); both.cells[4].tr[TrTapeStop].a = 1;           // +-12 range
+            Pattern fadeOnly = twoBars (TrFade, 4, 80, -1), tapeOnly = twoBars (TrTapeStop, 4, 1, -1);
+            const int cBoth = ccAt (both, 3.5), cFade = ccAt (fadeOnly, 3.5), cTape = ccAt (tapeOnly, 3.5);
+            CHECK (std::abs (cBoth - (int) std::lround (127.0 * (cFade / 127.0) * (cTape / 127.0))) <= 3 && cBoth < cFade && cBoth < cTape, "stacked transitions: a fade and a tape stop multiply their levels");
+            CHECK (near (bendAt (both, 3.5), bendAt (tapeOnly, 3.5), 40.0), "stacked transitions: the tape stop's pitch dive is unchanged by the fade");
+
+            // SLIDE + TAPE STOP: the pitch moves add up
+            Pattern sl = twoBars (TrSlide, 4, 1, -1); sl.cells[4].tr[TrSlide].d = 1;         // +1 st on a +-12 range, smooth
+            Pattern slTape = sl; slTape.cells[4].addTr (TrTapeStop); slTape.cells[4].tr[TrTapeStop].a = 1;
+            const double want = 8192.0 + (1.0 * 0.5 - 12.0 * 0.25) / 12.0 * 8191.0;           // at the middle: smooth 0.5, dive 0.25
+            CHECK (near (bendAt (slTape, 3.5), want, 120.0), "stacked transitions: a slide and a tape stop add their pitch moves");
+
+            // each effect keeps its own settings, and removing one leaves exactly the other
+            Pattern two2 = twoBars (TrGlitch, 8, -1, -1);
+            two2.cells[4].addTr (TrFade); two2.cells[4].tr[TrFade].len = 2; two2.cells[4].tr[TrFade].a = 40;
+            CHECK (two2.cells[4].numTr() == 2 && two2.cells[4].tr[TrGlitch].len == 8 && two2.cells[4].tr[TrFade].len == 2 && two2.cells[4].tr[TrFade].a == 40, "stacked transitions: each effect has its own length and settings");
+            Pattern glitchAlone = twoBars (TrGlitch, 8, -1, -1);
+            Pattern removed = two2; removed.cells[4].removeTr (TrFade);
+            std::vector<NoteEvent> ea, eb;
+            Settings gs; run (glitchAlone, gs, 120.0, 4.0, 128, &ea); run (removed, gs, 120.0, 4.0, 128, &eb);
+            bool identical = ea.size() == eb.size();
+            for (size_t i = 0; identical && i < ea.size(); ++i) identical = ea[i].sample == eb[i].sample && ea[i].on == eb[i].on && ea[i].note == eb[i].note && ea[i].cc == eb[i].cc && ea[i].velocity == eb[i].velocity;
+            CHECK (identical && removed.cells[4].numTr() == 1 && ! removed.cells[4].hasTr (TrFade) && removed.cells[4].tr[TrFade] == TrSet(), "stacked transitions: removing one effect leaves exactly the other, and forgets its settings");
+            // the stacked change still has the glitch's stutter and the fade's level dip
+            std::vector<NoteEvent> stacked; run (two2, gs, 120.0, 4.0, 128, &stacked);
+            int dips = 0; for (const auto& x : stacked) if (x.cc && x.note == 11 && x.velocity < 127) ++dips;
+            int onsStacked = 0, onsPlain = 0;
+            for (const auto& x : stacked) if (x.on && ! x.cc && ! x.bend) ++onsStacked;
+            std::vector<NoteEvent> plainEv; Pattern plainP = twoBars (TrCut, 4, -1, -1); run (plainP, gs, 120.0, 4.0, 128, &plainEv);
+            for (const auto& x : plainEv) if (x.on && ! x.cc && ! x.bend) ++onsPlain;
+            CHECK (dips > 4 && onsStacked > onsPlain + 4, "stacked transitions: glitch and fade both happen at the same change");
+
+            // GLITCH + STRUM together: the old chord stutters, then the new chord rolls in
+            Pattern gs2 = twoBars (TrGlitch, 4, 1, -1);
+            gs2.cells[4].addTr (TrStrum); gs2.cells[4].tr[TrStrum].a = 40;
+            std::vector<NoteEvent> gsEv; run (gs2, gs, 120.0, 4.0, 128, &gsEv);
+            std::set<int> rollTimes; int stutters = 0;
+            for (const auto& x : gsEv) if (x.on && ! x.cc && ! x.bend) { if (x.sample >= 96000) rollTimes.insert (x.sample); else if (x.sample > 0 && x.sample < 96000) ++stutters; }
+            CHECK (stutters > 6 && rollTimes.size() == 3, "stacked transitions: a glitch and a strum work together");
+
+            // GLITCH GATE: how much of each stutter step sounds. Steps are 1/32 (3000 samples at 120 bpm); the window starts at the 4th beat
+            {
+                auto firstGap = [&] (int gatePct)
+                {
+                    Pattern g = twoBars (TrGlitch, 4, -1, gatePct);
+                    std::vector<NoteEvent> ev; Settings st; run (g, st, 120.0, 4.0, 64, &ev);
+                    long on = -1, off = -1;
+                    for (const auto& x : ev)
+                        if (! x.cc && ! x.bend && x.note == 60 && x.sample >= 72000 && x.sample < 76000)
+                        { if (x.on && on < 0) on = x.sample; if (! x.on && on >= 0 && off < 0) off = x.sample; }
+                    return off - on;
+                };
+                const long half = firstGap (-1), quarter = firstGap (25), most = firstGap (90);
+                CHECK (std::abs (half - 1500) <= 2 && std::abs (quarter - 750) <= 2 && std::abs (most - 2700) <= 2, "glitch gate: each step sounds for the chosen share of it (default half)");
+                CHECK (trGlitchGatePct (-1) == 50 && trGlitchGatePct (5) == 10 && trGlitchGatePct (200) == 90, "glitch gate: default 50 %, limited to 10 to 90 %");
+            }
+
+            // the shared copy carries the mask and every effect's settings
+            SharedPattern shared; shared.write (two2);
+            const auto back = shared.read();
+            CHECK (back.cells[4].trMask == two2.cells[4].trMask && back.cells[4].tr[TrGlitch] == two2.cells[4].tr[TrGlitch] && back.cells[4].tr[TrFade] == two2.cells[4].tr[TrFade] && back.cells[0].trMask == 0, "stacked transitions: the shared copy carries every effect");
+        }
     }
     {
         Pattern p; p.numMeasures = 3; p.division[0] = 1; p.division[1] = 4; p.division[2] = 2;
@@ -720,10 +789,10 @@ int main()
         // rests are silent; transitions that would stutter or strum are left out
         Pattern rest = oneBar; rest.cells[0] = {};
         CHECK (arpRun (rest, ArpUp, 1, 0.25, 0.5, 512).empty(), "arp: a rest slot is silent");
-        Pattern glitchy = two; glitchy.cells[4].trType = TrGlitch; glitchy.cells[4].trLen = 4;
+        Pattern glitchy = two; glitchy.cells[4].setOnlyTr (TrGlitch); glitchy.cells[4].tr[TrGlitch].len = 4;
         auto hg = arpRun (glitchy, ArpUp, 1, 0.25, 0.5, 512, nullptr, 2.0 - 1e-4);
         CHECK (hg.size() == 16, "arp: GLITCH is ignored while arpeggiating");
-        Pattern strummy = two; strummy.cells[4].trType = TrStrum;
+        Pattern strummy = two; strummy.cells[4].setOnlyTr (TrStrum);
         auto hs = arpRun (strummy, ArpUp, 1, 1.0, 0.5, 512, nullptr, 4.0 - 1e-4);
         bool oneAtTheBarline = 0; int atFour = 0; for (auto& h : hs) if (std::abs (h.ppq - 4.0) < 0.01) ++atFour; oneAtTheBarline = atFour == 1;
         CHECK (oneAtTheBarline, "arp: STRUM is ignored while arpeggiating");
@@ -823,8 +892,8 @@ int main()
         auto v = syn::defaultValues(); v[syn::Res] = 1.f; v[syn::EnvAmt] = 1.f; v[syn::Cutoff] = 0.1f; v[syn::Chorus1] = 1.f; v[syn::Spread] = 30.f;
         v[syn::Pulse] = 1.f; v[syn::Sub] = 1.f; v[syn::Noise] = 1.f; v[syn::Tri] = 1.f; v[syn::Hpf] = 0.5f;
         auto s = makeSynth (v);
-        for (int n = 30; n < 54; ++n) s.noteOn (n, 120);
-        CHECK (s.activeVoices() == syn::kMaxVoices, "synth: 24 notes are shared across 16 voices");
+        for (int n = 30; n < 70; ++n) s.noteOn (n, 120);
+        CHECK (s.activeVoices() == syn::kMaxVoices, "synth: 40 notes are shared across the voices");
         auto out = renderSynth (s, 2.0);
         CHECK (peakOf (out, 0, out.size()) <= 1.0001f, "synth: full polyphony at maximum resonance stays finite and limited");
         s.controller (123, 0);
@@ -853,6 +922,45 @@ int main()
         sp.controller (64, 0);
         renderSynth (sp, 2.0);
         CHECK (sp.activeVoices() == 0, "synth: letting go of the pedal releases it");
+    }
+    {
+        // the same note on two channels (two layers) is two voices, and each can be let go of separately
+        {
+            auto two = makeSynth (plainSaw());
+            two.noteOn (60, 100, 0); two.noteOn (60, 100, 1);
+            CHECK (two.activeVoices() == 2, "synth channels: the same note on two layers is two voices");
+            two.noteOn (60, 100, 1);
+            CHECK (two.activeVoices() == 2, "synth channels: the same note struck again on one layer is still one voice of that layer");
+            two.noteOff (60, 1);
+            renderSynth (two, 3.0);
+            CHECK (two.activeVoices() == 1, "synth channels: one layer letting go of a note leaves the other layer's voice sounding");
+            two.noteOff (60);
+            renderSynth (two, 3.0);
+            CHECK (two.activeVoices() == 0, "synth channels: a note-off without a channel lets go of every layer's voice");
+        }
+        // channels (one per layer): a fade or a glide on one channel leaves the others alone
+        auto v = plainSaw(); v[syn::Vel] = 0.f;
+        auto two = makeSynth (v);
+        two.noteOn (60, 100, 0); two.noteOn (72, 100, 1);
+        renderSynth (two, 0.3);
+        auto before = renderSynth (two, 0.2);
+        two.controller (11, 0, 1);                                       // expression to zero on channel 1 only
+        renderSynth (two, 0.4);
+        auto after = renderSynth (two, 0.2);
+        auto lone = makeSynth (v); lone.noteOn (60, 100, 0);
+        renderSynth (lone, 0.7);
+        auto alone = renderSynth (lone, 0.2);
+        const float pAfter = peakOf (after, 0, after.size()), pAlone = peakOf (alone, 0, alone.size());
+        CHECK (peakOf (before, 0, before.size()) > pAlone * 1.2f, "synth channels: both channels sound before the fade");
+        CHECK (std::abs (pAfter - pAlone) < 0.1f * pAlone, "synth channels: expression on one channel silences only that channel's notes");
+        auto b0 = makeSynth (v); b0.noteOn (60, 100, 0); b0.pitchBend (16383, 1); renderSynth (b0, 0.2);
+        const double f0 = crossingsPerSecond (renderSynth (b0, 0.5), 2000, 22000, 48000.0);
+        auto b1 = makeSynth (v); b1.noteOn (60, 100, 0); renderSynth (b1, 0.2);
+        const double f1 = crossingsPerSecond (renderSynth (b1, 0.5), 2000, 22000, 48000.0);
+        CHECK (std::abs (f0 - f1) < 0.01 * f1, "synth channels: pitch bend on another channel doesn't bend this one");
+        auto b2 = makeSynth (v); b2.noteOn (60, 100, 0); b2.pitchBend (16383, 0); renderSynth (b2, 0.2);
+        const double f2 = crossingsPerSecond (renderSynth (b2, 0.5), 2000, 22000, 48000.0);
+        CHECK (f2 > f1 * 1.05, "synth channels: pitch bend on its own channel bends it");
     }
     {
         // chorus makes the sound stereo; without it both sides match
@@ -919,6 +1027,91 @@ int main()
         CHECK (tidy, "synth presets: each releases to silence");
     }
 
+    // ---- sidechain / arp per slot and per layer
+    {
+        // a slot with its own Gate chops only itself; the other slots hold
+        Pattern p; p.numMeasures = 2;
+        p.cells[0] = { 0, bit ("maj") }; p.cells[4] = { 0, bit ("maj") };
+        p.cells[4].scMode = 1; p.cells[4].scRate = 4; p.cells[4].scGate = 50;       // GATE, 1/8
+        Settings off;                                                                // the layer itself: Off
+        auto hits = run (p, off, 120.0, 4.0, 256);
+        int bar1 = 0, bar2 = 0;
+        for (const auto& h : hits) if (h.note == 60) (h.ppq < 4.0 - 1e-6 ? bar1 : bar2)++;
+        CHECK (bar1 == 1, "slot sidechain: a slot that follows an Off layer just holds its chord");
+        CHECK (bar2 == 8, "slot sidechain: a slot with its own GATE 1/8 strikes eight times in a bar");
+
+        // ... and a slot with its own arpeggio plays its notes one at a time, climbing
+        p.cells[4].scMode = 5; p.cells[4].scRate = 4;
+        std::vector<NoteEvent> all;
+        hits = run (p, off, 120.0, 4.0, 256, &all);
+        std::vector<int> climb; for (const auto& h : hits) if (h.ppq >= 4.0 - 1e-6) climb.push_back (h.note);
+        CHECK (climb.size() == 8 && climb[0] == 60 && climb[1] == 64 && climb[2] == 67 && climb[3] == 60, "slot sidechain: a slot with its own ARP UP climbs through the chord");
+        int sounding = 0, maxSounding = 0;
+        for (const auto& x : all)
+            if (! x.cc && ! x.bend) { sounding += x.on ? 1 : -1; if (x.sample > 4 * 24000) maxSounding = std::max (maxSounding, sounding); }
+        CHECK (maxSounding == 1, "slot sidechain: the arpeggiated slot sounds one note at a time");
+
+        // a layer that is on Gate, with one slot set to Off, holds that slot
+        Settings gate; gate.scMode = ScGate; gate.scRate = 0.5; gate.scGate = 0.5;
+        Pattern q = p; q.cells[4].scMode = 0; q.cells[4].scRate = -1;
+        hits = run (q, gate, 120.0, 4.0, 256);
+        bar1 = bar2 = 0; for (const auto& h : hits) if (h.note == 60) (h.ppq < 4.0 - 1e-6 ? bar1 : bar2)++;
+        CHECK (bar1 == 8 && bar2 == 1, "slot sidechain: a slot set to Off holds while the layer chops");
+
+        // a slot's own RATE changes the layer's gate for that slot only
+        q.cells[4].scMode = -1; q.cells[4].scRate = 7;                               // 1/16: twice as fast
+        hits = run (q, gate, 120.0, 4.0, 256);
+        bar1 = bar2 = 0; for (const auto& h : hits) if (h.note == 60) (h.ppq < 4.0 - 1e-6 ? bar1 : bar2)++;
+        CHECK (bar1 == 8 && bar2 == 16, "slot sidechain: a slot's own RATE applies to that slot only");
+
+        // Trigger layers and the overrides: the layer's Trigger wins
+        Settings trig; trig.scMode = ScTrigger;
+        Settings forSlot = trig;
+        CHECK (! applySlotSidechain (forSlot, p.cells[4]) && forSlot.scMode == ScTrigger, "slot sidechain: a layer in Trigger mode isn't overridden");
+        Settings pump; pump.scMode = ScPump; Settings pumpSlot = pump;
+        Cell onlyRate; onlyRate.scRate = 2;
+        applySlotSidechain (pumpSlot, onlyRate);
+        CHECK (pumpSlot.scMode == ScPump, "slot sidechain: a slot's rate doesn't turn a Pump layer into something else");
+
+        // clearing the slot's overrides, and the shared (lock-free) copy
+        CHECK (p.cells[4].hasOverrides(), "slot sidechain: a slot with its own sidechain counts as having its own settings");
+        SharedPattern sh; sh.write (p);
+        const auto back = sh.read();
+        CHECK (back.cells[4].scMode == 5 && back.cells[4].scRate == 4 && back.cells[4].scGate == 50 && back.cells[0].scMode == -1, "slot sidechain: the shared copy carries the slot's sidechain");
+        Cell cc = p.cells[4]; cc.clearOverrides();
+        CHECK (! cc.hasOverrides() && cc.scMode == -1 && cc.scRate == -1, "slot sidechain: RESET SLOT takes the sidechain choice back");
+
+        // layers with their own sidechain: layer 1 holds, layer 2 arpeggiates
+        Pattern layers[kLayers]; for (auto& l : layers) l.numMeasures = 1;
+        layers[0].cells[0] = { 0, bit ("maj") }; layers[1].cells[0] = { 5, bit ("maj") };   // F A C: none of its notes is in layer 1's C E G
+        Settings per[kLayers]; per[1].scMode = ScArp; per[1].scRate = 0.5; per[1].scGate = 0.5; per[1].arpPattern = ArpUp;
+        bool on[kLayers] = { true, true, false, false };
+        LayeredEngine le; le.reset();
+        std::vector<NoteEvent> ev; std::vector<TriggerEvent> none;
+        Transport t; t.playing = true; t.bpm = 120; t.sampleRate = 48000; t.numSamples = 256;
+        int holdOns = 0, arpOns = 0;
+        for (int b = 0; b < 48000 * 2 / 256; ++b)
+        {
+            t.ppq = b * 256 * 120.0 / 60.0 / 48000;
+            le.process (layers, on, per, t, none, ev);
+            for (const auto& x : ev) if (x.on && ! x.cc && ! x.bend) { if (x.note == 60 || x.note == 64 || x.note == 67) ++holdOns; else ++arpOns; }
+        }
+        CHECK (holdOns == 3, "layer sidechain: a layer on Off holds its chord while another layer arpeggiates");
+        CHECK (arpOns >= 8, "layer sidechain: the arpeggiating layer plays many notes");
+
+        // pump on one layer: its controller is the one that goes out, even though another layer comes first
+        Settings pumps[kLayers]; pumps[0].scMode = ScGate; pumps[0].scRate = 0.5; pumps[1].scMode = ScPump; pumps[1].scRate = 1.0;
+        LayeredEngine lp; lp.reset();
+        int ccs = 0;
+        for (int b = 0; b < 48000 * 2 / 256; ++b)
+        {
+            t.ppq = b * 256 * 120.0 / 60.0 / 48000;
+            lp.process (layers, on, pumps, t, none, ev);
+            for (const auto& x : ev) if (x.cc && x.note == 11) ++ccs;
+        }
+        CHECK (ccs > 10, "layer sidechain: a layer in Pump mode drives the controller even if an earlier layer isn't pumping");
+    }
+
     // ---- MIDI import: a sequence's own notes come back as the same chords
     {
         Settings s;
@@ -967,6 +1160,420 @@ int main()
         bool kept = true;
         for (int c = 0; c < kCells; ++c) if (rs.pattern.cells[c].notes (sp) != p.cells[c].notes (s)) kept = false;
         CHECK (kept, "import: voicing and inversion settings don't change the imported notes");
+    }
+
+
+    // ---- layers: four patterns playing together through one LayeredEngine
+    {
+        auto sameEvent = [] (const NoteEvent& a, const NoteEvent& b)
+        {
+            return a.sample == b.sample && a.on == b.on && a.note == b.note && a.velocity == b.velocity && a.channel == b.channel && a.cc == b.cc && a.bend == b.bend;
+        };
+        struct Run { std::vector<NoteEvent> all; };
+        // runs a LayeredEngine (or, with layers == 1, a plain Engine) block by block and collects events with absolute sample positions
+        auto runLayers = [] (Pattern* pats, bool* on, Settings s, int blocks, int block, int offAfter = -1, int layerToTurnOff = 0)
+        {
+            LayeredEngine le; le.reset();
+            std::vector<NoteEvent> ev, all; std::vector<TriggerEvent> none;
+            Transport t; t.playing = true; t.bpm = 120; t.sampleRate = 48000; t.numSamples = block;
+            const double pps = 120.0 / 60.0 / t.sampleRate;
+            for (int b = 0; b < blocks; ++b)
+            {
+                if (b == offAfter) on[layerToTurnOff] = false;
+                t.ppq = (double) b * block * pps;
+                le.process (pats, on, s, t, none, ev);
+                for (auto x : ev) { x.sample += b * block; all.push_back (x); }
+            }
+            return all;
+        };
+
+        // one layer through LayeredEngine is exactly what a plain Engine does (gate, pump, fades, slides, tape stop)
+        {
+            Pattern base; base.numMeasures = 2; base.division[1] = 2;
+            base.cells[0] = { 0, bit ("maj7") }; base.cells[4] = { 7, bit ("maj") }; base.cells[6] = { 2, bit ("min") };
+            base.cells[4].setOnlyTr (TrFade); base.cells[6].setOnlyTr (TrSlide); base.cells[0].setOnlyTr (TrTapeStop);
+            bool exact = true;
+            for (int mode : { (int) ScOff, (int) ScGate, (int) ScPump, (int) ScArp })
+                for (int block : { 64, 480, 1000 })
+                {
+                    Settings s; s.scMode = mode; s.scRate = 0.5;
+                    Pattern layers[kLayers]; layers[0] = base;
+                    bool on[kLayers] = { true, true, true, true };
+                    const auto got = runLayers (layers, on, s, 4 * 48000 / block, block);
+                    std::vector<NoteEvent> plain, ev; Engine e; Transport t; t.playing = true; t.bpm = 120; t.sampleRate = 48000; t.numSamples = block;
+                    const double pps = 120.0 / 60.0 / t.sampleRate;
+                    for (int b = 0; b < 4 * 48000 / block; ++b)
+                    {
+                        t.ppq = (double) b * block * pps;
+                        e.process (base, s, t, ev);
+                        for (auto x : ev) { x.sample += b * block; plain.push_back (x); }
+                    }
+                    // the plain engine lists a block's controller events after its notes; the MIDI buffer puts them in time order
+                    std::stable_sort (plain.begin(), plain.end(), [] (const NoteEvent& a, const NoteEvent& b) { return a.sample < b.sample; });
+                    if (got.size() != plain.size()) { exact = false; std::printf ("  layers identity: mode %d block %d: %zu events vs %zu\n", mode, block, got.size(), plain.size()); }
+                    else for (size_t i = 0; i < got.size(); ++i) if (! sameEvent (got[i], plain[i])) { exact = false; std::printf ("  layers identity: mode %d block %d: event %zu differs (sample %d vs %d, on %d/%d note %d/%d cc %d/%d bend %d/%d)\n", mode, block, i, got[i].sample, plain[i].sample, got[i].on, plain[i].on, got[i].note, plain[i].note, got[i].cc, plain[i].cc, got[i].bend, plain[i].bend); break; }
+                }
+            CHECK (exact, "layers: one layer plays exactly like the plain engine (all sidechain modes, block sizes, transitions)");
+        }
+
+        // two layers sound together
+        {
+            Pattern layers[kLayers]; for (auto& l : layers) l.numMeasures = 1;
+            layers[0].cells[0] = { 0, bit ("maj") };                  // C E G
+            layers[1].cells[0] = { 9, bit ("min") };                  // A C E
+            bool on[kLayers] = { true, true, true, true };
+            std::set<int> notes;
+            for (const auto& x : runLayers (layers, on, Settings(), 4, 512)) if (x.on) notes.insert (x.note);
+            CHECK ((notes == std::set<int> { 60, 64, 67, 69, 72, 76 }), "layers: two layers play their notes together");
+
+            // a layer that is switched off is silent from the start
+            on[1] = false;
+            notes.clear();
+            for (const auto& x : runLayers (layers, on, Settings(), 4, 512)) if (x.on) notes.insert (x.note);
+            CHECK ((notes == std::set<int> { 60, 64, 67 }), "layers: a layer that is off plays nothing");
+
+            // switching a layer off while it plays releases its notes at once
+            on[1] = true;
+            const auto cut = runLayers (layers, on, Settings(), 8, 512, 4, 1);
+            bool offFromB = false, offFromA = false;
+            for (const auto& x : cut)
+                if (! x.on && x.sample >= 4 * 512 && x.sample < 5 * 512)
+                {
+                    if (x.note == 69) offFromB = true;     // A is only in the second layer
+                    if (x.note == 67) offFromA = true;
+                }
+            CHECK (offFromB && ! offFromA, "layers: switching a layer off releases only its notes");
+        }
+
+        // every layer plays its own notes: what comes out is exactly what the layers play on their own, put in time order
+        {
+            Pattern layers[kLayers]; for (auto& l : layers) l.numMeasures = 1;
+            layers[0].cells[0] = { 0, bit ("maj") };                  // C E G, held for the whole bar
+            layers[1].division[0] = 4;
+            layers[1].cells[0] = { 0, bit ("maj7") };                 // C E G B on the 1st and 3rd beat (shares C E G with layer 1)
+            layers[1].cells[2] = { 0, bit ("maj7") };
+            bool both[kLayers] = { true, true, false, false }, first[kLayers] = { true, false, false, false }, second[kLayers] = { false, true, false, false };
+            auto notesOf = [&] (std::vector<NoteEvent> v)
+            {
+                std::vector<std::array<int, 5>> r;
+                for (const auto& x : v) if (! x.cc && ! x.bend) r.push_back ({ x.sample, x.on ? 1 : 0, x.note, x.velocity, x.channel });
+                std::sort (r.begin(), r.end());
+                return r;
+            };
+            const auto all = runLayers (layers, both, Settings(), 2 * 48000 / 480, 480);
+            auto alone = notesOf (runLayers (layers, first, Settings(), 2 * 48000 / 480, 480));
+            const auto other = notesOf (runLayers (layers, second, Settings(), 2 * 48000 / 480, 480));
+            alone.insert (alone.end(), other.begin(), other.end());
+            std::sort (alone.begin(), alone.end());
+            CHECK (notesOf (all) == alone, "layers: the output holds every note of every layer, nothing merged or dropped");
+            int onsC = 0, onsB = 0;
+            for (const auto& x : all) if (x.on && ! x.cc && ! x.bend) { if (x.note == 60) ++onsC; if (x.note == 71) ++onsB; }
+            CHECK (onsC == 3 && onsB == 2, "layers: a note both layers play is struck by each of them");
+        }
+
+        // stress: four layers with overlapping chords, gate and a strum, across block sizes: the sounding set is always consistent
+        {
+            bool allTidy = true, endsSilent = true;
+            for (int block : { 37, 256, 1024 })
+            {
+                Pattern layers[kLayers];
+                for (int l = 0; l < kLayers; ++l)
+                {
+                    layers[l].numMeasures = 2;
+                    layers[l].division[0] = (l % 2) ? 4 : 2;
+                    for (int c = 0; c < 8; ++c)
+                        if ((c + l) % 3 != 2) layers[l].cells[c] = { (l * 2 + c) % 12, bit (l % 2 ? "maj7" : "m7") };
+                    layers[l].cells[4 + l % 2 * 0].setOnlyTr (TrStrum);
+                }
+                Settings s; s.scMode = ScGate; s.scRate = 0.5;
+                bool on[kLayers] = { true, true, true, true };
+                LayeredEngine le; le.reset();
+                std::vector<NoteEvent> ev; std::vector<TriggerEvent> none;
+                Transport t; t.playing = true; t.bpm = 120; t.sampleRate = 48000; t.numSamples = block;
+                std::map<int, int> held;   // note -> how many layers are sounding it
+                const double pps = 120.0 / 60.0 / t.sampleRate;
+                for (int b = 0; b < 5 * 48000 / block; ++b)
+                {
+                    if (b == 5 * 48000 / block / 2) on[2] = false;
+                    t.ppq = (double) b * block * pps;
+                    le.process (layers, on, s, t, none, ev);
+                    for (const auto& x : ev)
+                    {
+                        if (x.cc || x.bend) continue;
+                        if (x.on) ++held[x.note];
+                        else { if (held[x.note] <= 0) allTidy = false; else --held[x.note]; }
+                    }
+                }
+                t.playing = false;
+                le.process (layers, on, s, t, none, ev);
+                for (const auto& x : ev) if (! x.on && ! x.cc && ! x.bend) { if (held[x.note] <= 0) allTidy = false; else --held[x.note]; }
+                for (const auto& kv : held) if (kv.second != 0) endsSilent = false;
+            }
+            CHECK (allTidy, "layers: four overlapping layers never release a note that isn't sounding");
+            CHECK (endsSilent, "layers: stopping releases every note of every layer, each as often as it was struck");
+        }
+
+        // controllers and pitch bend belong to one layer: the first one that is on and has chords
+        {
+            Pattern layers[kLayers]; for (auto& l : layers) l.numMeasures = 2;
+            layers[0].cells[0] = { 0, bit ("maj") }; layers[0].cells[4] = { 7, bit ("maj") };
+            layers[0].cells[4].setOnlyTr (TrTapeStop); layers[0].cells[4].tr[TrTapeStop].len = 16;       // bends and fades into bar 2
+            layers[1].cells[0] = { 4, bit ("min") }; layers[1].cells[4] = { 9, bit ("min") };
+            layers[1].cells[4].setOnlyTr (TrFade); layers[1].cells[4].tr[TrFade].len = 16;
+            bool on[kLayers] = { true, true, false, false };
+            auto ccValues = [] (const std::vector<NoteEvent>& v) { std::vector<std::pair<int, int>> r; for (const auto& x : v) if (x.cc || x.bend) r.push_back ({ x.sample, x.velocity }); return r; };
+            const auto both = runLayers (layers, on, Settings(), 4 * 48000 / 480, 480);
+            Pattern only[kLayers]; only[0] = layers[0]; for (auto& l : only) l.numMeasures = 2;
+            bool aloneOn[kLayers] = { true, false, false, false };
+            const auto alone = runLayers (only, aloneOn, Settings(), 4 * 48000 / 480, 480);
+            CHECK (! ccValues (both).empty() && ccValues (both) == ccValues (alone), "layers: only the first layer drives controllers and pitch bend");
+
+            // with that layer off, the next layer takes over: the old bend and level are put back to neutral first
+            {
+                const int switchBlock = 150;                      // 1.5 s: inside the tape stop of layer 1
+                const int switchSample = switchBlock * 480;
+                bool on2[kLayers] = { true, true, false, false };
+                const auto swapped = runLayers (layers, on2, Settings(), 4 * 48000 / 480, 480, switchBlock, 0);
+                bool bentBefore = false, centredAtSwitch = false, levelBackAtSwitch = false;
+                for (const auto& x : swapped)
+                {
+                    if (x.bend && x.sample < switchSample && x.velocity != 8192) bentBefore = true;
+                    if (x.bend && x.sample >= switchSample && x.sample < switchSample + 480 && x.velocity == 8192) centredAtSwitch = true;
+                    if (x.cc && x.note == 11 && x.sample == switchSample && x.velocity == 127) levelBackAtSwitch = true;
+                }
+                CHECK (bentBefore && centredAtSwitch, "layers: pitch bend returns to centre when the layer driving it is switched off");
+                CHECK (levelBackAtSwitch, "layers: the level controller returns to full when its layer is switched off");
+
+                // from then on the second layer's own fade is what is heard
+                Pattern second[kLayers]; for (auto& l : second) l.numMeasures = 2;
+                second[0] = layers[1];
+                bool secondOn[kLayers] = { true, false, false, false };
+                const auto fadeAlone = runLayers (second, secondOn, Settings(), 4 * 48000 / 480, 480);
+                std::vector<std::pair<int, int>> a2, b2;
+                for (const auto& x : swapped) if (x.cc && x.note == 11 && x.sample > switchSample) a2.push_back ({ x.sample, x.velocity });
+                for (const auto& x : fadeAlone) if (x.cc && x.note == 11 && x.sample > switchSample) b2.push_back ({ x.sample, x.velocity });
+                CHECK (! a2.empty() && a2 == b2, "layers: after the hand-over the second layer's fade plays as it does on its own");
+            }
+        }
+
+        // an empty first layer doesn't hide the controllers of the layer that has chords
+        {
+            Pattern layers[kLayers]; for (auto& l : layers) l.numMeasures = 2;
+            layers[1].cells[0] = { 0, bit ("maj") }; layers[1].cells[4] = { 7, bit ("maj") };
+            layers[1].cells[4].setOnlyTr (TrFade); layers[1].cells[4].tr[TrFade].len = 16;
+            bool on[kLayers] = { true, true, false, false };
+            bool sawFade = false;
+            for (const auto& x : runLayers (layers, on, Settings(), 2 * 48000 / 480, 480)) if (x.cc && x.note == 11 && x.velocity < 127) sawFade = true;
+            CHECK (sawFade, "layers: a fade on layer 2 is heard while layer 1 is empty");
+        }
+
+        // each layer can have its own octave, velocity and voicing
+        {
+            Pattern layers[kLayers]; for (auto& l : layers) l.numMeasures = 1;
+            layers[0].cells[0] = { 0, bit ("maj") }; layers[1].cells[0] = { 0, bit ("maj") };
+            bool on[kLayers] = { true, true, false, false };
+            Settings per[kLayers]; per[1].octave = 2; per[1].velocity = 60; per[1].voicing = BassPlus;
+            LayeredEngine le; le.reset();
+            std::vector<NoteEvent> ev; std::vector<TriggerEvent> none;
+            Transport t; t.playing = true; t.bpm = 120; t.sampleRate = 48000; t.numSamples = 512; t.ppq = 0;
+            le.process (layers, on, per, t, none, ev);
+            std::map<int, int> vel;
+            for (const auto& x : ev) if (x.on) vel[x.note] = x.velocity;
+            // layer 1: C3 E3 G3 (60 64 67) at 100. layer 2: octave 2 (48 52 55) plus a Bass+ C below (36), at 60
+            CHECK (vel.count (60) && vel[60] == 100 && vel.count (48) && vel[48] == 60 && vel.count (36) && vel[36] == 60, "layers: each layer plays with its own octave, velocity and voicing");
+        }
+        // COMBINE: a note two layers play is one note with their velocities added; off, each layer's note goes out as it is
+        {
+            Pattern layers[kLayers]; for (auto& l : layers) l.numMeasures = 1;
+            layers[0].cells[0] = { 0, bit ("maj") };                  // C E G for the whole bar
+            layers[1].division[0] = 4;
+            layers[1].cells[0] = { 0, bit ("maj7") };                 // C E G B on beat 1, again on beat 3
+            layers[1].cells[2] = { 0, bit ("maj7") };
+            Settings per[kLayers]; per[0].velocity = 60; per[1].velocity = 50;
+            bool on[kLayers] = { true, true, false, false };
+            auto run = [&] (bool combine)
+            {
+                LayeredEngine le; le.reset(); le.setCombineNotes (combine);
+                std::vector<NoteEvent> ev, all; std::vector<TriggerEvent> none;
+                Transport t; t.playing = true; t.bpm = 120; t.sampleRate = 48000; t.numSamples = 480;
+                const double pps = 120.0 / 60.0 / t.sampleRate;
+                for (int b = 0; b < 2 * 48000 / 480; ++b)
+                {
+                    t.ppq = (double) b * 480 * pps;
+                    le.process (layers, on, per, t, none, ev);
+                    for (auto x : ev) { x.sample += b * 480; all.push_back (x); }
+                }
+                return all;
+            };
+            const auto sum = run (true), plain = run (false);
+            auto cEvents = [] (const std::vector<NoteEvent>& v) { std::vector<NoteEvent> r; for (const auto& x : v) if (! x.cc && ! x.bend && x.note == 60) r.push_back (x); return r; };
+            const auto c1 = cEvents (sum), c0 = cEvents (plain);
+            CHECK (! c1.empty() && c1[0].on && c1[0].sample == 0 && c1[0].velocity == 110, "combine: a note both layers strike together is one note-on with the velocities added");
+            CHECK (c1.size() >= 2 && ! (c1[1].sample == 0), "combine: there is no stray note-off and note-on at the same moment");
+            int offsAtBeat3 = 0, onsAtBeat3 = 0, vAtBeat3 = 0;
+            for (const auto& x : c1) if (x.sample == 48000) { if (x.on) { ++onsAtBeat3; vAtBeat3 = x.velocity; } else ++offsAtBeat3; }
+            CHECK (offsAtBeat3 == 1 && onsAtBeat3 == 1 && vAtBeat3 == 110, "combine: a layer joining a held note re-strikes it at the combined velocity");
+            int offs1 = 0; for (const auto& x : c1) if (! x.on && x.sample > 48000) ++offs1;
+            CHECK (offs1 == 0, "combine: a layer letting go of a note another still holds sends no note-off");
+            // off: both layers' notes go out, untouched
+            int ons0 = 0, v0a = -1, v0b = -1;
+            for (const auto& x : c0) if (x.on && x.sample == 0) { ++ons0; (v0a < 0 ? v0a : v0b) = x.velocity; }
+            CHECK (ons0 == 2 && v0a + v0b == 110, "combine off: a note both layers strike is sent twice, at each layer's own velocity");
+            // velocities never go past 127
+            Settings loud[kLayers]; loud[0].velocity = 100; loud[1].velocity = 90;
+            LayeredEngine le; le.reset(); le.setCombineNotes (true);
+            std::vector<NoteEvent> ev; std::vector<TriggerEvent> none;
+            Transport t; t.playing = true; t.bpm = 120; t.sampleRate = 48000; t.numSamples = 480; t.ppq = 0;
+            le.process (layers, on, loud, t, none, ev);
+            int top = 0; for (const auto& x : ev) if (x.on) top = std::max (top, x.velocity);
+            CHECK (top == 127, "combine: the combined velocity stops at 127");
+            // with one layer, combining changes nothing
+            bool one[kLayers] = { true, false, false, false };
+            LayeredEngine a, b; a.reset(); b.reset(); a.setCombineNotes (true);
+            std::vector<NoteEvent> ea, eb;
+            Transport t2 = t; bool same = true;
+            for (int blk = 0; blk < 200; ++blk) { t2.ppq = blk * 480 * 120.0 / 60.0 / 48000; a.process (layers, one, per, t2, none, ea); b.process (layers, one, per, t2, none, eb);
+                if (ea.size() != eb.size()) same = false; else for (size_t i = 0; i < ea.size(); ++i) if (ea[i].sample != eb[i].sample || ea[i].note != eb[i].note || ea[i].velocity != eb[i].velocity || ea[i].on != eb[i].on) same = false; }
+            CHECK (same, "combine: with one layer on, it makes no difference");
+        }
+
+        // transitions on a layer that isn't the first
+        {
+            Pattern layers[kLayers]; for (auto& l : layers) l.numMeasures = 2;
+            layers[0].cells[0] = { 0, bit ("maj") }; layers[0].cells[4] = { 0, bit ("maj") };            // layer 1: plain chords
+            layers[1].cells[0] = { 5, bit ("maj") }; layers[1].cells[4] = { 7, bit ("maj") };            // layer 2: with a transition into bar 2
+            bool on[kLayers] = { true, true, false, false };
+            auto noteOnsAt = [&] (TrType type, int a, bool perLayer)
+            {
+                layers[1].cells[4].setOnlyTr (type); layers[1].cells[4].tr[type].len = 4; layers[1].cells[4].tr[type].a = a; layers[1].cells[4].tr[type].b = -1;
+                LayeredEngine le; le.reset(); le.setPerLayerControllers (perLayer);
+                std::vector<NoteEvent> ev, all; std::vector<TriggerEvent> none;
+                Settings per[kLayers];
+                Transport t; t.playing = true; t.bpm = 120; t.sampleRate = 48000; t.numSamples = 480;
+                for (int b = 0; b < 4 * 48000 / 480; ++b) { t.ppq = b * 480 * 120.0 / 60.0 / 48000; le.process (layers, on, per, t, none, ev); for (auto x : ev) { x.sample += b * 480; all.push_back (x); } }
+                return all;
+            };
+            // GLITCH stutters layer 2's old chord before the change, STRUM staggers its new chord's notes
+            int plainOns = 0, glitchOns = 0;
+            for (const auto& x : noteOnsAt (TrCut, -1, false)) if (x.on && ! x.cc && ! x.bend && x.layer == 1) ++plainOns;
+            for (const auto& x : noteOnsAt (TrGlitch, 1, false)) if (x.on && ! x.cc && ! x.bend && x.layer == 1) ++glitchOns;
+            CHECK (glitchOns > plainOns + 6, "layer transitions: GLITCH works on the second layer");
+            std::set<int> strumTimes;
+            for (const auto& x : noteOnsAt (TrStrum, 40, false)) if (x.on && ! x.cc && ! x.bend && x.layer == 1 && x.sample >= 96000) strumTimes.insert (x.sample);
+            CHECK (strumTimes.size() == 3, "layer transitions: STRUM staggers the second layer's notes");
+            // controllers: dropped for the second layer in MIDI-file mode, kept and tagged per layer for the synthesizer
+            int ccDropped = 0, ccKept = 0, taggedOk = 0;
+            for (const auto& x : noteOnsAt (TrFade, -1, false)) if (x.cc && x.note == 11 && x.velocity < 127) ++ccDropped;
+            for (const auto& x : noteOnsAt (TrFade, -1, true)) if (x.cc && x.note == 11 && x.velocity < 127) { ++ccKept; if (x.layer == 1) ++taggedOk; }
+            CHECK (ccDropped == 0, "layer transitions: in MIDI-file mode the second layer's fade isn't sent (the channel is shared)");
+            CHECK (ccKept > 10 && taggedOk == ccKept, "layer transitions: with per-layer controllers the second layer's fade is sent, tagged with its layer");
+        }
+
+        // a blank pattern is blank; one chord makes it not
+        {
+            Pattern p; CHECK (p.isBlank(), "layers: a new pattern is blank");
+            p.cells[5] = { 3, bit ("maj") }; CHECK (! p.isBlank(), "layers: a pattern with a chord isn't blank");
+            p.cells[5] = {}; CHECK (p.isBlank(), "layers: clearing the slots makes it blank again");
+        }
+    }
+
+    // ---- audio export through the synth, and MP3 encoding
+    {
+        const auto synthValues = syn::defaultValues();
+        auto peak = [] (const RenderedAudio& a) { float m = 0.f; for (size_t i = 0; i < a.left.size(); ++i) m = std::max ({ m, std::abs (a.left[i]), std::abs (a.right[i]) }); return m; };
+        Pattern layers[kLayers]; for (auto& l : layers) l.numMeasures = 1;
+        layers[0].cells[0] = { 0, bit ("maj7") };
+        bool on[kLayers] = { true, true, true, true };
+        ExportSettings x; x.bpm = 120.0;
+
+        const auto one = renderSequenceAudio (layers, on, synthValues.data(), x);
+        const double secs = (double) one.left.size() / x.sampleRate;
+        CHECK (secs >= 2.0 && secs < 12.0, "export: one bar at 120 bpm is two seconds plus the ring-out");
+        CHECK (peak (one) > 0.04f && peak (one) <= 1.0f, "export: audible and not clipped");
+        CHECK (peakOf (one.left, one.left.size() - 2000, one.left.size()) < 2e-3f, "export: ends in silence");
+        CHECK (peakOf (one.left, 0, 20000) > 0.01f, "export: the chord starts right at the start");
+
+        // two passes are twice as long (plus the ring-out)
+        ExportSettings two = x; two.loops = 2;
+        const auto twice = renderSequenceAudio (layers, on, synthValues.data(), two);
+        CHECK (twice.left.size() > one.left.size() + (size_t) (1.9 * x.sampleRate), "export: two passes are a bar longer than one");
+
+        // rendering is repeatable
+        const auto again = renderSequenceAudio (layers, on, synthValues.data(), x);
+        CHECK (again.left == one.left && again.right == one.right, "export: the same sequence renders the same audio");
+
+        // a layer's own transition is heard even when an earlier layer has chords: a tape stop on layer 2 changes the audio
+        {
+            Pattern tw[kLayers]; for (auto& l : tw) l.numMeasures = 2;
+            tw[0].cells[0] = { 0, bit ("maj") }; tw[0].cells[4] = { 0, bit ("maj") };
+            tw[1].cells[0] = { 7, bit ("maj") }; tw[1].cells[4] = { 9, bit ("min") };
+            const auto plainTwo = renderSequenceAudio (tw, on, synthValues.data(), x);
+            tw[1].cells[4].setOnlyTr (TrTapeStop); tw[1].cells[4].tr[TrTapeStop].len = 16;
+            const auto stopped = renderSequenceAudio (tw, on, synthValues.data(), x);
+            CHECK (plainTwo.left != stopped.left, "export: a tape stop on the second layer is heard");
+        }
+
+        // a layer that is off isn't heard; one that is on adds to the sound
+        Pattern more[kLayers]; for (int l = 0; l < kLayers; ++l) more[l] = layers[l];
+        more[1].cells[0] = { 7, bit ("m7") };
+        bool offOne[kLayers] = { true, false, true, true };
+        const auto muted = renderSequenceAudio (more, offOne, synthValues.data(), x);
+        CHECK (muted.left == one.left, "export: a layer that is off leaves no trace in the audio");
+        const auto layered = renderSequenceAudio (more, on, synthValues.data(), x);
+        CHECK (layered.left != one.left && peakOf (layered.left, 0, 48000) > 0.f, "export: a second layer changes the audio");
+
+        // per-layer settings reach the audio too: the same layer an octave down is a different sound
+        {
+            ExportSettings sep = x; sep.perLayer = true;
+            for (auto& l : sep.layers) l = x.settings;
+            const auto same = renderSequenceAudio (layers, on, synthValues.data(), sep);
+            sep.layers[0].octave = x.settings.octave - 1;
+            const auto lower = renderSequenceAudio (layers, on, synthValues.data(), sep);
+            CHECK (same.left == one.left, "export: per-layer settings that match the shared ones change nothing");
+            CHECK (lower.left != one.left, "export: a layer's own octave is used");
+        }
+
+        // nothing written: silence of about a bar
+        Pattern blank[kLayers]; for (auto& l : blank) l.numMeasures = 1;
+        CHECK (peak (renderSequenceAudio (blank, on, synthValues.data(), x)) == 0.f, "export: an empty sequence is silent");
+
+        // LEVEL via velocity changes the loudness; MIX at 0 silences the chords
+        ExportSettings quiet = x; quiet.level = 40;
+        CHECK (peak (renderSequenceAudio (layers, on, synthValues.data(), quiet)) < peak (one), "export: LEVEL turns the sound down");
+        ExportSettings dry = x; dry.mix = 0;
+        CHECK (peak (renderSequenceAudio (layers, on, synthValues.data(), dry)) == 0.f, "export: MIX fully dry leaves no chords");
+
+        // stacked layers that would clip are turned down to the ceiling, and a quiet render is left as it is
+        {
+            Pattern loud[kLayers]; for (int l = 0; l < kLayers; ++l) { loud[l].numMeasures = 1; loud[l].cells[0] = { l * 3, bit ("maj7") }; }
+            auto hot = syn::defaultValues(); hot[syn::Volume] = 1.f;
+            ExportSettings raw = x; raw.peakCeiling = 0.f;                     // no limit
+            const float natural = peak (renderSequenceAudio (loud, on, hot.data(), raw));
+            const float limited = peak (renderSequenceAudio (loud, on, hot.data(), x));
+            CHECK (natural > 0.95f, "export: four stacked layers at full volume are hot enough to need the ceiling");
+            CHECK (std::abs (limited - x.peakCeiling) < 1e-4f, "export: a render that is too loud is turned down to the ceiling");
+            CHECK (peak (one) < x.peakCeiling, "export: a render under the ceiling is left as it is");
+        }
+
+        // MP3: a tone encodes to whole frames at the right rate, headed by the Info frame
+        std::vector<float> tl (44100), tr (44100);
+        for (size_t i = 0; i < tl.size(); ++i) { tl[i] = 0.5f * (float) std::sin (2.0 * 3.14159265358979 * 440.0 * (double) i / 44100.0); tr[i] = tl[i] * 0.5f; }
+        const auto mp3 = encodeMp3 (tl.data(), tr.data(), tl.size(), 44100, 320);
+        CHECK (mp3.size() > 38000 && mp3.size() < 60000, "mp3: one second at 320 kbps is about 40 kB");
+        bool frames = ! mp3.empty();
+        size_t at = 0; int count = 0;
+        while (frames && at + 4 <= mp3.size())
+        {
+            const auto b1 = mp3[at + 1], b2 = mp3[at + 2];
+            const bool sync = mp3[at] == 0xFF && (b1 & 0xE0) == 0xE0 && ((b1 >> 3) & 3) == 3 && ((b1 >> 1) & 3) == 1;   // MPEG 1, layer III
+            const int bitrateIdx = b2 >> 4, rateIdx = (b2 >> 2) & 3, pad = (b2 >> 1) & 1;
+            if (! sync || bitrateIdx != 14 || rateIdx != 0) { frames = false; break; }                              // 320 kbps at 44.1 kHz
+            at += (size_t) (144 * 320000 / 44100 + pad);
+            ++count;
+        }
+        CHECK (frames && at == mp3.size() && count > 30, "mp3: the file is a clean run of 320 kbps frames");
+        CHECK (mp3.size() > 40 && std::string ((const char*) &mp3[36], 4) == "Info", "mp3: the first frame is the Info tag");
+        CHECK (encodeMp3 (tl.data(), tr.data(), 0, 44100).empty(), "mp3: no audio gives no file");
     }
 
     std::printf ("%d/%d checks passed\n", checks - fails, checks);

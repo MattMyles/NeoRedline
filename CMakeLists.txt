@@ -28,6 +28,9 @@ else()
 endif()
 include ("${CMAKE_CURRENT_SOURCE_DIR}/cmake/patch_juce.cmake")
 
+# LAME, the MP3 encoder behind REDLINE SYNTH's EXPORT .MP3 (bundled, LGPL)
+add_subdirectory (third_party/lame)
+
 option (NR_COPY_AFTER_BUILD "Install the plugin into the user's plug-in folder after building" ON)
 option (NR_DEV "Diagnostic build: separate 'NEO // REDLINE DEV' plugin with on-screen counters" OFF)
 
@@ -112,11 +115,12 @@ juce_add_plugin (RedlineSynth
     AU_MAIN_TYPE kAudioUnitType_MusicDevice)
 target_sources (RedlineSynth PRIVATE Source/PluginProcessor.cpp Source/PluginEditor.cpp Source/SynthPanel.cpp)
 target_compile_definitions (RedlineSynth PUBLIC NR_SYNTH=1 NR_DIAG=0 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_DISPLAY_SPLASH_SCREEN=0)
-target_link_libraries (RedlineSynth PRIVATE juce::juce_audio_utils PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+target_link_libraries (RedlineSynth PRIVATE juce::juce_audio_utils mp3lame PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
 
 # engine unit tests (plain C++)
 if (NOT IOS)
 add_executable (NeoRedlineTests tests/engine_test.cpp)
+target_link_libraries (NeoRedlineTests PRIVATE mp3lame)
 
 # offline renderer for the synth's factory sounds: WAV previews and measurements (plain C++)
 add_executable (RedlineSynthRender tools/RenderPresets.cpp)
@@ -136,5 +140,5 @@ if (C8_SNAPSHOT AND NOT IOS)
     target_sources (C8SnapshotSynth PRIVATE tools/Snapshot.cpp Source/PluginProcessor.cpp Source/PluginEditor.cpp Source/SynthPanel.cpp)
     target_compile_definitions (C8SnapshotSynth PRIVATE NR_SYNTH=1 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_Name="REDLINE SYNTH"
         JucePlugin_IsSynth=1 JucePlugin_WantsMidiInput=1 JucePlugin_ProducesMidiOutput=0 JucePlugin_IsMidiEffect=0)
-    target_link_libraries (C8SnapshotSynth PRIVATE juce::juce_audio_utils juce::juce_recommended_config_flags)
+    target_link_libraries (C8SnapshotSynth PRIVATE juce::juce_audio_utils mp3lame juce::juce_recommended_config_flags)
 endif()

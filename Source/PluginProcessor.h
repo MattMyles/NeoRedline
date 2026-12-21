@@ -11,6 +11,7 @@
 #endif
 #if NR_SYNTH
  #include "SynthEngine.h"
+ #include "AudioExport.h"
 #endif
 
 class Crimson8Processor : public juce::AudioProcessor
@@ -64,12 +65,46 @@ public:
 
     // --- shared with the editor
     juce::AudioProcessorValueTreeState params;
-    c8::SharedPattern shared;
+    c8::SharedPattern layerData[c8::kLayers];   // the chords of each layer (the lock-free copy the audio thread reads)
+    std::atomic<int> activeLayer { 0 };         // the layer the editor shows and edits
 
-    c8::Pattern getPattern() const { auto p = shared.read(); p.numMeasures = getLength(); return p; }
-    void setPattern (const c8::Pattern& p) { shared.write (p); }
+    // getPattern() and setPattern() work on the active layer; the length (bars) is shared by all layers
+    c8::Pattern getPattern (int layer) const { auto p = layerData[juce::jlimit (0, c8::kLayers - 1, layer)].read(); p.numMeasures = getLength(); return p; }
+    void setPattern (int layer, const c8::Pattern& p)
+    {
+        if (isChordsLinked()) { for (auto& d : layerData) d.write (p); return; }
+        layerData[juce::jlimit (0, c8::kLayers - 1, layer)].write (p);
+    }
+    c8::Pattern getPattern() const { return getPattern (activeLayer.load()); }
+    void setPattern (const c8::Pattern& p) { setPattern (activeLayer.load(), p); }
+
+    // layers: each one plays together with the others while it is on
+    bool isLayerOn (int layer) const { return layerRaw[juce::jlimit (0, c8::kLayers - 1, layer)]->load() > 0.5f; }
+    void setLayerOn (int layer, bool on)
+    {
+        if (auto* prm = params.getParameter ("layer" + juce::String (layer + 1)))
+        {
+            prm->beginChangeGesture();
+            prm->setValueNotifyingHost (on ? 1.f : 0.f);
+            prm->endChangeGesture();
+        }
+    }
+    bool layerHasChords (int layer) const { return ! getPattern (layer).isBlank(); }
+    void clearLayer (int layer);   // empties every slot (chords, edits and transitions); the bar splits stay (with chords linked: on every layer)
     int getLength() const { return (int) params.getRawParameterValue ("length")->load(); }
-    c8::Settings currentSettings() const;
+    c8::Settings currentSettings() const { return currentSettings (activeLayer.load()); }   // the layer being edited
+    c8::Settings currentSettings (int layer) const;
+    c8::Settings baseSettings() const;   // layer 1's settings, plus everything shared
+    static const char* const* layerSettingIds();   // the kLayerSettings parameter names of layer 1
+    // `base` (the first layer's settings) with this layer's own octave, velocity, voicing and inversion, unless the settings are linked
+    c8::Settings layerSettings (const c8::Settings& base, int layer) const;
+    static juce::String layerParamId (const juce::String& base, int layer) { return layer <= 0 ? base : base + juce::String (layer + 1); }
+    bool isSettingsLinked() const { return settingsLinkRaw->load() > 0.5f; }
+    void setSettingsLinked (bool);   // unlinking gives layers 2 to 4 a copy of layer 1's settings, so nothing jumps
+    // COMBINE NOTES: a note two layers play at once is sounded once with their velocities added (on), or sent twice, once per layer (off)
+    bool isCombiningNotes() const { return combineRaw->load() > 0.5f; }
+    bool isChordsLinked() const { return chordLinkRaw->load() > 0.5f; }
+    void setChordsLinked (bool);     // linking copies layer 1's chords onto layers 2 to 4; from then on every edit goes to all layers
 
     void previewSlot (int slot) { queueAudition (slot); }
     void previewKey (int midiNote) { queueAudition (c8::kCells + midiNote); }
@@ -110,6 +145,11 @@ public:
     int currentSynthPreset() const { return synthPresetIndex; }
     bool synthEdited() const;   // a sound parameter differs from the loaded preset
 
+    // EXPORT .MP3: renders the whole sequence (every layer that is on) through the current sound, offline.
+    // `loops` passes through the loop; the sound is let ring out at the end. `message` says what happened.
+    bool exportMp3 (const juce::File&, int loops, juce::String& message) const;
+    c8::RenderedAudio renderAudio (int loops, int sampleRate) const;
+
     // Test keyboard: the editor's keys play the synth directly, for as long as the key is held.
     // (Message thread writes, audio thread reads; a key press never touches the chords.)
     void testKey (int midiNote, bool down)
@@ -139,7 +179,15 @@ private:
     juce::ValueTree buildState();
     void applyState (juce::ValueTree);
 
-    c8::Engine engine;
+    c8::LayeredEngine engine;
+    std::atomic<float>* layerRaw[c8::kLayers] {};
+    std::atomic<float>* settingsLinkRaw = nullptr;
+    std::atomic<float>* chordLinkRaw = nullptr;
+    std::atomic<float>* combineRaw = nullptr;
+    // each layer's own settings: octave, velocity, voicing, inversion, then the sidechain / arp (mode, rate, gate, depth, release, arp octaves).
+    // Layer 1's are the plain parameters.
+    static constexpr int kLayerSettings = 10;
+    std::atomic<float>* layerSetRaw[c8::kLayers][kLayerSettings] {};   // the "layer1".."layer4" on/off parameters, looked up once
     c8::LiveTake take;
    #if NR_SYNTH
     c8::syn::Synth synth;

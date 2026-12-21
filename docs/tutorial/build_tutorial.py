@@ -10,7 +10,7 @@ from common import *
 import common
 
 OUT_PDF = os.path.join(HERE, "..", "REDLINE SYNTH Instructions.pdf")
-TOTAL = 15
+TOTAL = 16
 
 
 def page(n, en, ja, inner, ghost="音"):
@@ -91,7 +91,7 @@ pages.append(page(3, "QUICK START", "クイックスタート", f"""
 </div>""", "始"))
 
 # ------------------------------------------------------------------ 4 tour
-pins4 = [(737, 27), (700, 66), (895, 66), (889, 28), (1235, 82), (128, 127), (300, 127), (230, 529), (946, 127), (1245, 127), (160, 547), (200, 685), (1241, 664)]
+pins4 = [(737, 27), (700, 66), (895, 66), (889, 28), (1235, 82), (128, 127), (300, 127), (230, 529), (946, 127), (1245, 127), (160, 547), (200, 685), (1190, 666), (300, 666)]
 legend4 = [
     "<b>SEQUENCER | SYNTH</b> tabs (REDLINE SYNTH only): switch between the chords and the sound.",
     "<b>Preset bar</b>: ◀ ▶ step through saved <em>sequences</em> and the two demos. Click the name for the list.",
@@ -105,7 +105,8 @@ legend4 = [
     "<b>OUTPUT</b>: MIX, LEVEL and MIDI channel.",
     "<b>KEYBOARD</b>: shows the chord. Click keys to add or remove notes. On the SYNTH page it plays the sound instead (<b>PLAY | EDIT NOTES</b>).",
     "<b>SEQUENCE timeline</b>: up to 8 bars. Click a slot to edit it. The diamonds are transitions.",
-    "<b>SAVE · LOAD · EXPORT .MID · DROP MIDI</b>: keep it, or put it on the timeline. In the standalone app DROP MIDI is <b>IMPORT .MID</b>.",
+    "<b>SAVE · LOAD · EXPORT .MID · EXPORT .MP3 · DROP MIDI</b>: keep it, or put it on the timeline. In the standalone app DROP MIDI is <b>IMPORT .MID</b>. (EXPORT .MP3 is REDLINE SYNTH only.)",
+    "<b>Layers 1 to 4</b>, CLEAR LAYER and the LINK and COMBINE switches (page 15).",
 ]
 pages.append(page(4, "THE WINDOW", "画面", f"""
 <div class="cols">
@@ -116,8 +117,8 @@ pages.append(page(4, "THE WINDOW", "画面", f"""
         <p class="muted mono" style="font-size:9.5px;margin-top:4px;letter-spacing:.06em">THE SLOT READOUT: NAME, NOTES AND THE KEYS IT USES</p></div>
       <div style="width:337px">{fig("main.png", 337, crop=(790, 10, 480, 92))}
         <p class="muted mono" style="font-size:9.5px;margin:4px 0 8px;letter-spacing:.06em">REC TAKE, SEQUENCE AND THE STATUS BOX</p>
-        {fig("main.png", 337, crop=(840, 666, 420, 40))}
-        <p class="muted mono" style="font-size:9.5px;margin-top:4px;letter-spacing:.06em">SAVE · LOAD · EXPORT .MID · DROP MIDI</p></div>
+        {fig("main.png", 337, crop=(790, 666, 470, 40))}
+        <p class="muted mono" style="font-size:9.5px;margin-top:4px;letter-spacing:.06em">SAVE · LOAD · EXPORT .MID · EXPORT .MP3 · DROP MIDI</p></div>
     </div>
   </div>
   <div>{legend(legend4)}</div>
@@ -133,6 +134,7 @@ pages.append(page(5, "BUILDING A PROGRESSION", "和音を作る", f"""
       <li><b>Stack</b> chord types on one root: hold <span class="kbd">SHIFT</span> while clicking, or turn on <b>STACK</b>. Example: C maj + sus4.</li>
       <li><b>Edit notes</b> on the KEYBOARD (on the SYNTH page, first switch the keyboard to <b>EDIT NOTES</b>): click a key to add a note (a ring), click a lit key to remove it (an ✕). Edits follow the root if you change it. In an empty slot, the first key you click becomes the root.</li>
       <li><b>CLEAR</b> or <b>right-click</b> a slot to empty it. <b>COPY</b> and <b>PASTE</b> move a chord to another slot.</li>
+      <li>Want a second part (a bass line, a higher voicing)? The <b>1 2 3 4</b> buttons above the timeline give you <b>four layers</b> that play together: see page 15.</li>
     </ul>
     <h3>BARS AND LENGTH</h3>
     <ul>
@@ -353,6 +355,7 @@ pages.append(page(11, "ARPEGGIATOR", "アルペジオ", f"""
       <ul style="margin:0">
         <li>Every <b>slot starts its pattern again</b> from the beginning, so each chord change is clear.</li>
         <li>The arp uses the same dropdown as <b>Gate, Pump and Trigger</b>, so you can't run it together with Pump.</li>
+        <li><b>One slot only:</b> set <b>APPLY TO: SLOT</b>, select a slot, and the strip edits that slot's own <b>Off, Gate or Arp</b> (right-click a value to hand it back). <b>One layer only:</b> switch <b>LINK SETTINGS</b> off (page 15) and each layer gets its own mode.</li>
         <li><b>GLITCH</b> and <b>STRUM</b> transitions are skipped while arpeggiating.</li>
         <li>Splitting a bar into quarters and using a fast rate gives a busy, shimmering line. Fewer notes in the chord give a simpler pattern.</li>
       </ul></div>
@@ -405,14 +408,15 @@ pages.append(page(13, "TRANSITIONS AND GLIDE", "遷移", f"""
     {fig("transition_popup.png", 395, crop=(135, 415, 390, 410), src_size=(1280, 900))}
     <p class="muted mono" style="font-size:9.5px;margin-top:5px;letter-spacing:.06em">SLIDE (GLIDE) · AUTO · SMOOTH CURVE · 1/4 LONG</p>
     <div style="height:8px"></div>
-    {fig("transition_popup_manual.png", 395, crop=(135, 535, 390, 130))}
-    <p class="muted mono" style="font-size:9.5px;margin-top:5px;letter-spacing:.06em">THE SAME GLIDE SET BY HAND: +7 ST, SHARP, 1/2 LONG</p>
+    {fig("transition_popup_stacked.png", 395, crop=(135, 424, 390, 108))}
+    <p class="muted mono" style="font-size:9.5px;margin-top:5px;letter-spacing:.06em">THREE EFFECTS STACKED ON ONE CHANGE: THE × TAKES ONE OFF</p>
   </div>
   <div>
     <p><b>Double-click a diamond</b> on the timeline to set how the music changes <em>into</em> that slot. Click outside or press <span class="kbd">ESC</span> to close.</p>
+    <p><b>They stack.</b> Click an effect to switch it on, and click more to put several on the same change (a glitch, a fade and a tape stop together, say). The bright one is the one whose settings you are editing; click another to edit that one. Each keeps <b>its own length, curve and settings</b>. The small <b>×</b> takes just that effect off, and <b>CUT</b> takes them all off. The diamond shows how many are on.</p>
     <table>
-      <tr><td>CUT</td><td>A plain change. The default.</td></tr>
-      <tr><td>GLITCH</td><td>Stutters the old chord just before the change.</td></tr>
+      <tr><td>CUT</td><td>A plain change. The default (no effects on).</td></tr>
+      <tr><td>GLITCH</td><td>Stutters the old chord just before the change. <b>RATE</b> sets the step, <b>GATE</b> how much of each step sounds: lower it for more silence between the stutters.</td></tr>
       <tr><td>SLIDE</td><td>A glide of pitch into the next chord (below).</td></tr>
       <tr><td>FADE</td><td>Fades out and back in over MIDI CC11.</td></tr>
       <tr><td>STRUM</td><td>Rolls the new chord's notes in, up or down.</td></tr>
@@ -438,7 +442,7 @@ pages.append(page(14, "ON THE TIMELINE", "書き出し", f"""
     <ul>
       <li><b>Drag</b> the red <b>DROP MIDI</b> handle (bottom right of the timeline) onto a track. It becomes a normal MIDI region you can edit.</li>
       <li><b>Click</b> it instead and the NEO REDLINE <b>Helper</b> places the region on the selected track at the playhead, or after a region in the way. The Helper is a small app that drives Logic's own menus; allow it once in <b>System Settings → Privacy &amp; Security → Accessibility</b>, and leave the mouse and keyboard alone for the few seconds it takes.</li>
-      <li>The region includes your chords, key edits, slot settings, transitions and arpeggio. <b>EXPORT .MID</b> saves the same thing as a file.</li>
+      <li>The region includes your chords (every layer that is on), key edits, slot settings, transitions and arpeggio. <b>EXPORT .MID</b> saves the same thing as a file.</li>
       <li>After a drop, the status box shows <span class="chip">ON TIMELINE</span>: the plug-in stays quiet while Logic plays, so the region isn't doubled. <b>Click it</b>, or edit anything, to wake the plug-in. Delete the old region first.</li>
     </ul>
     <h3>IN THE STANDALONE APP: IMPORT AND EXPORT</h3>
@@ -457,18 +461,21 @@ pages.append(page(14, "ON THE TIMELINE", "書き出し", f"""
   <div style="flex:none;width:380px">
     {fig("main.png", 380, [(889, 28)], crop=(790, 10, 480, 90))}
     <div style="height:6px"></div>
-    {fig("main.png", 380, [(1117, 684)], crop=(840, 666, 420, 40), start=2)}
-    <div style="margin-top:8px">{legend(["<b>REC TAKE</b> button and the status box beside it", "<b>SAVE · LOAD · EXPORT .MID · DROP MIDI</b>"])}</div>
+    {fig("main.png", 380, [(1122, 684)], crop=(790, 666, 470, 40), start=2)}
+    <div style="margin-top:8px">{legend(["<b>REC TAKE</b> button and the status box beside it", "<b>SAVE · LOAD · EXPORT .MID · EXPORT .MP3 · DROP MIDI</b>"])}</div>
     <div style="height:8px"></div>
-    {fig("filemode.png", 380, [(1243, 684)], crop=(840, 666, 420, 40), start=3)}
+    {fig("filemode.png", 380, [(1243, 684)], crop=(790, 666, 470, 40), start=3)}
     <p class="muted mono" style="font-size:9.5px;margin-top:4px;letter-spacing:.06em">3 · IN THE STANDALONE APP, IMPORT .MID TAKES THE PLACE OF DROP MIDI</p>
     {note("ONE-CLICK PLACEMENT", "The Helper app is built by <code>build.command</code> from the source folder; it isn't part of the installer. Dragging DROP MIDI and saving a take as a file always work.")}
     {note("IN LOGIC", "If the plug-in window doesn't change when you select another track, turn on Logic's <b>Link</b> button in the plug-in window header (Control-click it and choose <b>Multi</b>).")}
   </div>
 </div>""", "録"))
 
-# ------------------------------------------------------------------ 15 saving, keys, troubleshooting
-pages.append(page(15, "REFERENCE", "早見表", """
+# ------------------------------------------------------------------ 15 layers and mp3
+pages.append(page(15, "LAYERS AND MP3", "重ねる", layers_mp3_body(), "層"))
+
+# ------------------------------------------------------------------ 16 saving, keys, troubleshooting
+pages.append(page(16, "REFERENCE", "早見表", """
 <div class="cols">
   <div>
     <h3>KEYS</h3>
@@ -477,6 +484,7 @@ pages.append(page(15, "REFERENCE", "早見表", """
       <tr><td>CTRL / SHIFT + SPACE</td><td>Restart the loop from the top</td></tr>
       <tr><td>SHIFT + CLICK a chord</td><td>Stack it onto the slot's chord</td></tr>
       <tr><td>RIGHT-CLICK a slot</td><td>Clear it</td></tr>
+      <tr><td>CLICK 1 2 3 4</td><td>Edit that layer (its lamp switches it on or off)</td></tr>
       <tr><td>RIGHT-CLICK a SLOT value</td><td>Follow the sequence again</td></tr>
       <tr><td>DOUBLE-CLICK a knob or fader</td><td>Reset to the default</td></tr>
       <tr><td>DOUBLE-CLICK a diamond</td><td>Open the transition</td></tr>
@@ -487,7 +495,7 @@ pages.append(page(15, "REFERENCE", "早見表", """
     <ul>
       <li><b>SAVE</b> writes a <code>.nrseq</code> sequence (default folder <code>~/Music/NEO REDLINE/Sequences</code>). <b>LOAD</b> opens one, or a built-in demo.</li>
       <li>In REDLINE SYNTH a saved sequence also carries the sound it was saved with. Loading a sequence file made without a sound leaves your current sound alone.</li>
-      <li><b>EXPORT .MID</b> writes the sequence as a MIDI file; in the standalone app <b>IMPORT .MID</b> reads one back in.</li>
+      <li><b>EXPORT .MID</b> writes the sequence as a MIDI file; in the standalone app <b>IMPORT .MID</b> reads one back in. <b>EXPORT .MP3</b> writes the sound itself (page 15).</li>
       <li>Everything is also stored in the Logic project.</li>
     </ul>
   </div>
@@ -498,6 +506,7 @@ pages.append(page(15, "REFERENCE", "早見表", """
       <tr><td>PLUG-IN MISSING</td><td>Quit Logic with ⌘Q and reopen it. Then <b>Plug-in Manager → Reset &amp; Rescan Selection</b>.</td></tr>
       <tr><td>SLIDES SOUND WRONG</td><td>The bend ranges don't match. Set BEND RANGE (and BEND on the SYNTH page) to your instrument's range.</td></tr>
       <tr><td>DOUBLED NOTES</td><td>A dropped region plus the live plug-in. Check for <b>ON TIMELINE</b>, or delete the old region.</td></tr>
+      <tr><td>A NOTE CUTS OUT</td><td>Two layers play the same note and COMBINE NOTES is off, so one layer letting go ends both. Turn COMBINE NOTES on, or give the layers different octaves.</td></tr>
       <tr><td>CLICK DROP MIDI DOES NOTHING</td><td>The Helper needs permission under <b>Accessibility</b>, or isn't installed. Drag the handle instead.</td></tr>
       <tr><td>SPACE DOES NOTHING</td><td>Click inside the plug-in window first, or use the SEQUENCE button. While Logic plays, Space belongs to Logic.</td></tr>
     </table>

@@ -10,7 +10,7 @@ from common import *
 import common
 
 OUT_PDF = os.path.join(HERE, "..", "REDLINE SYNTH App Guide.pdf")
-TOTAL = 13
+TOTAL = 14
 LABEL = "APP GUIDE"
 
 
@@ -70,12 +70,12 @@ pages.append(page(2, "GETTING STARTED", "はじめに", f"""
     <div class="note"><span class="tag">HAVE A MIDI KEYBOARD?</span>Plug it in before or after opening the app. It should play the sound. If it doesn't, tick it in <b>Options → Audio/MIDI Settings</b>.</div>
     <div class="note"><span class="tag">TEMPO</span>In this app the sequence always plays at <b>120 BPM</b> in <b>4/4</b>. There is no tempo control yet. When you export MIDI, the notes are the same and you set the tempo in the program you take them to.</div>
     <h3>THE PLAN</h3>
-    <p><b>1.</b> SYNTH tab: choose a sound and test notes.<br><b>2.</b> SEQUENCER tab: build a chord progression.<br><b>3.</b> Play it, add an arpeggio or glides.<br><b>4.</b> Save it, or export it as MIDI.</p>
+    <p><b>1.</b> SYNTH tab: choose a sound and test notes.<br><b>2.</b> SEQUENCER tab: build a chord progression.<br><b>3.</b> Play it, add an arpeggio or glides, stack layers.<br><b>4.</b> Save it, or export it as MIDI or MP3.</p>
   </div>
 </div>""", "始"))
 
 # ------------------------------------------------------------------ 3 the window
-pins3 = [(735, 27), (900, 66), (1240, 30), (136, 127), (300, 127), (843, 127), (1244, 127), (210, 547), (262, 685), (1243, 684)]
+pins3 = [(735, 27), (900, 66), (1240, 30), (136, 127), (300, 127), (843, 127), (1244, 127), (210, 547), (262, 685), (1243, 684), (300, 666)]
 legend3 = [
     "<b>SEQUENCER | SYNTH</b> tabs. SYNTH is the sound; SEQUENCER is the chords.",
     "<b>SEQUENCE</b> starts and stops the loop (or press <span class='kbd'>SPACE</span>).",
@@ -86,7 +86,8 @@ legend3 = [
     "<b>OUTPUT</b>: MIX and LEVEL (see page 10).",
     "<b>KEYBOARD</b>: shows the chord. On the SYNTH tab it plays the sound.",
     "<b>SEQUENCE timeline</b>: up to 8 bars. Each box is a chord.",
-    "<b>SAVE · LOAD · EXPORT .MID · IMPORT .MID</b>.",
+    "<b>SAVE · LOAD · EXPORT .MID · EXPORT .MP3 · IMPORT .MID</b>.",
+    "<b>Layers 1 to 4</b>, CLEAR LAYER and the LINK and COMBINE switches (page 13).",
 ]
 pages.append(page(3, "THE WINDOW", "画面", f"""
 <div class="cols">
@@ -336,16 +337,17 @@ pages.append(page(11, "ARPEGGIO AND GLIDE", "アルペジオ · 滑", f"""
       <li><b>RATE</b>: the length of each step, from 1/4. down to 1/32.</li>
       <li><b>GATE</b>: how much of each step the note sounds. <b>OCTAVES</b> (1 to 3): how far the pattern climbs.</li>
     </ol>
-    <p class="muted">The pattern starts again at every box. The other modes in the same dropdown: <b>GATE</b> chops the chord into stabs; <b>PUMP</b> swells the sound like a sidechain compressor; <b>TRIGGER</b> plays a chord when you press a key on a MIDI keyboard. The arpeggio and PUMP use the same dropdown, so you choose one.</p>
+    <p class="muted">The pattern starts again at every box. The other modes in the same dropdown: <b>GATE</b> chops the chord into stabs; <b>PUMP</b> swells the sound like a sidechain compressor; <b>TRIGGER</b> plays a chord when you press a key on a MIDI keyboard. The arpeggio and PUMP use the same dropdown, so you choose one. For <b>one box only</b>, set <b>APPLY TO: SLOT</b> and the strip edits that box's own Off, Gate or Arp (right-click a value to hand it back). For <b>one layer only</b>, switch <b>LINK SETTINGS</b> off (page 13).</p>
     {fig("app_arp.png", 470, crop=(150, 470, 700, 60))}
     <p {CAP}>ARP UP-DN · 1/16 · GATE 60% · 2 OCTAVES</p>
   </div>
   <div>
     <h3>GLIDES AND OTHER TRANSITIONS</h3>
     <p><b>Double-click a diamond</b> between two boxes to set how the music changes into the next one. Click outside or press <span class="kbd">ESC</span> to close.</p>
+    <p>Effects <b>stack</b>: click one to switch it on, click more to add them to the same change. Each has its own settings, the <b>×</b> on an effect takes just that one off, and <b>CUT</b> takes them all off.</p>
     <table>
       <tr><td>CUT</td><td>A plain change. The default.</td></tr>
-      <tr><td>GLITCH</td><td>Stutters the old chord just before the change.</td></tr>
+      <tr><td>GLITCH</td><td>Stutters the old chord just before the change (RATE and GATE: lower the GATE for more silence between stutters).</td></tr>
       <tr><td>SLIDE</td><td>A glide of pitch into the next chord.</td></tr>
       <tr><td>FADE</td><td>Fades out and back in.</td></tr>
       <tr><td>STRUM</td><td>Rolls the new chord's notes in, up or down.</td></tr>
@@ -377,6 +379,10 @@ pages.append(page(12, "SAVE, EXPORT, IMPORT", "保存", f"""
       <li><b>EXPORT .MID</b> saves the sequence as a standard MIDI file you can open in any music program. It holds the notes, your chord edits, arpeggio, glides and transitions.</li>
       <li>The file has no tempo in it (the program you open it in sets the tempo) and <b>no sound</b>: it's just the notes.</li>
     </ul>
+    <h3>EXPORT .MP3</h3>
+    <ul>
+      <li><b>EXPORT .MP3</b> saves the sound itself: pick 1, 2 or 4 passes of the loop, and it writes a 320 kbps MP3 of the sequence with your current sound (more on page 13).</li>
+    </ul>
     <h3>IMPORT .MID</h3>
     <ul>
       <li><b>IMPORT .MID</b> reads a MIDI file as a chord sequence and <b>replaces</b> the one you have. Save first if you want to keep it.</li>
@@ -385,16 +391,19 @@ pages.append(page(12, "SAVE, EXPORT, IMPORT", "保存", f"""
     </ul>
   </div>
   <div style="flex:none;width:420px">
-    {fig("app_seq_prog.png", 420, [(1243, 684)], crop=(840, 666, 420, 40))}
-    <p {CAP}>SAVE · LOAD · EXPORT .MID · IMPORT .MID</p>
+    {fig("app_seq_prog.png", 420, [(1243, 684)], crop=(790, 666, 470, 40))}
+    <p {CAP}>SAVE · LOAD · EXPORT .MID · EXPORT .MP3 · IMPORT .MID</p>
     <div style="height:8px"></div>
-    {note("GETTING SOUND OUT OF THE APP", "REDLINE SYNTH plays through your Mac's output and <b>doesn't record audio itself</b>. To keep what you make, either record your Mac's sound with another program, or <b>export the MIDI</b> and play it with the <b>REDLINE SYNTH plug-in</b> (installed by the full installer) in any music program that can host Audio Units.")}
+    {note("GETTING SOUND OUT OF THE APP", "Use <b>EXPORT .MP3</b> to keep what you make as a sound file. To keep it as notes instead, <b>export the MIDI</b> and play it with the <b>REDLINE SYNTH plug-in</b> (installed by the full installer) in any music program that can host Audio Units.")}
     {note("TIP", "Export, change the file in another program, then <b>import</b> it back to keep editing it here.")}
   </div>
 </div>""", "保"))
 
-# ------------------------------------------------------------------ 13 reference
-pages.append(page(13, "REFERENCE", "早見表", """
+# ------------------------------------------------------------------ 13 layers and mp3
+pages.append(page(13, "LAYERS AND MP3", "重ねる", layers_mp3_body(standalone=True), "層"))
+
+# ------------------------------------------------------------------ 14 reference
+pages.append(page(14, "REFERENCE", "早見表", """
 <div class="cols">
   <div>
     <h3>KEYS AND CLICKS</h3>
@@ -404,6 +413,7 @@ pages.append(page(13, "REFERENCE", "早見表", """
       <tr><td>CLICK + HOLD a key</td><td>Hear the sound (SYNTH tab, PLAY)</td></tr>
       <tr><td>SHIFT + CLICK a chord</td><td>Stack it onto the box's chord</td></tr>
       <tr><td>RIGHT-CLICK a box</td><td>Clear it</td></tr>
+      <tr><td>CLICK 1 2 3 4</td><td>Edit that layer (its lamp switches it on or off)</td></tr>
       <tr><td>RIGHT-CLICK a SLOT value</td><td>Follow the sequence again</td></tr>
       <tr><td>DOUBLE-CLICK a knob or fader</td><td>Reset to the default</td></tr>
       <tr><td>DOUBLE-CLICK a diamond</td><td>Open the transition</td></tr>
@@ -427,7 +437,8 @@ pages.append(page(13, "REFERENCE", "早見表", """
       <tr><td>KEYS DON'T SOUND ON SEQUENCER</td><td>In EDIT NOTES a click edits the chord and plays that note once. To hold a note, use the SYNTH tab's PLAY mode.</td></tr>
       <tr><td>SLIDES SOUND WRONG</td><td>The bend ranges differ. Set BEND RANGE (glide box) and BEND (SYNTH tab) to the same number.</td></tr>
       <tr><td>SPACE DOES NOTHING</td><td>Click inside the window first, or use the SEQUENCE button.</td></tr>
-      <tr><td>I WANT ANOTHER TEMPO</td><td>The app is fixed at 120 BPM. Export the MIDI and set the tempo where you open it.</td></tr>
+      <tr><td>I WANT ANOTHER TEMPO</td><td>The app is fixed at 120 BPM (the MP3 too). Export the MIDI and set the tempo where you open it.</td></tr>
+      <tr><td>A NOTE CUTS OUT</td><td>Two layers play the same note and COMBINE NOTES is off, so one layer letting go ends both. Turn COMBINE NOTES on, or give the layers different octaves.</td></tr>
     </table>
     <div class="note"><span class="tag">FISHER DYNAMICS</span>NEO // REDLINE and REDLINE SYNTH. Free and open source (AGPL-3.0): github.com/MattMyles/NeoRedline</div>
   </div>

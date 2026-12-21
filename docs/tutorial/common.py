@@ -143,3 +143,45 @@ def build(pages, title, html_name, pdf_path, html_only=False):
            f"--print-to-pdf={os.path.abspath(pdf_path)}", "file://" + html_path]
     subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=180)
     print("wrote", os.path.abspath(pdf_path))
+
+
+def layers_mp3_body(standalone=False):
+    """The LAYERS and EXPORT .MP3 page, shared by the Logic guide and the App guide."""
+    cap = 'class="muted mono" style="font-size:9.5px;margin-top:5px;letter-spacing:.06em"'
+    bpm = ("The app always plays at <b>120 BPM</b> in 4/4, so that is the tempo of the file." if standalone
+           else "Tempo and time signature are the project's, as the plug-in last saw them in Logic (120 BPM in 4/4 until it has played).")
+    pins = [(258, 668), (418, 668), (519, 668), (624, 668), (730, 668)]
+    return f"""
+<div class="cols">
+  <div>
+    <h3>FOUR LAYERS</h3>
+    <ul>
+      <li>The buttons <b>1 2 3 4</b> at the top left of the SEQUENCE panel choose the layer you are editing. Each layer is its own chord sequence, with its own bar splits and transitions. <b>Every layer that is on plays at the same time.</b></li>
+      <li>The <b>lamp</b> beside a number switches that layer on or off; an off layer keeps its chords and looks dimmed. A small bar under a number shows the layer has chords.</li>
+      <li><b>CLEAR LAYER</b> empties every slot of the layer you are on. It asks for a second click, so nothing goes by accident. The bar splits stay.</li>
+      <li><b>LINK SETTINGS</b> (on): every layer uses layer 1's OCTAVE, VELOCITY, VOICING, INVERSION and <b>SIDECHAIN + ARP</b>. Off: each layer has its own, starting as copies (so one layer can arpeggiate while another holds), and the controls edit the layer you are on, tagged LAYER. LENGTH, MIX, LEVEL and CHANNEL are always shared.</li>
+      <li><b>LINK CHORDS</b> (off): switch it on and every layer plays the same chords. Layer 1's chords are copied onto the others (it asks first if that replaces anything), and from then on every edit goes to all layers. With LINK SETTINGS off, that gives the same progression at different octaves or voicings.</li>
+      <li><b>COMBINE NOTES</b> (on): if two layers play the very same note at once, it sounds <b>once</b>, as loud as their velocities added together, and carries on until the last layer lets go. Off, each layer plays its own: the sound gets that note twice, and one layer letting go of it cuts the other's too. Different octaves avoid the question. <b>In REDLINE SYNTH this switch only affects exported MIDI</b>: the synth gives every layer its own voices, so two layers on the same note both sound and each layer's own effects always work.</li>
+    </ul>
+  </div>
+  <div style="flex:none;width:430px">
+    {fig("layers.png", 430, pins, crop=(170, 660, 640, 44))}
+    {legend(["<b>Layer number</b> (edit that layer) and its <b>lamp</b> (on / off)", "<b>CLEAR LAYER</b> (click twice)", "<b>LINK SETTINGS</b>", "<b>LINK CHORDS</b>", "<b>COMBINE NOTES</b>"])}
+    <div class="note"><span class="tag">GOOD TO KNOW</span>In <b>REDLINE SYNTH</b> every layer has its own PUMP, FADE, SLIDE and TAPE STOP, and they are in the MP3. In <b>NEO // REDLINE</b>, and in MIDI files, DROP MIDI and REC TAKE, those four are MIDI for the whole channel, so only one layer drives them: a layer set to <b>PUMP</b> if there is one, otherwise the first layer that is on and has chords. CUT, GLITCH and STRUM work on every layer. Layers are saved in the project and in <code>.nrseq</code> files.</div>
+  </div>
+</div>
+<h3 style="margin-top:12px">EXPORT .MP3 {'' if standalone else '(REDLINE SYNTH)'}</h3>
+<div class="cols">
+  <div>
+    <ul>
+      <li>Click <b>EXPORT .MP3</b>, choose <b>1, 2 or 4 passes</b> of the loop, then a name. It plays the whole sequence, <b>every layer that is on</b>, through the current sound, and saves a <b>320 kbps stereo MP3</b>. It renders much faster than playing it, and the window waits a moment.</li>
+      <li>It uses your MIX and LEVEL settings, and lets the last notes ring out. If the result would be louder than &minus;1 dB it is turned down to that, so stacked layers don't clip. It is never turned up.</li>
+      <li>{bpm}</li>
+    </ul>
+  </div>
+  <div style="flex:none;width:430px">
+    {fig("layers.png", 430, [(1062, 668)], crop=(790, 660, 470, 44))}
+    <p {cap}>EXPORT .MP3 SITS BETWEEN EXPORT .MID AND DROP MIDI</p>
+    {'' if standalone else note("NEO // REDLINE", "The MIDI FX plug-in has no sound of its own, so it has no MP3 button. Use <b>EXPORT .MID</b> or <b>DROP MIDI</b> there and record the instrument in your DAW.")}
+  </div>
+</div>"""

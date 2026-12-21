@@ -76,6 +76,7 @@ NEO now records its own live MIDI with REC TAKE, following host playback instead
 - **Transitions are MIDI-only** (note timing, CC11 and pitch bend), so they work with any instrument.
 - **The MIDI FX plugin stays MIDI-only.** MIX scales velocity on each side. LEVEL defaults to velocity because many synths ignore CC7, and CC7/CC11 remain options.
 - **A separate synth instrument is planned** (Matt, 19 Dec), replacing his 12 Dec decision against a companion audio plugin. NEO // REDLINE stays the MIDI FX plugin. The synth is a second plugin built from the same code, with a Juno-style synth built in. It can also run as a standalone app. It must be a separate plugin because JUCE sets one AU type per plugin build: `aumi` for MIDI effects, `aumu` for instruments.
+- **Layers and MP3 export** (Matt, 20 Dec). Four layers, each with its own chords and bar splits, playing together; they share the settings and the MIDI channel. MP3 export only in REDLINE SYNTH, because NEO // REDLINE has no sound (the 12 Dec decision stands). macOS has no MP3 encoder, so LAME 3.100 (LGPL) is bundled rather than the smaller Shine, because Matt wanted the higher quality and a working result.
 - **AGPL-3.0 licence**, to match JUCE's open-source licence.
 - **Other platforms come later.** VST3 builds for Windows and Linux are already in CI, but Logic is the primary target.
 

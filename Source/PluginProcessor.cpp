@@ -5,6 +5,7 @@
 #include <limits>
 #if NR_SYNTH
  #include "SynthPresets.h"
+ #include "Mp3Encoder.h"
 #endif
 
 juce::AudioProcessor::BusesProperties Crimson8Processor::makeBuses()
@@ -24,6 +25,14 @@ Crimson8Processor::Crimson8Processor()
     for (int i = 0; i < c8::syn::NumParams; ++i)
         synthRaw[(size_t) i] = params.getRawParameterValue (c8::syn::paramTable()[i].id);
    #endif
+    for (int l = 0; l < c8::kLayers; ++l)
+    {
+        layerRaw[l] = params.getRawParameterValue ("layer" + juce::String (l + 1));
+        for (int k = 0; k < kLayerSettings; ++k) layerSetRaw[l][k] = params.getRawParameterValue (layerParamId (layerSettingIds()[k], l));
+    }
+    settingsLinkRaw = params.getRawParameterValue ("settingsLink");
+    chordLinkRaw = params.getRawParameterValue ("chordLink");
+    combineRaw = params.getRawParameterValue ("combineNotes");
     // a friendly starting pattern: i - VI - III - VII in A minor
     c8::Pattern p;
     const auto bit = [] (const char* n) {
@@ -35,7 +44,7 @@ Crimson8Processor::Crimson8Processor()
     p.cells[4]  = { 5, bit ("maj") };
     p.cells[8]  = { 0, bit ("maj") };
     p.cells[12] = { 7, bit ("maj") };
-    shared.write (p);
+    layerData[0].write (p);
 }
 
 juce::AudioProcessorValueTreeState::ParameterLayout Crimson8Processor::createLayout()
@@ -69,6 +78,33 @@ juce::AudioProcessorValueTreeState::ParameterLayout Crimson8Processor::createLay
     // "printed": the sequence has been dropped onto the timeline, so stop generating while the host plays
     l.add (std::make_unique<AudioParameterBool> (ParameterID { "printed", 2 }, "Printed (standby)", false));
 
+    // layers: each one is a complete chord sequence; the ones that are on play together
+    for (int i = 1; i <= c8::kLayers; ++i)
+        l.add (std::make_unique<AudioParameterBool> (ParameterID { "layer" + String (i), 6 }, "Layer " + String (i) + " on", true));
+
+    // LINK SETTINGS (on: all layers share layer 1's octave, velocity, voicing and inversion) and LINK CHORDS
+    // (on: every layer holds the same chords, so edits go to all of them)
+    l.add (std::make_unique<AudioParameterBool> (ParameterID { "settingsLink", 7 }, "Link layer settings", true));
+    l.add (std::make_unique<AudioParameterBool> (ParameterID { "chordLink", 7 }, "Link layer chords", false));
+    l.add (std::make_unique<AudioParameterBool> (ParameterID { "combineNotes", 8 }, "Combine shared notes", true));
+    for (int i = 2; i <= c8::kLayers; ++i)
+    {
+        const String n = " (layer " + String (i) + ")";
+        l.add (std::make_unique<AudioParameterInt> (ParameterID { "octave" + String (i), 7 }, "Octave" + n, -1, 7, 3));
+        l.add (std::make_unique<AudioParameterInt> (ParameterID { "velocity" + String (i), 7 }, "Velocity" + n, 1, 127, 100));
+        l.add (std::make_unique<AudioParameterChoice> (ParameterID { "voicing" + String (i), 7 }, "Voicing" + n, StringArray { "Close", "Spread", "Bass+" }, 0));
+        l.add (std::make_unique<AudioParameterInt> (ParameterID { "inversion" + String (i), 7 }, "Inversion" + n, 0, 3, 0));
+
+        // sidechain / arp of this layer (used when the settings aren't linked)
+        l.add (std::make_unique<AudioParameterChoice> (ParameterID { "scMode" + String (i), 9 }, "Sidechain" + n,
+                                                       StringArray { "Off", "Gate", "Pump (CC11)", "Pump (CC7)", "Trigger", "Arp Up", "Arp Down", "Arp Up/Down", "Arp Random" }, 0));
+        l.add (std::make_unique<AudioParameterChoice> (ParameterID { "scRate" + String (i), 9 }, "Sidechain Rate" + n, rates, 1));
+        l.add (std::make_unique<AudioParameterInt> (ParameterID { "scGate" + String (i), 9 }, "Gate Length %" + n, 5, 100, 50));
+        l.add (std::make_unique<AudioParameterInt> (ParameterID { "scDepth" + String (i), 9 }, "Pump Depth %" + n, 0, 100, 80));
+        l.add (std::make_unique<AudioParameterInt> (ParameterID { "scRelease" + String (i), 9 }, "Pump Release %" + n, 5, 100, 60));
+        l.add (std::make_unique<AudioParameterInt> (ParameterID { "arpOct" + String (i), 9 }, "Arp Octaves" + n, 1, 3, 1));
+    }
+
    #if NR_SYNTH
     for (int i = 0; i < c8::syn::NumParams; ++i)
     {
@@ -87,25 +123,78 @@ juce::AudioProcessorValueTreeState::ParameterLayout Crimson8Processor::createLay
     return l;
 }
 
-c8::Settings Crimson8Processor::currentSettings() const
+const char* const* Crimson8Processor::layerSettingIds()
 {
-    c8::Settings s;
-    s.octave    = (int) params.getRawParameterValue ("octave")->load();
-    s.velocity  = (int) params.getRawParameterValue ("velocity")->load();
-    s.voicing   = (int) params.getRawParameterValue ("voicing")->load();
-    s.inversion = (int) params.getRawParameterValue ("inversion")->load();
-    s.channel   = (int) params.getRawParameterValue ("channel")->load();
+    static const char* const ids[kLayerSettings] = { "octave", "velocity", "voicing", "inversion", "scMode", "scRate", "scGate", "scDepth", "scRelease", "arpOct" };
+    return ids;
+}
 
-    const int mode = (int) params.getRawParameterValue ("scMode")->load();
+static void fillSidechain (c8::Settings& s, int mode, int rateIndex, float gate, float depth, float release, int arpOctaves)
+{
     s.scMode = mode == 1 ? c8::ScGate : (mode == 2 || mode == 3) ? c8::ScPump : mode == 4 ? c8::ScTrigger : mode >= 5 ? c8::ScArp : c8::ScOff;
     s.arpPattern = mode >= 5 ? juce::jlimit (0, (int) c8::ArpNumPatterns - 1, mode - 5) : (int) c8::ArpUp;
-    s.arpOctaves = (int) params.getRawParameterValue ("arpOct")->load();
+    s.arpOctaves = arpOctaves;
     s.scCC = mode == 3 ? 7 : 11;
     const auto& rates = c8::scRates();
-    s.scRate    = rates[(size_t) juce::jlimit (0, (int) rates.size() - 1, (int) params.getRawParameterValue ("scRate")->load())].second;
-    s.scGate    = params.getRawParameterValue ("scGate")->load() / 100.0;
-    s.scDepth   = params.getRawParameterValue ("scDepth")->load() / 100.0;
-    s.scRelease = params.getRawParameterValue ("scRelease")->load() / 100.0;
+    s.scRate    = rates[(size_t) juce::jlimit (0, (int) rates.size() - 1, rateIndex)].second;
+    s.scGate    = gate / 100.0;
+    s.scDepth   = depth / 100.0;
+    s.scRelease = release / 100.0;
+}
+
+// `base` is layer 1's settings plus everything shared. Another layer has its own octave, velocity, voicing, inversion and
+// sidechain / arp when the settings aren't linked.
+c8::Settings Crimson8Processor::layerSettings (const c8::Settings& base, int layer) const
+{
+    layer = juce::jlimit (0, c8::kLayers - 1, layer);
+    if (layer == 0 || isSettingsLinked()) return base;
+    auto s = base;
+    const auto* r = layerSetRaw[layer];
+    s.octave    = (int) r[0]->load();
+    s.velocity  = (int) r[1]->load();
+    s.voicing   = (int) r[2]->load();
+    s.inversion = (int) r[3]->load();
+    fillSidechain (s, (int) r[4]->load(), (int) r[5]->load(), r[6]->load(), r[7]->load(), r[8]->load(), (int) r[9]->load());
+    return s;
+}
+
+void Crimson8Processor::setSettingsLinked (bool linked)
+{
+    if (! linked && isSettingsLinked())
+    {
+        for (int l = 1; l < c8::kLayers; ++l)
+            for (int k = 0; k < kLayerSettings; ++k)
+                if (auto* to = params.getParameter (layerParamId (layerSettingIds()[k], l)))
+                    if (auto* from = params.getParameter (layerSettingIds()[k])) { to->beginChangeGesture(); to->setValueNotifyingHost (from->getValue()); to->endChangeGesture(); }
+    }
+    if (auto* prm = params.getParameter ("settingsLink")) { prm->beginChangeGesture(); prm->setValueNotifyingHost (linked ? 1.f : 0.f); prm->endChangeGesture(); }
+}
+
+void Crimson8Processor::setChordsLinked (bool linked)
+{
+    if (linked)
+    {
+        const auto first = layerData[0].read();
+        for (int l = 1; l < c8::kLayers; ++l) layerData[l].write (first);
+    }
+    if (auto* prm = params.getParameter ("chordLink")) { prm->beginChangeGesture(); prm->setValueNotifyingHost (linked ? 1.f : 0.f); prm->endChangeGesture(); }
+}
+
+c8::Settings Crimson8Processor::currentSettings (int layer) const
+{
+    return layerSettings (baseSettings(), layer);
+}
+
+c8::Settings Crimson8Processor::baseSettings() const
+{
+    c8::Settings s;
+    const auto* r = layerSetRaw[0];
+    s.octave    = (int) r[0]->load();
+    s.velocity  = (int) r[1]->load();
+    s.voicing   = (int) r[2]->load();
+    s.inversion = (int) r[3]->load();
+    s.channel   = (int) params.getRawParameterValue ("channel")->load();
+    fillSidechain (s, (int) r[4]->load(), (int) r[5]->load(), r[6]->load(), r[7]->load(), r[8]->load(), (int) r[9]->load());
     s.stoppedCell = selectedCell.load();
     return s;
 }
@@ -166,24 +255,36 @@ void Crimson8Processor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
     }
     internalRunning = runInternal;
 
-    const auto pattern = getPattern();
+    c8::Pattern patterns[c8::kLayers];
+    bool layerOn[c8::kLayers];
+    const int length = getLength();
+    for (int l = 0; l < c8::kLayers; ++l)
+    {
+        patterns[l] = layerData[l].read();
+        patterns[l].numMeasures = length;
+        layerOn[l] = isLayerOn (l);
+    }
+    const int active = juce::jlimit (0, c8::kLayers - 1, activeLayer.load());
     // A click selects a slot during playback, but must not queue an audition for later.
     const int audition = auditionRequest.exchange (-1);
     if (! hostPlaying && ! runInternal && audition >= 0)
     {
-        if (audition < c8::kCells) engine.requestPreview (pattern.cells[audition], 0.7);
-        else engine.requestNotePreview (audition - c8::kCells, 0.35);
+        if (audition < c8::kCells) engine.requestPreview (active, patterns[active].cells[audition], 0.7);
+        else engine.requestNotePreview (active, audition - c8::kCells, 0.35);
     }
 
-    auto settings = currentSettings();
+    auto settings = baseSettings();
+    c8::Settings layerSet[c8::kLayers];
+    for (int l = 0; l < c8::kLayers; ++l) layerSet[l] = layerSettings (settings, l);
     // In standby, do not consume or rescale the recorded region's MIDI on playback.
     const bool timelinePlayback = hostPlaying && isPrinted();
     if (timelinePlayback)
     {
         t.playing = false;
-        settings.scMode = c8::ScOff;
+        for (auto& ls : layerSet) ls.scMode = c8::ScOff;
     }
-    const bool triggerMode = settings.scMode == c8::ScTrigger;
+    bool triggerMode = false;   // any layer that is on in Trigger mode takes the incoming notes
+    for (int l = 0; l < c8::kLayers; ++l) triggerMode = triggerMode || (layerOn[l] && layerSet[l].scMode == c8::ScTrigger);
 
     // Trigger sidechain: incoming notes fire the chord instead of reaching the instrument
     triggers.clear();
@@ -195,14 +296,37 @@ void Crimson8Processor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
             else if (m.isNoteOff()) triggers.push_back ({ meta.samplePosition, false, m.getNoteNumber(), 0 });
         }
 
-    engine.process (pattern, settings, t, triggers, events);
+   #if NR_SYNTH
+    engine.setCombineNotes (false);         // the synthesizer gives every layer its own voices, so nothing needs merging
+    engine.setPerLayerControllers (true);   // the synthesizer keeps each layer's fades, glides and pump apart (one MIDI channel per layer, inside the plug-in)
+   #else
+    engine.setCombineNotes (isCombiningNotes());
+   #endif
+    engine.process (patterns, layerOn, layerSet, t, triggers, events);
 
     // keep incoming MIDI (so the track stays playable) and add the chords
     juce::MidiBuffer out;
-    auto addGenerated = [&] (const juce::MidiMessage& m, int sample)
+    // REDLINE SYNTH tells its layers apart by MIDI channel (layer n is channel n); a take keeps the real channel, and only the
+    // first layer's controllers (the one a MIDI file would carry too), since a take is one MIDI channel
+    int capturePrimary = -1;
+    for (int l = 0; l < c8::kLayers && capturePrimary < 0; ++l) if (layerOn[l] && ! patterns[l].isBlank()) capturePrimary = l;
+    auto addGenerated = [&] (const juce::MidiMessage& m, int sample, int layer = 0)
     {
-        out.addEvent (m, sample);
-        if (capture) take.add (sample, m.getRawData());
+        auto routed = m;
+       #if NR_SYNTH
+        routed.setChannel (layer + 1);
+       #endif
+        out.addEvent (routed, sample);
+        const bool controller = m.isController() || m.isPitchWheel();
+        if (capture && (! controller || layer == capturePrimary || capturePrimary < 0)) take.add (sample, m.getRawData());
+    };
+    // LEVEL via CC reaches every layer
+    auto addLevelCC = [&] (int cc, int value)
+    {
+        addGenerated (juce::MidiMessage::controllerEvent (settings.channel, cc, value), 0);
+       #if NR_SYNTH
+        for (int l = 1; l < c8::kLayers; ++l) out.addEvent (juce::MidiMessage::controllerEvent (l + 1, cc, value), 0);
+       #endif
     };
     const int mix = (int) params.getRawParameterValue ("mix")->load();
     const double dry = timelinePlayback ? 1.0 : c8::mixDry (mix), wet = c8::mixWet (mix);
@@ -215,19 +339,22 @@ void Crimson8Processor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
     // switching away from a CC: put the old controller back to full so nothing stays quiet
     if (lastLevelCC > 0 && lastLevelCC != levelCC)
     {
-        addGenerated (juce::MidiMessage::controllerEvent (settings.channel, lastLevelCC, 127), 0);
+        addLevelCC (lastLevelCC, 127);
         lastLevelCC = -1; lastLevelSent = -1;
     }
     // CC modes: only sent once moved from 100%, so the instrument's own volume is left alone
     if (levelCC > 0 && (level != lastLevelSent || (capture && ! wasCapturing)) && (level < 100 || lastLevelSent >= 0))
     {
-        addGenerated (juce::MidiMessage::controllerEvent (settings.channel, levelCC, (int) std::lround (127.0 * level / 100.0)), 0);
+        addLevelCC (levelCC, (int) std::lround (127.0 * level / 100.0));
         lastLevelSent = level; lastLevelCC = levelCC;
     }
 
     for (const auto meta : midi)
     {
-        const auto m = meta.getMessage();
+        auto m = meta.getMessage();
+       #if NR_SYNTH
+        m.setChannel (1);   // keys played into the synth are not any layer's
+       #endif
         if (triggerMode && m.isNoteOnOrOff()) continue;
         if (m.isNoteOn())
         {
@@ -240,19 +367,19 @@ void Crimson8Processor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
     for (const auto& e : events)
     {
         const int s = juce::jlimit (0, t.numSamples - 1, e.sample);
-        if (e.bend) addGenerated (juce::MidiMessage::pitchWheel (e.channel, e.velocity), s);
+        if (e.bend) addGenerated (juce::MidiMessage::pitchWheel (e.channel, e.velocity), s, e.layer);
         else if (e.cc)
         {
             // Pump on the same controller as LEVEL: combine them
             const int v = e.note == levelCC ? (int) std::lround (e.velocity * level / 100.0) : e.velocity;
-            addGenerated (juce::MidiMessage::controllerEvent (e.channel, e.note, v), s);
+            addGenerated (juce::MidiMessage::controllerEvent (e.channel, e.note, v), s, e.layer);
         }
         else if (e.on)
         {
             const int v = c8::scaleVelocity (e.velocity, wet * lv);       // wet side of MIX
-            if (v > 0) addGenerated (juce::MidiMessage::noteOn (e.channel, e.note, (juce::uint8) v), s);
+            if (v > 0) addGenerated (juce::MidiMessage::noteOn (e.channel, e.note, (juce::uint8) v), s, e.layer);
         }
-        else addGenerated (juce::MidiMessage::noteOff (e.channel, e.note), s);
+        else addGenerated (juce::MidiMessage::noteOff (e.channel, e.note), s, e.layer);
     }
     if (capture) take.endBlock();
     midi.swapWith (out);
@@ -265,7 +392,7 @@ void Crimson8Processor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
 
     uiRecording.store (t.recording);
 
-    uiPlayingCell.store (engine.playingCell());
+    uiPlayingCell.store (engine.playingCell (active));
     uiPlaying.store (t.playing);
     uiInternal.store (runInternal);
     uiPpq.store (t.ppq);
@@ -305,10 +432,11 @@ void Crimson8Processor::renderSynth (juce::AudioBuffer<float>& buffer, juce::Mid
         const int at = juce::jlimit (pos, n, meta.samplePosition);
         if (at > pos) { synth.render (left + pos, right + pos, at - pos); pos = at; }
         const auto m = meta.getMessage();
-        if (m.isNoteOn()) synth.noteOn (m.getNoteNumber(), m.getVelocity());
-        else if (m.isNoteOff()) synth.noteOff (m.getNoteNumber());
-        else if (m.isPitchWheel()) synth.pitchBend (m.getPitchWheelValue());
-        else if (m.isController()) synth.controller (m.getControllerNumber(), m.getControllerValue());
+        const int chan = juce::jlimit (0, c8::syn::kChannels - 1, m.getChannel() - 1);
+        if (m.isNoteOn()) synth.noteOn (m.getNoteNumber(), m.getVelocity(), chan);
+        else if (m.isNoteOff()) synth.noteOff (m.getNoteNumber(), chan);
+        else if (m.isPitchWheel()) synth.pitchBend (m.getPitchWheelValue(), chan);
+        else if (m.isController()) synth.controller (m.getControllerNumber(), m.getControllerValue(), chan);
         else if (m.isAllNotesOff()) synth.allNotesOff();
         else if (m.isAllSoundOff()) synth.allSoundOff();
     }
@@ -328,6 +456,50 @@ bool Crimson8Processor::applySynthPreset (int index)
             prm->endChangeGesture();
         }
     synthPresetIndex = index;
+    return true;
+}
+
+// ---------------- MP3 export ----------------
+c8::RenderedAudio Crimson8Processor::renderAudio (int loops, int sampleRate) const
+{
+    c8::Pattern pats[c8::kLayers];
+    bool layerOn[c8::kLayers];
+    for (int l = 0; l < c8::kLayers; ++l) { pats[l] = getPattern (l); layerOn[l] = isLayerOn (l); }
+    float values[c8::syn::NumParams];
+    for (int i = 0; i < c8::syn::NumParams; ++i) values[i] = synthRaw[(size_t) i]->load();
+
+    c8::ExportSettings x;
+    x.settings = baseSettings();
+    x.perLayer = true;
+    for (int l = 0; l < c8::kLayers; ++l) x.layers[l] = layerSettings (x.settings, l);
+    x.mix = (int) params.getRawParameterValue ("mix")->load();
+    x.level = (int) params.getRawParameterValue ("level")->load();
+    x.levelMode = (int) params.getRawParameterValue ("levelMode")->load();
+    x.bpm = uiBpm.load();
+    x.tsNum = juce::jmax (1, uiTsNum.load());
+    x.tsDen = juce::jmax (1, uiTsDen.load());
+    x.loops = juce::jmax (1, loops);
+    x.sampleRate = sampleRate;
+    return c8::renderSequenceAudio (pats, layerOn, values, x);
+}
+
+bool Crimson8Processor::exportMp3 (const juce::File& f, int loops, juce::String& message) const
+{
+    bool anything = false;
+    for (int l = 0; l < c8::kLayers; ++l) anything = anything || (isLayerOn (l) && layerHasChords (l));
+    if (! anything) { message = "NOTHING TO EXPORT  //  EVERY LAYER IS OFF OR EMPTY"; return false; }
+
+    constexpr int kRate = 44100;
+    const auto audio = renderAudio (loops, kRate);
+    const auto mp3 = c8::encodeMp3 (audio.left.data(), audio.right.data(), audio.left.size(), kRate, 320);
+    if (mp3.empty()) { message = "COULD NOT ENCODE THE MP3"; return false; }
+
+    f.deleteFile();
+    juce::FileOutputStream os (f);
+    if (! os.openedOk() || ! os.write (mp3.data(), mp3.size())) { message = "COULD NOT WRITE THE MP3 FILE"; return false; }
+    os.flush();
+    const double seconds = (double) audio.left.size() / kRate;
+    message = "EXPORTED  " + f.getFileName().toUpperCase() + "  //  " + juce::String (seconds, 1) + " S AT " + juce::String (uiBpm.load(), 1) + " BPM";
     return true;
 }
 
@@ -352,11 +524,10 @@ void Crimson8Processor::getStateInformation (juce::MemoryBlock& destData)
     if (auto xml = buildState().createXml()) copyXmlToBinary (*xml, destData);
 }
 
-juce::ValueTree Crimson8Processor::buildState()
+// one layer's chords as a tree: M nodes for the bar splits, C nodes for the slots
+static juce::ValueTree seqToTree (const juce::String& type, const c8::Pattern& p)
 {
-    auto state = params.copyState();
-    juce::ValueTree seq ("SEQ");
-    const auto p = shared.read();
+    juce::ValueTree seq (type);
     for (int m = 0; m < c8::kMaxMeasures; ++m)
     {
         juce::ValueTree mt ("M");
@@ -376,19 +547,98 @@ juce::ValueTree Crimson8Processor::buildState()
         if (p.cells[i].vel > 0)        c.setProperty ("vel", p.cells[i].vel, nullptr);
         if (p.cells[i].voicing >= 0)   c.setProperty ("voi", p.cells[i].voicing, nullptr);
         if (p.cells[i].inversion >= 0) c.setProperty ("inv", p.cells[i].inversion, nullptr);
-        if (p.cells[i].trType != 0)
+        if (p.cells[i].scMode >= 0)    c.setProperty ("scm", p.cells[i].scMode, nullptr);
+        if (p.cells[i].scRate >= 0)    c.setProperty ("scr", p.cells[i].scRate, nullptr);
+        if (p.cells[i].scGate >= 0)    c.setProperty ("scg", p.cells[i].scGate, nullptr);
+        if (p.cells[i].scArpOct >= 0)  c.setProperty ("sco", p.cells[i].scArpOct, nullptr);
+        if (p.cells[i].trMask != 0)
         {
-            c.setProperty ("tt", p.cells[i].trType, nullptr);
-            c.setProperty ("tl", p.cells[i].trLen, nullptr);
-            c.setProperty ("ta", p.cells[i].trA, nullptr);
-            c.setProperty ("tb", p.cells[i].trB, nullptr);
-            if (p.cells[i].trC >= 0)                  c.setProperty ("tc", p.cells[i].trC, nullptr);
-            if (p.cells[i].trD != c8::kSlideAuto)     c.setProperty ("td", p.cells[i].trD, nullptr);
+            // transitions: "tm" is the set of effects, and each one has its own settings "t<type>l / a / b / c / d"
+            c.setProperty ("tm", p.cells[i].trMask, nullptr);
+            for (int t = 1; t < c8::TrNumTypes; ++t)
+                if (p.cells[i].hasTr (t))
+                {
+                    const auto& x = p.cells[i].tr[t];
+                    const juce::String k = "t" + juce::String (t);
+                    c.setProperty (k + "l", x.len, nullptr);
+                    c.setProperty (k + "a", x.a, nullptr);
+                    c.setProperty (k + "b", x.b, nullptr);
+                    if (x.c >= 0)                 c.setProperty (k + "c", x.c, nullptr);
+                    if (x.d != c8::kSlideAuto)    c.setProperty (k + "d", x.d, nullptr);
+                }
         }
         seq.appendChild (c, nullptr);
     }
-    state.removeChild (state.getChildWithName ("SEQ"), nullptr);
-    state.appendChild (seq, nullptr);
+    return seq;
+}
+
+static void treeToSeq (const juce::ValueTree& seq, c8::Pattern& p)
+{
+    for (auto child : seq)
+    {
+        const int i = child.getProperty ("i", -1);
+        if (child.hasType ("M") && i >= 0 && i < c8::kMaxMeasures)
+        {
+            const int d = child.getProperty ("div", 1);
+            p.division[i] = (d == 2 || d == 4) ? d : 1;
+        }
+        else if (child.hasType ("C") && i >= 0 && i < c8::kCells)
+        {
+            p.cells[i].root = juce::jlimit (-1, 11, (int) child.getProperty ("root", -1));
+            p.cells[i].mask = (uint64_t) child.getProperty ("mask", "0").toString().getHexValue64();
+            p.cells[i].addMask = (uint64_t) child.getProperty ("add", "0").toString().getHexValue64();
+            p.cells[i].remMask = (uint64_t) child.getProperty ("rem", "0").toString().getHexValue64();
+            p.cells[i].octShift = juce::jlimit (-3, 3, (int) child.getProperty ("oct", 0));
+            p.cells[i].vel = juce::jlimit (0, 127, (int) child.getProperty ("vel", 0));
+            p.cells[i].voicing = juce::jlimit (-1, 2, (int) child.getProperty ("voi", -1));
+            p.cells[i].inversion = juce::jlimit (-1, 3, (int) child.getProperty ("inv", -1));
+            const int scm = (int) child.getProperty ("scm", -1);
+            p.cells[i].scMode = (scm == 0 || scm == 1 || (scm >= 5 && scm <= 8)) ? scm : -1;   // Off, Gate or an arpeggio; the rest belongs to the layer
+            const int scr = (int) child.getProperty ("scr", -1);
+            p.cells[i].scRate = (scr >= 0 && scr < (int) c8::scRates().size()) ? scr : -1;
+            const int scg = (int) child.getProperty ("scg", -1);
+            p.cells[i].scGate = scg < 0 ? -1 : juce::jlimit (5, 100, scg);
+            const int sco = (int) child.getProperty ("sco", -1);
+            p.cells[i].scArpOct = sco < 0 ? -1 : juce::jlimit (1, 3, sco);
+            p.cells[i].clearTr();
+            auto readTr = [&] (int type, const juce::String& k)   // k: "t" or "t<type>"
+            {
+                auto& x = p.cells[i].tr[type];
+                x.len = juce::jlimit (1, 16, (int) child.getProperty (k + "l", 4));
+                x.a = (int) child.getProperty (k + "a", -1);
+                x.b = (int) child.getProperty (k + "b", -1);
+                x.c = juce::jlimit (-1, (int) c8::CurveCount - 1, (int) child.getProperty (k + "c", -1));
+                const int d = (int) child.getProperty (k + "d", c8::kSlideAuto);
+                x.d = d == c8::kSlideAuto ? d : juce::jlimit (-24, 24, d);
+            };
+            if (child.hasProperty ("tm"))
+            {
+                for (int t = 1; t < c8::TrNumTypes; ++t)
+                    if (((int) child.getProperty ("tm") >> t) & 1) { p.cells[i].addTr (t); readTr (t, "t" + juce::String (t)); }
+            }
+            else if (child.hasProperty ("tt"))   // files from before transitions could stack: one effect, settings "tl ta tb tc td"
+            {
+                const int t = juce::jlimit (0, (int) c8::TrNumTypes - 1, (int) child.getProperty ("tt", 0));
+                if (t > 0) { p.cells[i].addTr (t); readTr (t, "t"); }
+            }
+        }
+    }
+}
+
+// Layer 1 is the "SEQ" node, exactly as before layers existed; layers 2 to 4 are "SEQ2" to "SEQ4",
+// written only when they hold chords, so older projects and files load unchanged.
+static juce::String seqNodeName (int layer) { return layer == 0 ? juce::String ("SEQ") : "SEQ" + juce::String (layer + 1); }
+
+juce::ValueTree Crimson8Processor::buildState()
+{
+    auto state = params.copyState();
+    for (int l = 0; l < c8::kLayers; ++l)
+        state.removeChild (state.getChildWithName (seqNodeName (l)), nullptr);
+    for (int l = 0; l < c8::kLayers; ++l)
+    {
+        const auto p = layerData[l].read();
+        if (l == 0 || ! p.isBlank()) state.appendChild (seqToTree (seqNodeName (l), p), nullptr);
+    }
     state.setProperty ("presetName", presetName, nullptr);
    #if NR_SYNTH
     state.setProperty ("synthPreset", synthPresetIndex, nullptr);
@@ -428,35 +678,23 @@ void Crimson8Processor::applyState (juce::ValueTree state)
                 prm->setValueNotifyingHost (prm->convertTo0to1 (keptSound[(size_t) i]));
    #endif
     if (! seq.isValid()) return;
-    c8::Pattern p = shared.read();
-    for (auto child : seq)
+    c8::Pattern first = layerData[0].read();
+    treeToSeq (seq, first);
+    layerData[0].write (first);
+    for (int l = 1; l < c8::kLayers; ++l)
     {
-        const int i = child.getProperty ("i", -1);
-        if (child.hasType ("M") && i >= 0 && i < c8::kMaxMeasures)
-        {
-            const int d = child.getProperty ("div", 1);
-            p.division[i] = (d == 2 || d == 4) ? d : 1;
-        }
-        else if (child.hasType ("C") && i >= 0 && i < c8::kCells)
-        {
-            p.cells[i].root = juce::jlimit (-1, 11, (int) child.getProperty ("root", -1));
-            p.cells[i].mask = (uint64_t) child.getProperty ("mask", "0").toString().getHexValue64();
-            p.cells[i].addMask = (uint64_t) child.getProperty ("add", "0").toString().getHexValue64();
-            p.cells[i].remMask = (uint64_t) child.getProperty ("rem", "0").toString().getHexValue64();
-            p.cells[i].octShift = juce::jlimit (-3, 3, (int) child.getProperty ("oct", 0));
-            p.cells[i].vel = juce::jlimit (0, 127, (int) child.getProperty ("vel", 0));
-            p.cells[i].voicing = juce::jlimit (-1, 2, (int) child.getProperty ("voi", -1));
-            p.cells[i].inversion = juce::jlimit (-1, 3, (int) child.getProperty ("inv", -1));
-            p.cells[i].trType = juce::jlimit (0, (int) c8::TrNumTypes - 1, (int) child.getProperty ("tt", 0));
-            p.cells[i].trLen = juce::jlimit (1, 16, (int) child.getProperty ("tl", 4));
-            p.cells[i].trA = (int) child.getProperty ("ta", -1);
-            p.cells[i].trB = (int) child.getProperty ("tb", -1);
-            p.cells[i].trC = juce::jlimit (-1, (int) c8::CurveCount - 1, (int) child.getProperty ("tc", -1));
-            const int td = (int) child.getProperty ("td", c8::kSlideAuto);
-            p.cells[i].trD = td == c8::kSlideAuto ? td : juce::jlimit (-24, 24, td);
-        }
+        c8::Pattern p;   // a layer the state doesn't list is empty
+        treeToSeq (state.getChildWithName (seqNodeName (l)), p);
+        layerData[l].write (p);
     }
-    shared.write (p);
+}
+
+void Crimson8Processor::clearLayer (int layer)
+{
+    layer = juce::jlimit (0, c8::kLayers - 1, layer);
+    auto p = layerData[layer].read();
+    for (auto& c : p.cells) c = {};
+    setPattern (layer, p);   // with the chords linked, every layer is cleared
 }
 
 // ---------------- sequence files ----------------
@@ -489,6 +727,7 @@ bool Crimson8Processor::loadSequence (const juce::File& f)
     state.removeProperty ("format", nullptr);
     state.removeProperty ("version", nullptr);
     applyState (state);
+    activeLayer.store (0);
     presetName = f.getFileNameWithoutExtension();
     return true;
 }
@@ -564,8 +803,9 @@ bool Crimson8Processor::loadFactoryPreset (int index)
     c8::Pattern blank;
     for (auto& c : blank.cells) c = {};
     for (auto& d : blank.division) d = 1;
-    shared.write (blank);
+    for (auto& layer : layerData) layer.write (blank);
     applyState (state);
+    activeLayer.store (0);
     presetName = p[index].name;
     return true;
 }
@@ -629,9 +869,17 @@ juce::MidiFile Crimson8Processor::renderTake() const
 juce::MidiFile Crimson8Processor::renderMidi (int loops) const
 {
     constexpr int tpq = 960;
-    c8::Pattern pat = getPattern();
-    c8::Settings s = currentSettings();
-    if (s.scMode == c8::ScTrigger) s.scMode = c8::ScOff;   // nothing to trigger offline
+    c8::Pattern pats[c8::kLayers];
+    bool layerOn[c8::kLayers];
+    for (int l = 0; l < c8::kLayers; ++l) { pats[l] = getPattern (l); layerOn[l] = isLayerOn (l); }
+    const c8::Pattern& pat = pats[0];
+    c8::Settings s = baseSettings();
+    c8::Settings layerSet[c8::kLayers];
+    for (int l = 0; l < c8::kLayers; ++l)
+    {
+        layerSet[l] = layerSettings (s, l);
+        if (layerSet[l].scMode == c8::ScTrigger) layerSet[l].scMode = c8::ScOff;   // nothing to trigger offline
+    }
 
     c8::Transport t;
     t.playing = true;
@@ -648,7 +896,10 @@ juce::MidiFile Crimson8Processor::renderMidi (int loops) const
     // no tempo or time-signature events: they make Logic ask "Also import tempo information?"
     // on every drop, and the project's own tempo and meter should win anyway
 
-    c8::Engine e;
+    c8::LayeredEngine e;
+    e.reset();
+    e.setCombineNotes (isCombiningNotes());
+    const std::vector<c8::TriggerEvent> noTriggers;
     std::vector<c8::NoteEvent> ev;
     const double wet = c8::mixWet ((int) params.getRawParameterValue ("mix")->load());
     const int level = (int) params.getRawParameterValue ("level")->load();
@@ -667,13 +918,13 @@ juce::MidiFile Crimson8Processor::renderMidi (int loops) const
     {
         t.ppq = (double) pos / tpq;
         t.numSamples = (int) juce::jmin ((long) tpq, totalTicks - pos);
-        e.process (pat, s, t, ev);
+        e.process (pats, layerOn, layerSet, t, noTriggers, ev);
         for (const auto& x : ev) add (x, pos + x.sample);
     }
     // release everything at the loop end
     t.playing = false;
     t.numSamples = 1;
-    e.process (pat, s, t, ev);
+    e.process (pats, layerOn, layerSet, t, noTriggers, ev);
     for (const auto& x : ev) add (x, totalTicks);
 
     seq.addEvent (juce::MidiMessage::endOfTrack(), (double) totalTicks);
