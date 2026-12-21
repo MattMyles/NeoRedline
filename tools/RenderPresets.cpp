@@ -11,7 +11,7 @@
 using namespace c8::syn;
 constexpr double kRate = 44100.0;
 constexpr double kTargetPeak = 0.5;   // each sound's own test phrase peaks here, so the sounds sit at similar levels
-constexpr double kBassBoost = 1.3 * 0.88;   // the bass sounds are meant to be 30 % louder than that, less 12 % (Matt, 20 Dec): peak 0.572, about +14 %
+constexpr double kBassBoost = 1.3 * 0.88 * 0.95;   // the bass sounds: 30 % louder than the others, less 12 %, less 5 % (Matt, 20 Dec): peak 0.543, about +9 %
 constexpr double kVolumeMax = 1.4;    // the VOLUME parameter's range
 
 struct Note { int note; double start, length; };

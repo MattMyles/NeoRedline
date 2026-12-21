@@ -4,8 +4,12 @@ All notable changes to NEO // REDLINE. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-20
+
+Layers, a sound for each layer, stacking transitions and MP3 export. The Mac installers are signed and notarized, as in 1.1.5.
+
 ### Changed
-- **The 12 bass sounds are about 14 % louder** (their test phrase now peaks at 0.572 where the others peak at 0.5, so about +1.2 dB). The **VOLUME** knob on the SYNTH page now goes up to **140 %** (it stopped at 100 %, which was only a little above where the presets sit); 100 % is where it was. Sounds you saved keep their volume value, so nothing you already have changes loudness.
+- **The 12 bass sounds are about 9 % louder** (their test phrase now peaks at 0.543 where the others peak at 0.5, so about +0.7 dB). The **VOLUME** knob on the SYNTH page now goes up to **140 %** (it stopped at 100 %, which was only a little above where the presets sit); 100 % is where it was. Sounds you saved keep their volume value, so nothing you already have changes loudness.
 
 ### Added
 - **Transitions stack.** A change between two slots can now carry several effects at once (for example a GLITCH stutter, a FADE and a TAPE STOP on the same change). In the transition popup (double-click a diamond) click an effect to turn it on; click more to stack them. The effect whose settings and picture are shown is the bright one; click another chip to edit that one. Each effect has **its own length, curve and settings**, and the small **x** on a chip takes just that effect off. **CUT** takes them all off. The diamond on the timeline shows the effect's letter, or how many there are.

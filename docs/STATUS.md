@@ -4,9 +4,9 @@
 
 ## Released
 
-**v1.0.0**, published 11 Dec 2026: https://github.com/MattMyles/NeoRedline/releases/tag/v1.0.0
+**v1.2.0**, published 20 Dec 2026: https://github.com/MattMyles/NeoRedline/releases/tag/v1.2.0 (four layers, a sound per layer, stacking transitions, MP3 export; signed and notarized Mac installers). Earlier: v1.1.5 (signed installers), v1.0.0 (11 Dec 2026).
 
-## On `main`, not yet released (planned v1.1.0)
+## Features (the ones through 1.1.5 and in 1.2.0; "Verified in Logic" is still the open column)
 
 | Feature | Engine tests | Built in CI | Verified in Logic |
 |---|---|---|---|
@@ -77,7 +77,7 @@
 - **FADE and Pump share the controller** (CC11, or CC7 with Pump CC7); their levels multiply.
 - **Transitions are skipped in sidechain Trigger mode.** DROP MIDI renders Trigger mode as held chords.
 
-- **Bass sounds are about 14 % louder (20 Dec, Matt: first 30 % up, then 12 % back down):** their test phrase peaks at 0.572, the others at 0.5; the VOLUME knob's range is now 0 to 140 % (100 % unchanged). Not listened to by anyone yet.
+- **Bass sounds are about 9 % louder (20 Dec, Matt: 30 % up, then 12 % and 5 % back down):** their test phrase peaks at 0.543, the others at 0.5; the VOLUME knob's range is now 0 to 140 % (100 % unchanged). Not listened to by anyone yet.
 - **Presets differ in loudness, and layers now make that audible.** The 36 sounds are level-matched by *peak* on their own test phrase only. Played as the same maj7 chord, their RMS spans about 22 dB (measured 20 Dec: from -3.5 dB for PIXEL BLAZE to -22 dB for ROMAN STAB). Each layer has its own VOLUME knob, but it only went about +1.2 dB above the presets' 87 % (volume is squared), so a quiet sound can't be lifted much. A per-layer GAIN (or loudness-matching the presets) is the fix if it keeps coming up. (Same day: the knob now goes to 140 %, so there is some room.)
 
 ## Matt's environment
