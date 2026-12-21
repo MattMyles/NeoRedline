@@ -121,6 +121,10 @@ target_link_libraries (RedlineSynth PRIVATE juce::juce_audio_utils mp3lame PUBLI
 if (NOT IOS)
 add_executable (NeoRedlineTests tests/engine_test.cpp)
 target_link_libraries (NeoRedlineTests PRIVATE mp3lame)
+if (MSVC)
+    # the test program keeps many sequences on its stack (a Pattern is about 6 kB, a LayeredEngine 20 kB); Windows' default is 1 MB
+    target_link_options (NeoRedlineTests PRIVATE /STACK:33554432)
+endif()
 
 # offline renderer for the synth's factory sounds: WAV previews and measurements (plain C++)
 add_executable (RedlineSynthRender tools/RenderPresets.cpp)
