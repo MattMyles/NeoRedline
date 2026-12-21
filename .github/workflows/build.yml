@@ -81,9 +81,7 @@ jobs:
             NEO_VST3="$NEO/VST3/NEO REDLINE.vst3" SYN_VST3="$SYN/VST3/REDLINE SYNTH.vst3" "$GITHUB_WORKSPACE/scripts/make_installer.sh" "$NEO/AU/NEO REDLINE.component" "$GITHUB_WORKSPACE/dist" "${GITHUB_REF_NAME#v}" "$SYN/AU/REDLINE SYNTH.component" "$SYN/Standalone/REDLINE SYNTH.app"
             PKG_KIND=au "$GITHUB_WORKSPACE/scripts/make_installer.sh" "$NEO/AU/NEO REDLINE.component" "$GITHUB_WORKSPACE/dist" "${GITHUB_REF_NAME#v}" "$SYN/AU/REDLINE SYNTH.component"
             "$GITHUB_WORKSPACE/scripts/make_app_installer.sh" "$SYN/Standalone/REDLINE SYNTH.app" "$GITHUB_WORKSPACE/dist" "${GITHUB_REF_NAME#v}"
-            ditto -c -k --keepParent "$NEO/AU/NEO REDLINE.component" "$GITHUB_WORKSPACE/dist/NEO-REDLINE-macOS-AU.zip"
             ditto -c -k --keepParent "$NEO/VST3/NEO REDLINE.vst3" "$GITHUB_WORKSPACE/dist/NEO-REDLINE-macOS-VST3.zip"
-            ditto -c -k --keepParent "$SYN/AU/REDLINE SYNTH.component" "$GITHUB_WORKSPACE/dist/REDLINE-SYNTH-macOS-AU.zip"
             ditto -c -k --keepParent "$SYN/VST3/REDLINE SYNTH.vst3" "$GITHUB_WORKSPACE/dist/REDLINE-SYNTH-macOS-VST3.zip"
           elif [ "$RUNNER_OS" = "Windows" ]; then
             # one zip for the suite: both plugins, the DAW guides and the install notes
