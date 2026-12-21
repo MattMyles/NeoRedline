@@ -31,8 +31,8 @@ struct RenderedAudio
     std::vector<float> left, right;
 };
 
-// pats / on: one Pattern per layer and which layers are switched on; synthParams: syn::NumParams values.
-inline RenderedAudio renderSequenceAudio (const Pattern* pats, const bool* on, const float* synthParams, const ExportSettings& x)
+// pats / on: one Pattern per layer and which layers are switched on; synthParams: each layer's sound (syn::NumParams values).
+inline RenderedAudio renderSequenceAudio (const Pattern* pats, const bool* on, const float (*synthParams)[syn::NumParams], const ExportSettings& x)
 {
     RenderedAudio out;
     const double sr = (double) x.sampleRate;
@@ -44,7 +44,7 @@ inline RenderedAudio renderSequenceAudio (const Pattern* pats, const bool* on, c
 
     syn::Synth synth;
     synth.prepare (sr);
-    synth.setParams (synthParams);
+    for (int l = 0; l < kLayers; ++l) synth.setChannelParams (l, synthParams[l]);
 
     Settings s[kLayers];
     for (int l = 0; l < kLayers; ++l)
@@ -134,5 +134,13 @@ inline RenderedAudio renderSequenceAudio (const Pattern* pats, const bool* on, c
         for (auto& v : out.right) v *= g;
     }
     return out;
+}
+
+// every layer with the same sound
+inline RenderedAudio renderSequenceAudio (const Pattern* pats, const bool* on, const float* synthParams, const ExportSettings& x)
+{
+    float all[kLayers][syn::NumParams];
+    for (auto& row : all) std::memcpy (row, synthParams, sizeof row);
+    return renderSequenceAudio (pats, on, all, x);
 }
 } // namespace c8

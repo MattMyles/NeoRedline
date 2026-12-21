@@ -11,6 +11,8 @@
 using namespace c8::syn;
 constexpr double kRate = 44100.0;
 constexpr double kTargetPeak = 0.5;   // each sound's own test phrase peaks here, so the sounds sit at similar levels
+constexpr double kBassBoost = 1.3 * 0.88;   // the bass sounds are meant to be 30 % louder than that, less 12 % (Matt, 20 Dec): peak 0.572, about +14 %
+constexpr double kVolumeMax = 1.4;    // the VOLUME parameter's range
 
 struct Note { int note; double start, length; };
 
@@ -110,7 +112,8 @@ int main (int argc, char** argv)
         double release = 0; for (size_t i = (size_t) (endT * kRate); i + win < total; i += hop) if (envAt (i) < maxEnv * 0.001f) { release = (double) i / kRate - endT; break; }
         const double cent = centroidHz (l, (size_t) (0.25 * kRate));
         const double volNow = (double) values[(size_t) Volume];
-        const double volSuggest = std::max (0.05, std::min (1.0, volNow * std::sqrt (kTargetPeak / std::max (1e-3, (double) peak))));
+        const double target = kTargetPeak * (p.role == Bass ? kBassBoost : 1.0);
+        const double volSuggest = std::max (0.05, std::min (kVolumeMax, volNow * std::sqrt (target / std::max (1e-3, (double) peak))));
         std::printf ("%-12s %-5s %-18s %6.3f %7.1f %8.0fHz %9.0f %9.2f %6.2f\n", styleInfo (p.style).name, roleName (p.role), p.name, (double) peak,
                      10.0 * std::log10 (sum / (double) total + 1e-12), cent, attackMs, release, volSuggest);
 

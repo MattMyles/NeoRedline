@@ -81,14 +81,18 @@ struct SynthPanel::Segmented : juce::Component
     int param = 0;
     juce::StringArray labels;
     int index = 0;
-    juce::ParameterAttachment attachment;
+    std::unique_ptr<juce::ParameterAttachment> attachment;
 
-    Segmented (int p, juce::RangedAudioParameter& prm)
-        : param (p), labels (juce::StringArray::fromTokens (syn::paramTable()[p].choices, "|", "")),
-          attachment (prm, [this] (float v) { index = (int) std::lround (v); repaint(); })
+    explicit Segmented (int p)
+        : param (p), labels (juce::StringArray::fromTokens (syn::paramTable()[p].choices, "|", ""))
     {
         setWantsKeyboardFocus (false);
-        attachment.sendInitialUpdate();
+    }
+
+    void bind (juce::RangedAudioParameter& prm)
+    {
+        attachment = std::make_unique<juce::ParameterAttachment> (prm, [this] (float v) { index = (int) std::lround (v); repaint(); });
+        attachment->sendInitialUpdate();
     }
 
     void paint (juce::Graphics& g) override
@@ -112,7 +116,7 @@ struct SynthPanel::Segmented : juce::Component
     void mouseDown (const juce::MouseEvent& e) override
     {
         const int n = juce::jmax (1, labels.size());
-        attachment.setValueAsCompleteGesture ((float) juce::jlimit (0, n - 1, e.x * n / juce::jmax (1, getWidth())));
+        if (attachment != nullptr) attachment->setValueAsCompleteGesture ((float) juce::jlimit (0, n - 1, e.x * n / juce::jmax (1, getWidth())));
     }
 };
 
@@ -137,7 +141,33 @@ SynthPanel::SynthPanel (Crimson8Processor& p) : proc (p), look (std::make_unique
     addToggle (syn::Chorus1, "I"); addToggle (syn::Chorus2, "II");
     addKnob (syn::Vel, "VELOCITY", 76); addKnob (syn::Bend, "BEND", 76); addKnob (syn::Volume, "VOLUME", 76);
 
+    bindToLayer (proc.activeLayer.load());
     startTimerHz (12);
+}
+
+void SynthPanel::bindToLayer (int layer)
+{
+    layer = juce::jlimit (0, c8::kLayers - 1, layer);
+    boundLayer = layer;
+    for (auto& k : knobs)
+    {
+        k->attachment.reset();
+        k->attachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (proc.params, Crimson8Processor::synthParamId (k->param, layer), k->slider);
+    }
+    for (auto& t : toggles)
+    {
+        t->attachment.reset();
+        t->attachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (proc.params, Crimson8Processor::synthParamId (t->param, layer), t->button);
+    }
+    for (auto& s : segments)
+        if (auto* prm = dynamic_cast<juce::RangedAudioParameter*> (proc.params.getParameter (Crimson8Processor::synthParamId (s->param, layer)))) s->bind (*prm);
+    repaint();
+}
+
+void SynthPanel::timerCallback()
+{
+    if (proc.activeLayer.load() != boundLayer) bindToLayer (proc.activeLayer.load());   // another layer was chosen: show its sound
+    repaint();
 }
 
 SynthPanel::~SynthPanel() = default;
@@ -153,7 +183,6 @@ void SynthPanel::addKnob (int param, const char* label, int cellWidth)
     s.setMouseDragSensitivity (200);
     s.setWantsKeyboardFocus (false);
     s.setLookAndFeel (look.get());
-    k->attachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (proc.params, syn::paramTable()[param].id, s);
     s.setDoubleClickReturnValue (true, syn::paramTable()[param].def);   // double-click resets
     addAndMakeVisible (s);
     knobs.push_back (std::move (k));
@@ -167,16 +196,13 @@ void SynthPanel::addToggle (int param, const char* label)
     t->button.setClickingTogglesState (true);
     t->button.setWantsKeyboardFocus (false);
     t->button.setLookAndFeel (look.get());
-    t->attachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (proc.params, syn::paramTable()[param].id, t->button);
     addAndMakeVisible (t->button);
     toggles.push_back (std::move (t));
 }
 
 void SynthPanel::addSegmented (int param)
 {
-    auto* prm = dynamic_cast<juce::RangedAudioParameter*> (proc.params.getParameter (syn::paramTable()[param].id));
-    jassert (prm != nullptr);
-    auto s = std::make_unique<Segmented> (param, *prm);
+    auto s = std::make_unique<Segmented> (param);
     addAndMakeVisible (*s);
     segments.push_back (std::move (s));
 }
@@ -293,6 +319,15 @@ void SynthPanel::paint (juce::Graphics& g)
         g.setColour (kGrey);
         g.setFont (latin (20.f).withExtraKerningFactor (0.06f));
         g.drawText ("CUSTOM SOUND  //  CLICK TO CHOOSE A PRESET", text, juce::Justification::centredLeft);
+    }
+    {
+        // every layer has its own sound: say which one these controls are editing
+        auto tag = juce::Rectangle<int> (nameR.getRight() - 78 - 104, nameR.getCentreY() - 10, 98, 20);
+        g.setColour (kRedDim);
+        g.fillRect (tag);
+        g.setColour (kInk);
+        g.setFont (latin (11.f).withExtraKerningFactor (0.1f));
+        g.drawText ("LAYER " + juce::String (proc.activeLayer.load() + 1) + " SOUND", tag, juce::Justification::centred);
     }
     for (int i = 0; i < 2; ++i)
     {

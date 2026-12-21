@@ -22,8 +22,9 @@ Crimson8Processor::Crimson8Processor()
       params (*this, nullptr, "C8", createLayout())
 {
    #if NR_SYNTH
-    for (int i = 0; i < c8::syn::NumParams; ++i)
-        synthRaw[(size_t) i] = params.getRawParameterValue (c8::syn::paramTable()[i].id);
+    for (int l = 0; l < c8::kLayers; ++l)
+        for (int i = 0; i < c8::syn::NumParams; ++i)
+            synthRaw[l][(size_t) i] = params.getRawParameterValue (synthParamId (i, l));
    #endif
     for (int l = 0; l < c8::kLayers; ++l)
     {
@@ -119,6 +120,22 @@ juce::AudioProcessorValueTreeState::ParameterLayout Crimson8Processor::createLay
                 l.add (std::make_unique<AudioParameterFloat> (pid, p.name, NormalisableRange<float> (p.min, p.max, 0.f, p.skew), p.def)); break;
         }
     }
+    // layers 2 to 4 have a sound of their own: the same parameters again, "s_cutoff2" ...
+    for (int layer = 2; layer <= c8::kLayers; ++layer)
+        for (int i = 0; i < c8::syn::NumParams; ++i)
+        {
+            const auto& p = c8::syn::paramTable()[i];
+            const ParameterID pid { String (p.id) + String (layer), 10 };
+            const String name = String (p.name) + " (layer " + String (layer) + ")";
+            switch (p.kind)
+            {
+                case c8::syn::Kind::Bool:   l.add (std::make_unique<AudioParameterBool> (pid, name, p.def > 0.5f)); break;
+                case c8::syn::Kind::Int:    l.add (std::make_unique<AudioParameterInt> (pid, name, (int) p.min, (int) p.max, (int) p.def)); break;
+                case c8::syn::Kind::Choice: l.add (std::make_unique<AudioParameterChoice> (pid, name, StringArray::fromTokens (p.choices, "|", ""), (int) p.def)); break;
+                case c8::syn::Kind::Float:
+                    l.add (std::make_unique<AudioParameterFloat> (pid, name, NormalisableRange<float> (p.min, p.max, 0.f, p.skew), p.def)); break;
+            }
+        }
    #endif
     return l;
 }
@@ -175,6 +192,9 @@ void Crimson8Processor::setChordsLinked (bool linked)
     if (linked)
     {
         const auto first = layerData[0].read();
+       #if NR_SYNTH
+        if (! first.isBlank()) for (int l = 1; l < c8::kLayers; ++l) seedLayerSound (l);
+       #endif
         for (int l = 1; l < c8::kLayers; ++l) layerData[l].write (first);
     }
     if (auto* prm = params.getParameter ("chordLink")) { prm->beginChangeGesture(); prm->setValueNotifyingHost (linked ? 1.f : 0.f); prm->endChangeGesture(); }
@@ -353,7 +373,7 @@ void Crimson8Processor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
     {
         auto m = meta.getMessage();
        #if NR_SYNTH
-        m.setChannel (1);   // keys played into the synth are not any layer's
+        m.setChannel (juce::jlimit (0, c8::kLayers - 1, activeLayer.load()) + 1);   // keys played into the synth sound like the layer being edited
        #endif
         if (triggerMode && m.isNoteOnOrOff()) continue;
         if (m.isNoteOn())
@@ -407,10 +427,14 @@ void Crimson8Processor::renderSynth (juce::AudioBuffer<float>& buffer, juce::Mid
 {
     juce::ScopedNoDenormals noDenormals;
     float values[c8::syn::NumParams];
-    for (int i = 0; i < c8::syn::NumParams; ++i) values[i] = synthRaw[(size_t) i]->load();
-    synth.setParams (values);
+    for (int layer = 0; layer < c8::kLayers; ++layer)
+    {
+        for (int i = 0; i < c8::syn::NumParams; ++i) values[i] = synthRaw[layer][(size_t) i]->load();
+        synth.setChannelParams (layer, values);   // each layer is a channel of the synth, with its own sound
+    }
+    const int editLayer = juce::jlimit (0, c8::kLayers - 1, activeLayer.load());
 
-    // keys played on the editor's test keyboard
+    // keys played on the editor's test keyboard: they sound like the layer being edited
     for (;;)
     {
         int s1, n1, s2, n2;
@@ -419,7 +443,7 @@ void Crimson8Processor::renderSynth (juce::AudioBuffer<float>& buffer, juce::Mid
         const int code = testSlots[(size_t) s1];
         testFifo.finishedRead (1);
         const int note = code & 0x7f;
-        midi.addEvent ((code & 0x100) ? juce::MidiMessage::noteOn (1, note, (juce::uint8) 100) : juce::MidiMessage::noteOff (1, note), 0);
+        midi.addEvent ((code & 0x100) ? juce::MidiMessage::noteOn (editLayer + 1, note, (juce::uint8) 100) : juce::MidiMessage::noteOff (editLayer + 1, note), 0);
     }
 
     const int n = buffer.getNumSamples();
@@ -443,19 +467,20 @@ void Crimson8Processor::renderSynth (juce::AudioBuffer<float>& buffer, juce::Mid
     if (pos < n) synth.render (left + pos, right + pos, n - pos);
 }
 
-bool Crimson8Processor::applySynthPreset (int index)
+bool Crimson8Processor::applySynthPreset (int layer, int index)
 {
+    layer = juce::jlimit (0, c8::kLayers - 1, layer);
     const auto& list = c8::syn::presets();
     if (index < 0 || index >= (int) list.size()) return false;
     const auto values = c8::syn::presetValues (list[(size_t) index]);
     for (int i = 0; i < c8::syn::NumParams; ++i)
-        if (auto* prm = params.getParameter (c8::syn::paramTable()[i].id))
+        if (auto* prm = params.getParameter (synthParamId (i, layer)))
         {
             prm->beginChangeGesture();
             prm->setValueNotifyingHost (prm->convertTo0to1 (values[(size_t) i]));
             prm->endChangeGesture();
         }
-    synthPresetIndex = index;
+    synthPresetIndex[layer] = index;
     return true;
 }
 
@@ -465,8 +490,9 @@ c8::RenderedAudio Crimson8Processor::renderAudio (int loops, int sampleRate) con
     c8::Pattern pats[c8::kLayers];
     bool layerOn[c8::kLayers];
     for (int l = 0; l < c8::kLayers; ++l) { pats[l] = getPattern (l); layerOn[l] = isLayerOn (l); }
-    float values[c8::syn::NumParams];
-    for (int i = 0; i < c8::syn::NumParams; ++i) values[i] = synthRaw[(size_t) i]->load();
+    float values[c8::kLayers][c8::syn::NumParams];
+    for (int l = 0; l < c8::kLayers; ++l)
+        for (int i = 0; i < c8::syn::NumParams; ++i) values[l][i] = synthRaw[l][(size_t) i]->load();
 
     c8::ExportSettings x;
     x.settings = baseSettings();
@@ -503,16 +529,31 @@ bool Crimson8Processor::exportMp3 (const juce::File& f, int loops, juce::String&
     return true;
 }
 
-bool Crimson8Processor::synthEdited() const
+void Crimson8Processor::seedLayerSound (int layer)
 {
+    if (layer <= 0 || layer >= c8::kLayers || synthPresetIndex[layer] >= 0) return;
+    for (int i = 0; i < c8::syn::NumParams; ++i)
+    {
+        const auto& info = c8::syn::paramTable()[i];
+        if (std::abs (synthRaw[layer][(size_t) i]->load() - info.def) > (info.max - info.min) * 1e-4f) return;   // someone already shaped it
+    }
+    for (int i = 0; i < c8::syn::NumParams; ++i)
+        if (auto* to = params.getParameter (synthParamId (i, layer)))
+            if (auto* from = params.getParameter (synthParamId (i, 0))) { to->beginChangeGesture(); to->setValueNotifyingHost (from->getValue()); to->endChangeGesture(); }
+    synthPresetIndex[layer] = synthPresetIndex[0];
+}
+
+bool Crimson8Processor::synthEdited (int layer) const
+{
+    layer = juce::jlimit (0, c8::kLayers - 1, layer);
     const auto& list = c8::syn::presets();
-    if (synthPresetIndex < 0 || synthPresetIndex >= (int) list.size()) return false;
-    const auto values = c8::syn::presetValues (list[(size_t) synthPresetIndex]);
+    if (synthPresetIndex[layer] < 0 || synthPresetIndex[layer] >= (int) list.size()) return false;
+    const auto values = c8::syn::presetValues (list[(size_t) synthPresetIndex[layer]]);
     for (int i = 0; i < c8::syn::NumParams; ++i)
     {
         const auto& info = c8::syn::paramTable()[i];
         const float tol = (info.max - info.min) * 0.004f;
-        if (std::abs (synthRaw[(size_t) i]->load() - values[(size_t) i]) > tol) return true;
+        if (std::abs (synthRaw[layer][(size_t) i]->load() - values[(size_t) i]) > tol) return true;
     }
     return false;
 }
@@ -641,7 +682,7 @@ juce::ValueTree Crimson8Processor::buildState()
     }
     state.setProperty ("presetName", presetName, nullptr);
    #if NR_SYNTH
-    state.setProperty ("synthPreset", synthPresetIndex, nullptr);
+    for (int l = 0; l < c8::kLayers; ++l) state.setProperty (l == 0 ? "synthPreset" : "synthPreset" + juce::String (l + 1), synthPresetIndex[l], nullptr);
    #endif
     return state;
 }
@@ -659,23 +700,36 @@ void Crimson8Processor::applyState (juce::ValueTree state)
     auto seq = state.getChildWithName ("SEQ");
     if (state.hasProperty ("presetName")) presetName = state.getProperty ("presetName").toString();
    #if NR_SYNTH
-    if (state.hasProperty ("synthPreset")) synthPresetIndex = (int) state.getProperty ("synthPreset");
     // replaceState() resets any parameter the new state doesn't list, so a sequence from a plugin
-    // without a sound (a demo, or a file saved by NEO // REDLINE) must not take the sound with it
-    std::array<float, c8::syn::NumParams> keptSound {};
-    std::array<bool, c8::syn::NumParams> hasSound {};
-    for (int i = 0; i < c8::syn::NumParams; ++i)
+    // without a sound (a demo, or a file saved by NEO // REDLINE) must not take the sounds with it
+    std::array<float, c8::syn::NumParams> keptSound[c8::kLayers] {};
+    std::array<bool, c8::syn::NumParams> hasSound[c8::kLayers] {};
+    bool layer1HasSound = false;
+    for (int l = 0; l < c8::kLayers; ++l)
+        for (int i = 0; i < c8::syn::NumParams; ++i)
+        {
+            keptSound[l][(size_t) i] = synthRaw[l][(size_t) i]->load();
+            hasSound[l][(size_t) i] = state.getChildWithProperty ("id", synthParamId (i, l)).isValid();
+            if (l == 0 && hasSound[0][(size_t) i]) layer1HasSound = true;
+        }
+    for (int l = 0; l < c8::kLayers; ++l)
     {
-        keptSound[(size_t) i] = synthRaw[(size_t) i]->load();
-        hasSound[(size_t) i] = state.getChildWithProperty ("id", c8::syn::paramTable()[i].id).isValid();
+        const juce::String key = l == 0 ? "synthPreset" : "synthPreset" + juce::String (l + 1);
+        if (state.hasProperty (key)) synthPresetIndex[l] = (int) state.getProperty (key);
+        else if (l > 0 && state.hasProperty ("synthPreset")) synthPresetIndex[l] = (int) state.getProperty ("synthPreset");   // a project from before every layer had a sound
     }
    #endif
     params.replaceState (state);
    #if NR_SYNTH
-    for (int i = 0; i < c8::syn::NumParams; ++i)
-        if (! hasSound[(size_t) i])
-            if (auto* prm = params.getParameter (c8::syn::paramTable()[i].id))
-                prm->setValueNotifyingHost (prm->convertTo0to1 (keptSound[(size_t) i]));
+    for (int l = 0; l < c8::kLayers; ++l)
+        for (int i = 0; i < c8::syn::NumParams; ++i)
+            if (! hasSound[l][(size_t) i])
+                if (auto* prm = params.getParameter (synthParamId (i, l)))
+                {
+                    // a project saved before every layer had a sound: the other layers sound like layer 1 did; a state with no sound at all keeps the current ones
+                    const float v = (l > 0 && layer1HasSound) ? synthRaw[0][(size_t) i]->load() : keptSound[l][(size_t) i];
+                    prm->setValueNotifyingHost (prm->convertTo0to1 (v));
+                }
    #endif
     if (! seq.isValid()) return;
     c8::Pattern first = layerData[0].read();

@@ -57,7 +57,7 @@ inline const std::vector<Preset>& presets()
         { "OUTRUN ENGINE", "疾走", Synthwave, Bass, {
             { Range, 0 }, { Saw, 1 }, { Sub, 0.5f }, { Cutoff, 0.5f }, { Res, 0.3f }, { EnvAmt, 0.45f }, { KeyFol, 0.3f },
             { FltA, 0.001f }, { FltD, 0.22f }, { FltS, 0.15f }, { FltR, 0.12f },
-            { AmpA, 0.002f }, { AmpD, 0.25f }, { AmpS, 0.7f }, { AmpR, 0.12f }, { Vel, 0.7f }, { Volume, 0.74f } } },
+            { AmpA, 0.002f }, { AmpD, 0.25f }, { AmpS, 0.7f }, { AmpR, 0.12f }, { Vel, 0.7f }, { Volume, 0.81f } } },
 
         // ---------------- CITY POP ----------------
         { "VELVET SUNSET", "夕焼け", CityPop, Lead, {
@@ -73,7 +73,7 @@ inline const std::vector<Preset>& presets()
             { Range, 0 }, { Saw, 0 }, { Pulse, 1 }, { Pw, 0.35f }, { Sub, 0.35f },
             { Cutoff, 0.48f }, { Res, 0.25f }, { EnvAmt, 0.5f }, { KeyFol, 0.4f },
             { FltA, 0.001f }, { FltD, 0.18f }, { FltS, 0.1f }, { FltR, 0.1f },
-            { AmpA, 0.001f }, { AmpD, 0.3f }, { AmpS, 0.6f }, { AmpR, 0.1f }, { Vel, 0.8f }, { Volume, 0.75f } } },
+            { AmpA, 0.001f }, { AmpD, 0.3f }, { AmpS, 0.6f }, { AmpR, 0.1f }, { Vel, 0.8f }, { Volume, 0.82f } } },
 
         // ---------------- CHIP TUNE ----------------
         { "PIXEL BLAZE", "ピクセル・ブレイズ", ChipTune, Lead, {
@@ -85,7 +85,7 @@ inline const std::vector<Preset>& presets()
             { AmpA, 0.001f }, { AmpD, 0.5f }, { AmpS, 0.4f }, { AmpR, 0.08f }, { Vel, 0.3f }, { Volume, 0.36f } } },
         { "TRIANGLE TREMOR", "トライアングル・ベース", ChipTune, Bass, {
             { Range, 0 }, { Saw, 0 }, { Tri, 1 }, { Cutoff, 1.f }, { Res, 0.f }, { EnvAmt, 0.f }, { KeyFol, 0.f },
-            { AmpA, 0.001f }, { AmpD, 0.001f }, { AmpS, 1.f }, { AmpR, 0.03f }, { Vel, 0.2f }, { Volume, 0.74f } } },
+            { AmpA, 0.001f }, { AmpD, 0.001f }, { AmpS, 1.f }, { AmpR, 0.03f }, { Vel, 0.2f }, { Volume, 0.81f } } },
 
         // ---------------- ITALO DISCO ----------------
         { "CHROME STROBE", "クローム・ストロボ", ItaloDisco, Lead, {
@@ -99,7 +99,7 @@ inline const std::vector<Preset>& presets()
             { AmpA, 0.002f }, { AmpD, 0.35f }, { AmpS, 0.3f }, { AmpR, 0.2f }, { Vel, 0.7f }, { Chorus1, 1 }, { Volume, 0.75f } } },
         { "OCTAVE PULSE", "オクターブ・パルス", ItaloDisco, Bass, {
             { Range, 0 }, { Saw, 1 }, { Sub, 0.4f }, { Cutoff, 0.45f }, { Res, 0.2f }, { EnvAmt, 0.4f }, { KeyFol, 0.5f },
-            { FltD, 0.15f }, { FltS, 0.2f }, { AmpD, 0.18f }, { AmpS, 0.5f }, { AmpR, 0.08f }, { Volume, 0.79f } } },
+            { FltD, 0.15f }, { FltS, 0.2f }, { AmpD, 0.18f }, { AmpS, 0.5f }, { AmpR, 0.08f }, { Volume, 0.86f } } },
 
         // ---------------- FUTURE FUNK ----------------
         { "CANDY CIRCUIT", "キャンディ・サーキット", FutureFunk, Lead, {
@@ -115,7 +115,7 @@ inline const std::vector<Preset>& presets()
             { Range, 0 }, { Saw, 1 }, { Pulse, 1 }, { Pw, 0.3f }, { Sub, 0.5f },
             { Cutoff, 0.4f }, { Res, 0.4f }, { EnvAmt, 0.65f },
             { FltA, 0.001f }, { FltD, 0.12f }, { FltS, 0.05f }, { FltR, 0.1f },
-            { AmpD, 0.22f }, { AmpS, 0.4f }, { AmpR, 0.08f }, { Vel, 0.9f }, { Volume, 0.90f } } },
+            { AmpD, 0.22f }, { AmpS, 0.4f }, { AmpR, 0.08f }, { Vel, 0.9f }, { Volume, 0.98f } } },
 
         // ---------------- DARKSYNTH ----------------
         { "CRIMSON ALARM", "警報", Darksynth, Lead, {
@@ -134,7 +134,7 @@ inline const std::vector<Preset>& presets()
             { Cutoff, 0.35f }, { Res, 0.5f }, { EnvAmt, 0.4f },
             { FltA, 0.001f }, { FltD, 0.3f }, { FltS, 0.2f }, { FltR, 0.15f },
             { AmpA, 0.001f }, { AmpD, 0.4f }, { AmpS, 0.8f }, { AmpR, 0.15f },
-            { LfoFilt, 0.2f }, { LfoRate, 3.f }, { Volume, 0.82f } } },
+            { LfoFilt, 0.2f }, { LfoRate, 3.f }, { Volume, 0.89f } } },
 
         // ---------------- VAPORWAVE ----------------
         { "PASTEL MIRAGE", "蜃気楼", Vaporwave, Lead, {
@@ -150,7 +150,7 @@ inline const std::vector<Preset>& presets()
             { LfoFilt, 0.1f }, { LfoRate, 0.25f }, { Volume, 0.83f } } },
         { "SUBMARINE LOUNGE", "潜水艦", Vaporwave, Bass, {
             { Range, 0 }, { Saw, 0 }, { Tri, 1 }, { Sub, 0.4f }, { Cutoff, 0.45f }, { Res, 0.1f }, { EnvAmt, 0.2f },
-            { AmpA, 0.01f }, { AmpD, 0.5f }, { AmpS, 0.8f }, { AmpR, 0.4f }, { Volume, 0.75f } } },
+            { AmpA, 0.01f }, { AmpD, 0.5f }, { AmpS, 0.8f }, { AmpR, 0.4f }, { Volume, 0.82f } } },
 
         // ---------------- SYNTHWAVE, more sets ----------------
         // set 2: night cruising, soft and chorused
@@ -167,7 +167,7 @@ inline const std::vector<Preset>& presets()
             { Range, 0 }, { Saw, 0 }, { Pulse, 1 }, { Pw, 0.4f }, { PwmMode, 1 }, { PwmDepth, 0.3f }, { LfoRate, 0.5f }, { Sub, 0.3f },
             { Cutoff, 0.42f }, { Res, 0.25f }, { EnvAmt, 0.35f }, { KeyFol, 0.3f },
             { FltA, 0.001f }, { FltD, 0.16f }, { FltS, 0.2f }, { FltR, 0.1f },
-            { AmpA, 0.003f }, { AmpD, 0.3f }, { AmpS, 0.7f }, { AmpR, 0.1f }, { Vel, 0.7f }, { Volume, 0.74f } } },
+            { AmpA, 0.003f }, { AmpD, 0.3f }, { AmpS, 0.7f }, { AmpR, 0.1f }, { Vel, 0.7f }, { Volume, 0.81f } } },
         // set 3: short, snappy plucks and stabs
         { "SCANLINE PLUCK", "走査線", Synthwave, Lead, {
             { Saw, 1 }, { Pulse, 1 }, { Pw, 0.3f }, { Spread, 6 },
@@ -181,7 +181,7 @@ inline const std::vector<Preset>& presets()
             { Range, 0 }, { Saw, 1 }, { Pulse, 1 }, { Pw, 0.5f }, { Sub, 0.35f },
             { Cutoff, 0.5f }, { Res, 0.3f }, { EnvAmt, 0.5f }, { KeyFol, 0.4f },
             { FltA, 0.001f }, { FltD, 0.14f }, { FltS, 0.2f }, { FltR, 0.1f },
-            { AmpA, 0.002f }, { AmpD, 0.15f }, { AmpS, 0.6f }, { AmpR, 0.06f }, { Volume, 0.92f } } },
+            { AmpA, 0.002f }, { AmpD, 0.15f }, { AmpS, 0.6f }, { AmpR, 0.06f }, { Volume, 1.00f } } },
         // set 4: slow and dreamy
         { "AFTERGLOW SINGER", "残光", Synthwave, Lead, {
             { Saw, 1 }, { Tri, 1 }, { Spread, 5 }, { Chorus1, 1 }, { Chorus2, 1 },
@@ -195,7 +195,7 @@ inline const std::vector<Preset>& presets()
             { AmpA, 0.6f }, { AmpD, 1.f }, { AmpS, 0.85f }, { AmpR, 1.8f }, { Volume, 0.54f } } },
         { "SLOW TIDE", "潮", Synthwave, Bass, {
             { Range, 0 }, { Saw, 1 }, { Sub, 0.5f }, { Cutoff, 0.35f }, { Res, 0.1f }, { EnvAmt, 0.25f },
-            { FltD, 0.4f }, { FltS, 0.4f }, { AmpA, 0.008f }, { AmpD, 0.5f }, { AmpS, 0.8f }, { AmpR, 0.3f }, { Volume, 0.75f } } },
+            { FltD, 0.4f }, { FltS, 0.4f }, { AmpA, 0.008f }, { AmpD, 0.5f }, { AmpS, 0.8f }, { AmpR, 0.3f }, { Volume, 0.81f } } },
 
         // ---------------- OUTRUN ----------------
         // set 1: bright and driving
@@ -212,7 +212,7 @@ inline const std::vector<Preset>& presets()
         { "TURBO PULSE", "ターボ・パルス", Outrun, Bass, {
             { Range, 0 }, { Saw, 1 }, { Pulse, 1 }, { Pw, 0.5f }, { Sub, 0.3f },
             { Cutoff, 0.55f }, { Res, 0.25f }, { EnvAmt, 0.4f }, { KeyFol, 0.4f },
-            { FltD, 0.12f }, { FltS, 0.25f }, { AmpD, 0.2f }, { AmpS, 0.7f }, { AmpR, 0.08f }, { Volume, 0.95f } } },
+            { FltD, 0.12f }, { FltS, 0.25f }, { AmpD, 0.2f }, { AmpS, 0.7f }, { AmpR, 0.08f }, { Volume, 1.04f } } },
         // set 2: a glittering pluck, a swell and a rev-limiter bass
         { "GLITTER PLUCK", "グリッター・プラック", Outrun, Lead, {
             { Saw, 1 }, { Pulse, 1 }, { Pw, 0.25f }, { Spread, 5 }, { Chorus1, 1 }, { Chorus2, 1 },
@@ -226,7 +226,7 @@ inline const std::vector<Preset>& presets()
         { "REV LIMITER", "レブリミッター", Outrun, Bass, {
             { Range, 0 }, { Saw, 1 }, { Sub, 0.4f }, { Cutoff, 0.38f }, { Res, 0.35f }, { EnvAmt, 0.5f }, { LfoFilt, 0.25f }, { LfoRate, 7.5f },
             { FltA, 0.001f }, { FltD, 0.2f }, { FltS, 0.3f }, { FltR, 0.1f },
-            { AmpA, 0.002f }, { AmpD, 0.25f }, { AmpS, 0.75f }, { AmpR, 0.08f }, { Vel, 0.7f }, { Volume, 0.74f } } },
+            { AmpA, 0.002f }, { AmpD, 0.25f }, { AmpS, 0.75f }, { AmpR, 0.08f }, { Vel, 0.7f }, { Volume, 0.81f } } },
     };
     return list;
 }

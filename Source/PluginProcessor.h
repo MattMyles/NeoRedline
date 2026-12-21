@@ -72,6 +72,9 @@ public:
     c8::Pattern getPattern (int layer) const { auto p = layerData[juce::jlimit (0, c8::kLayers - 1, layer)].read(); p.numMeasures = getLength(); return p; }
     void setPattern (int layer, const c8::Pattern& p)
     {
+       #if NR_SYNTH
+        if (! p.isBlank()) { if (isChordsLinked()) for (int l = 1; l < c8::kLayers; ++l) seedLayerSound (l); else seedLayerSound (layer); }
+       #endif
         if (isChordsLinked()) { for (auto& d : layerData) d.write (p); return; }
         layerData[juce::jlimit (0, c8::kLayers - 1, layer)].write (p);
     }
@@ -141,9 +144,18 @@ public:
 
    #if NR_SYNTH
     // REDLINE SYNTH: sound presets (c8::syn::presets) are plain parameter sets
-    bool applySynthPreset (int index);
-    int currentSynthPreset() const { return synthPresetIndex; }
-    bool synthEdited() const;   // a sound parameter differs from the loaded preset
+    // Every layer has its own sound: layer 1 uses the plain "s_" parameters, layers 2 to 4 "s_cutoff2" and so on.
+    // The functions without a layer work on the layer being edited.
+    static juce::String synthParamId (int index, int layer) { return juce::String (c8::syn::paramTable()[index].id) + (layer > 0 ? juce::String (layer + 1) : juce::String()); }
+    bool applySynthPreset (int index) { return applySynthPreset (activeLayer.load(), index); }
+    bool applySynthPreset (int layer, int index);
+    int currentSynthPreset() const { return currentSynthPreset (activeLayer.load()); }
+    int currentSynthPreset (int layer) const { return synthPresetIndex[juce::jlimit (0, c8::kLayers - 1, layer)]; }
+    bool synthEdited() const { return synthEdited (activeLayer.load()); }
+    bool synthEdited (int layer) const;   // a sound parameter differs from the loaded preset
+    // A layer nobody has given a sound yet (no preset, every knob at its default) takes layer 1's sound the first time it is
+    // used (chosen in the editor, or given chords), so a new layer sounds like what you were just playing, not like a bare default.
+    void seedLayerSound (int layer);
 
     // EXPORT .MP3: renders the whole sequence (every layer that is on) through the current sound, offline.
     // `loops` passes through the loop; the sound is let ring out at the end. `message` says what happened.
@@ -191,8 +203,8 @@ private:
     c8::LiveTake take;
    #if NR_SYNTH
     c8::syn::Synth synth;
-    std::array<std::atomic<float>*, c8::syn::NumParams> synthRaw {};
-    int synthPresetIndex = -1;
+    std::array<std::atomic<float>*, c8::syn::NumParams> synthRaw[c8::kLayers] {};   // each layer's sound
+    int synthPresetIndex[c8::kLayers] = { -1, -1, -1, -1 };
     juce::AbstractFifo testFifo { 64 };
     std::array<int, 64> testSlots {};
     void renderSynth (juce::AudioBuffer<float>&, juce::MidiBuffer&);

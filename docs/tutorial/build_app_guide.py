@@ -118,7 +118,7 @@ pages.append(page(4, "STEP 1 · PICK A SOUND", "音色を選ぶ", f"""
       <li><b>PIXEL BLAZE</b> (Chip Tune, lead): a very different style to compare.</li>
       <li>Then keep going: every sound is worth a few seconds, and your ear decides.</li>
     </ul>
-    <div class="note"><span class="tag">YOUR SOUND IS KEPT</span>The app remembers your sound. Loading a sequence or a demo never changes it. The <span class="chip">EDITED</span> tag appears when you've moved a knob; choosing the sound again from the list puts it back.</div>
+    <div class="note"><span class="tag">YOUR SOUND IS KEPT</span>The app remembers your sound. Loading a sequence or a demo never changes it. <b>Each layer has its own sound</b> (page 13): choose the layer under the timeline first, and the sound you pick stays with it. The <span class="chip">EDITED</span> tag appears when you've moved a knob; choosing the sound again from the list puts it back.</div>
   </div>
   <div style="flex:none;width:600px">
     {fig("app_synth.png", 600, pins4)}

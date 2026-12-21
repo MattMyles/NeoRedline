@@ -29,7 +29,14 @@ public:
     void selectCell (int c) { selected = c; proc.selectedCell.store (c); repaint(); }
     void setStackMode (bool b) { stackMode = b; repaint(); }
     void setFileMode (bool b) { fileMode = b; repaint(); }
-    void selectLayer (int l) { proc.activeLayer.store (juce::jlimit (0, c8::kLayers - 1, l)); clearArmedUntil = 0; repaint(); }
+    void selectLayer (int l)
+    {
+        l = juce::jlimit (0, c8::kLayers - 1, l);
+       #if NR_SYNTH
+        proc.seedLayerSound (l);
+       #endif
+        proc.activeLayer.store (l); clearArmedUntil = 0; repaint();
+    }
     void armClearLayer() { clearArmedUntil = juce::Time::getMillisecondCounter() + 3000; repaint(); }
 
 private:

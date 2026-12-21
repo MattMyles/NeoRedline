@@ -1780,6 +1780,9 @@ void Crimson8Editor::exportMidiAs()
 void Crimson8Editor::clickLayer (int layer)
 {
     if (layer == proc.activeLayer.load()) return;
+   #if NR_SYNTH
+    proc.seedLayerSound (layer);   // a layer nobody gave a sound yet starts with layer 1's
+   #endif
     proc.activeLayer.store (layer);
     clearArmedUntil = 0;
     say ("LAYER " + juce::String (layer + 1) + (proc.isLayerOn (layer) ? "  //  EDITING THIS LAYER" : "  //  OFF - IT STAYS SILENT UNTIL YOU TURN ITS LAMP ON"));

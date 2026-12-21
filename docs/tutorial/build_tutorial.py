@@ -214,7 +214,7 @@ pages.append(page(7, "THE SYNTH PAGE", "音色", f"""
   <li>Click a <b>waveform</b> or <b>CHORUS</b> button to switch it on or off. <b>RANGE</b> and <b>PWM SOURCE</b> pick one of three.</li></ul></div>
   <div><h3>GOOD TO KNOW</h3>
   <ul><li>The <b>KEYBOARD</b> under the synth is a <b>test keyboard</b>: <b>click and hold</b> a key to hear the sound, and slide across the keys to play a run. It never changes your chords. Press <b>EDIT NOTES</b> (top right of the keyboard) to pick the chord's notes with it instead; <b>PLAY</b> switches back. Going back to the SEQUENCER tab switches to EDIT NOTES.</li>
-  <li>The synth has <b>16 voices</b>, so big chords with long releases are fine.</li>
+  <li>The synth has <b>32 voices</b>, so big chords with long releases are fine. <b>Each layer has its own sound</b>: the tag <b>LAYER 2 SOUND</b> on the sound bar says which layer you are editing. Choose the layer under the timeline first (page 15).</li>
   <li>It answers <b>velocity</b>, <b>pitch bend</b>, the <b>mod wheel</b> (vibrato), the <b>sustain pedal</b>, and <b>CC7 / CC11</b> as volume and expression.</li></ul></div>
 </div>
 <h3 style="margin-top:14px">THREE THINGS TO TRY</h3>

@@ -74,7 +74,7 @@ inline const ParamInfo* paramTable()
         { "s_chorus1",  "Chorus I",          0.f,    1.f, 0.f,   1.f, Kind::Bool,   Unit::Plain,       nullptr },
         { "s_chorus2",  "Chorus II",         0.f,    1.f, 0.f,   1.f, Kind::Bool,   Unit::Plain,       nullptr },
         { "s_vel",      "Velocity",          0.f,    1.f, 0.6f,  1.f, Kind::Float,  Unit::Pct,         nullptr },
-        { "s_volume",   "Volume",            0.f,    1.f, 0.7f,  1.f, Kind::Float,  Unit::Pct,         nullptr },
+        { "s_volume",   "Volume",            0.f,    1.4f, 0.7f,  1.f, Kind::Float,  Unit::Pct,         nullptr },   // above 100 % is extra gain (the quietest sounds, and balancing layers)
         { "s_bend",     "Bend range",        1.f,   24.f, 2.f,   1.f, Kind::Int,    Unit::Semi,        nullptr },
     };
     return t;
@@ -224,13 +224,15 @@ public:
     {
         for (auto& v : voices) v = Voice();
         for (int i = 0; i < kMaxVoices; ++i) { voices[(size_t) i].ph1 = voices[(size_t) i].ph2 = 0.11 * i; }
-        chorus.reset();
-        lfoPhase = 0.0; modWheel = 0.f; sustainPedal = false;
+        for (int c = 0; c < kChannels; ++c) { chorus[c].reset(); lfoPhase[c] = 0.0; gainSm[c] = 0.f; chorusTail[c] = 0; }
+        modWheel = 0.f; sustainPedal = false;
         for (int c = 0; c < kChannels; ++c) { bend[c] = 0.f; ccVol[c] = ccExpr[c] = 1.f; chanGain[c] = 1.f; }
-        gainSm = 0.f; age = 0;
+        age = 0;
     }
 
-    void setParams (const float* v) { std::memcpy (p, v, sizeof p); }
+    // the sound: every channel (layer) with the same values, or one channel's own
+    void setParams (const float* v) { for (int c = 0; c < kChannels; ++c) setChannelParams (c, v); }
+    void setChannelParams (int channel, const float* v) { std::memcpy (pc[std::min (kChannels - 1, std::max (0, channel))], v, sizeof pc[0]); }
 
     // channel: 0..3, the layer the note belongs to. Pitch bend and CC7 / CC11 are kept per channel, so a glide or fade on one
     // layer leaves the others alone. (Everything that doesn't say otherwise is channel 0.)
@@ -307,24 +309,46 @@ public:
 
     int activeVoices() const { int n = 0; for (const auto& v : voices) n += v.active ? 1 : 0; return n; }
 
-    // renders (overwrites) n stereo samples
+    // renders (overwrites) n stereo samples. Each channel (layer) has its own sound: its voices, filter, chorus and volume;
+    // the channels are mixed, and the mix goes through one soft clipper.
     void render (float* left, float* right, int n)
     {
         int done = 0;
         while (done < n)
         {
             const int len = std::min (kBlock, n - done);
-            float mono[kBlock] = {};
-            renderVoices (mono, len);
-            const int mode = (p[Chorus1] > 0.5f ? 1 : 0) | (p[Chorus2] > 0.5f ? 2 : 0);
-            const float target = p[Volume] * p[Volume] * kMaster;
+            // volume (CC7) and expression (CC11) of each channel, eased towards their value over the block
+            const float chanEase = 1.f - std::pow (1.f - 0.002f, (float) len);
+            for (int c = 0; c < kChannels; ++c) chanGain[c] += (ccVol[c] * ccExpr[c] - chanGain[c]) * chanEase;
+            float sumL[kBlock] = {}, sumR[kBlock] = {};
+            for (int c = 0; c < kChannels; ++c)
+            {
+                const float* p = pc[c];
+                const float target = p[Volume] * p[Volume] * kMaster;
+                bool sounding = false;
+                for (const auto& v : voices) if (v.active && v.chan == c) { sounding = true; break; }
+                if (sounding) chorusTail[c] = kChorusTail; else chorusTail[c] = std::max (0, chorusTail[c] - len);
+                if (! sounding && chorusTail[c] == 0)
+                {
+                    gainSm[c] += (target - gainSm[c]) * (1.f - std::pow (1.f - 0.002f, (float) len));   // keep the volume settled while idle
+                    continue;
+                }
+                float mono[kBlock] = {};
+                renderVoices (c, mono, len);
+                const int mode = (p[Chorus1] > 0.5f ? 1 : 0) | (p[Chorus2] > 0.5f ? 2 : 0);
+                for (int i = 0; i < len; ++i)
+                {
+                    gainSm[c] += (target - gainSm[c]) * 0.002f;
+                    float l = mono[i], r = mono[i];
+                    if (mode != 0) chorus[c].process (mono[i], mode, sr, l, r);
+                    sumL[i] += l * gainSm[c];
+                    sumR[i] += r * gainSm[c];
+                }
+            }
             for (int i = 0; i < len; ++i)
             {
-                gainSm += (target - gainSm) * 0.002f;
-                float l = mono[i], r = mono[i];
-                if (mode != 0) chorus.process (mono[i], mode, sr, l, r);
-                left[done + i]  = dsp::softClip (l * gainSm);
-                right[done + i] = dsp::softClip (r * gainSm);
+                left[done + i]  = dsp::softClip (sumL[i]);
+                right[done + i] = dsp::softClip (sumR[i]);
             }
             done += len;
         }
@@ -332,6 +356,7 @@ public:
 
 private:
     static constexpr float kMaster = 3.5f;
+    static constexpr int kChorusTail = 4608;   // samples a channel's chorus keeps ringing after its last voice ends (its delay line is 4096 long)
 
     struct Voice
     {
@@ -351,17 +376,15 @@ private:
 
     float timeCoef (float seconds) const { return std::pow (0.001f, 1.f / (float) (std::max (0.001f, seconds) * sr)); }
 
-    void renderVoices (float* mono, int len)
+    // the voices of one channel (layer), with that channel's sound
+    void renderVoices (int ch, float* mono, int len)
     {
-        lfoPhase += (double) p[LfoRate] * len / sr; if (lfoPhase >= 1.0) lfoPhase -= 1.0;
-        const float lfo = (float) (4.0 * std::abs (lfoPhase - 0.5) - 1.0);
+        const float* p = pc[ch];
+        lfoPhase[ch] += (double) p[LfoRate] * len / sr; if (lfoPhase[ch] >= 1.0) lfoPhase[ch] -= 1.0;
+        const float lfo = (float) (4.0 * std::abs (lfoPhase[ch] - 0.5) - 1.0);
         const float aInc = 1.f / (float) (std::max (0.0005f, p[AmpA]) * sr), fInc = 1.f / (float) (std::max (0.0005f, p[FltA]) * sr);
         const float aD = timeCoef (p[AmpD]), aR = timeCoef (p[AmpR]), fD = timeCoef (p[FltD]), fR = timeCoef (p[FltR]);
         const int range = (int) std::lround (p[Range]);
-        // volume (CC7) and expression (CC11) of each channel, eased towards their value over the block
-        const float chanEase = 1.f - std::pow (1.f - 0.002f, (float) len);
-        float chanTarget[kChannels];
-        for (int c = 0; c < kChannels; ++c) { chanTarget[c] = ccVol[c] * ccExpr[c]; chanGain[c] += (chanTarget[c] - chanGain[c]) * chanEase; }
         const float spreadRatio = std::pow (2.f, p[Spread] / 1200.f);
         const bool sawOn = p[Saw] > 0.5f, pulseOn = p[Pulse] > 0.5f, triOn = p[Tri] > 0.5f;
         const int pwmMode = (int) std::lround (p[PwmMode]);
@@ -375,7 +398,7 @@ private:
 
         for (auto& v : voices)
         {
-            if (! v.active) continue;
+            if (! v.active || v.chan != ch) continue;
             const float lfoFade = p[LfoDelay] < 0.01f ? 1.f : std::min (1.f, v.lfoTime / p[LfoDelay]);
             v.lfoTime += (float) (len / sr);
             const float lfoV = lfo * lfoFade;
@@ -453,13 +476,14 @@ private:
         }
     }
 
-    float p[NumParams];
+    float pc[kChannels][NumParams];   // the sound of each channel
     Voice voices[kMaxVoices];
-    dsp::Chorus chorus;
+    dsp::Chorus chorus[kChannels];
+    int chorusTail[kChannels] = {};
     double sr = 44100.0;
-    double lfoPhase = 0.0;
+    double lfoPhase[kChannels] = {};
     float bend[kChannels] = {}, ccVol[kChannels] = { 1.f, 1.f, 1.f, 1.f }, ccExpr[kChannels] = { 1.f, 1.f, 1.f, 1.f }, chanGain[kChannels] = { 1.f, 1.f, 1.f, 1.f };
-    float modWheel = 0.f, gainSm = 0.f;
+    float modWheel = 0.f, gainSm[kChannels] = {};
     bool sustainPedal = false;
     uint64_t age = 0;
     uint32_t rng = 0x12345678u;

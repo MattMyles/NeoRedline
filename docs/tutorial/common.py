@@ -157,11 +157,11 @@ def layers_mp3_body(standalone=False):
     <h3>FOUR LAYERS</h3>
     <ul>
       <li>The buttons <b>1 2 3 4</b> at the top left of the SEQUENCE panel choose the layer you are editing. Each layer is its own chord sequence, with its own bar splits and transitions. <b>Every layer that is on plays at the same time.</b></li>
-      <li>The <b>lamp</b> beside a number switches that layer on or off; an off layer keeps its chords and looks dimmed. A small bar under a number shows the layer has chords.</li>
+      <li>The <b>lamp</b> beside a number switches that layer on or off; an off layer keeps its chords and looks dimmed. A small bar under a number shows the layer has chords. In REDLINE SYNTH <b>every layer has its own sound</b>: pick a layer, then a sound on the SYNTH tab.</li>
       <li><b>CLEAR LAYER</b> empties every slot of the layer you are on. It asks for a second click, so nothing goes by accident. The bar splits stay.</li>
       <li><b>LINK SETTINGS</b> (on): every layer uses layer 1's OCTAVE, VELOCITY, VOICING, INVERSION and <b>SIDECHAIN + ARP</b>. Off: each layer has its own, starting as copies (so one layer can arpeggiate while another holds), and the controls edit the layer you are on, tagged LAYER. LENGTH, MIX, LEVEL and CHANNEL are always shared.</li>
-      <li><b>LINK CHORDS</b> (off): switch it on and every layer plays the same chords. Layer 1's chords are copied onto the others (it asks first if that replaces anything), and from then on every edit goes to all layers. With LINK SETTINGS off, that gives the same progression at different octaves or voicings.</li>
-      <li><b>COMBINE NOTES</b> (on): if two layers play the very same note at once, it sounds <b>once</b>, as loud as their velocities added together, and carries on until the last layer lets go. Off, each layer plays its own: the sound gets that note twice, and one layer letting go of it cuts the other's too. Different octaves avoid the question. <b>In REDLINE SYNTH this switch only affects exported MIDI</b>: the synth gives every layer its own voices, so two layers on the same note both sound and each layer's own effects always work.</li>
+      <li><b>LINK CHORDS</b> (off): switch it on and every layer plays the same chords (layer 1's are copied onto the others, after a check if that replaces anything), and every edit goes to all layers. With LINK SETTINGS off, that gives the same progression at different octaves or voicings.</li>
+      <li><b>COMBINE NOTES</b> (on): a note two layers play at once sounds once, as loud as their velocities added, until the last layer lets go. Off: each layer plays its own, so the note is sent twice and one layer letting go cuts the other's. <b>In REDLINE SYNTH it only affects exported MIDI</b>: the synth gives every layer its own voices.</li>
     </ul>
   </div>
   <div style="flex:none;width:430px">
@@ -175,8 +175,7 @@ def layers_mp3_body(standalone=False):
   <div>
     <ul>
       <li>Click <b>EXPORT .MP3</b>, choose <b>1, 2 or 4 passes</b> of the loop, then a name. It plays the whole sequence, <b>every layer that is on</b>, through the current sound, and saves a <b>320 kbps stereo MP3</b>. It renders much faster than playing it, and the window waits a moment.</li>
-      <li>It uses your MIX and LEVEL settings, and lets the last notes ring out. If the result would be louder than &minus;1 dB it is turned down to that, so stacked layers don't clip. It is never turned up.</li>
-      <li>{bpm}</li>
+      <li>It uses your MIX and LEVEL, lets the last notes ring out, and turns the result down to &minus;1 dB if it is louder (never up), so stacked layers don't clip. {bpm}</li>
     </ul>
   </div>
   <div style="flex:none;width:430px">

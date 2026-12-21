@@ -842,6 +842,199 @@ static bool checkTransitionState()
     return ok;
 }
 
+#if NR_SYNTH
+// Every layer has its own sound
+static bool checkLayerSounds (Crimson8Editor& e, Crimson8Processor& live, const juce::String& out)
+{
+    bool ok = true;
+    auto fail = [&] (const juce::String& msg) { std::fprintf (stderr, "layer sounds check FAILED: %s\n", msg.toRawUTF8()); ok = false; };
+    auto raw = [] (Crimson8Processor& p, int layer, int index) { return p.params.getRawParameterValue (Crimson8Processor::synthParamId (index, layer))->load(); };
+    const auto& list = c8::syn::presets();
+    const auto want = [&] (int preset, int i) { return c8::syn::presetValues (list[(size_t) preset])[(size_t) i]; };
+    const int cutoff = c8::syn::Cutoff;
+
+    // choosing a sound for one layer leaves the others alone
+    {
+        Crimson8Processor p;
+        p.applySynthPreset (0, 3); p.applySynthPreset (1, 7);
+        if (p.currentSynthPreset (0) != 3 || p.currentSynthPreset (1) != 7 || p.currentSynthPreset (2) != -1) fail ("each layer should remember its own sound");
+        if (std::abs (raw (p, 0, cutoff) - want (3, cutoff)) > 1e-3f || std::abs (raw (p, 1, cutoff) - want (7, cutoff)) > 1e-3f) fail ("each layer's parameters should hold its own sound");
+        if (std::abs (raw (p, 2, cutoff) - c8::syn::paramTable()[cutoff].def) > 1e-3f) fail ("a layer nobody chose a sound for should stay as it was");
+        p.activeLayer.store (2);
+        p.applySynthPreset (12);   // no layer: the one being edited
+        if (p.currentSynthPreset (2) != 12 || p.currentSynthPreset (0) != 3 || p.currentSynthPreset (1) != 7) fail ("choosing a sound should go to the layer being edited only");
+        if (p.synthEdited()) fail ("a freshly chosen sound isn't edited");
+        if (auto* prm = p.params.getParameter (Crimson8Processor::synthParamId (cutoff, 2))) prm->setValueNotifyingHost (prm->convertTo0to1 (0.123f));
+        if (! p.synthEdited (2) || p.synthEdited (0) || p.synthEdited (1)) fail ("EDITED should show for the layer whose sound was moved only");
+
+        // the state keeps all four, and an older project (one sound) gives every layer that sound
+        juce::MemoryBlock state; p.getStateInformation (state);
+        Crimson8Processor q;
+        q.setStateInformation (state.getData(), (int) state.getSize());
+        for (int l = 0; l < c8::kLayers; ++l)
+            if (q.currentSynthPreset (l) != p.currentSynthPreset (l) || std::abs (raw (q, l, cutoff) - raw (p, l, cutoff)) > 1e-4f) fail ("layer " + juce::String (l + 1) + "'s sound did not survive the state round trip");
+
+        auto xml = juce::AudioProcessor::getXmlFromBinary (state.getData(), (int) state.getSize());
+        for (auto* child = xml->getFirstChildElement(); child != nullptr;)
+        {
+            auto* next = child->getNextElement();
+            const auto id = child->getStringAttribute ("id");
+            if (id.startsWith ("s_") && (id.endsWith ("2") || id.endsWith ("3") || id.endsWith ("4")) && ! id.startsWith ("s_pw")) xml->removeChildElement (child, true);
+            child = next;
+        }
+        xml->removeAttribute ("synthPreset2"); xml->removeAttribute ("synthPreset3"); xml->removeAttribute ("synthPreset4");
+        juce::MemoryBlock old; juce::AudioProcessor::copyXmlToBinary (*xml, old);
+        Crimson8Processor r;
+        r.applySynthPreset (1, 20); r.applySynthPreset (2, 21);
+        r.setStateInformation (old.getData(), (int) old.getSize());
+        for (int l = 1; l < c8::kLayers; ++l)
+            if (std::abs (raw (r, l, cutoff) - raw (r, 0, cutoff)) > 1e-4f || r.currentSynthPreset (l) != r.currentSynthPreset (0)) fail ("a project from before every layer had a sound should give them all layer 1's sound");
+
+        // a sequence or demo carries no sound: every layer keeps the one it has
+        Crimson8Processor t;
+        t.applySynthPreset (0, 5); t.applySynthPreset (1, 6);
+        t.loadFactoryPreset (0);
+        if (t.currentSynthPreset (0) != 5 || t.currentSynthPreset (1) != 6 || std::abs (raw (t, 1, cutoff) - want (6, cutoff)) > 1e-3f) fail ("a demo sequence must not change any layer's sound");
+    }
+
+    // a layer nobody has given a sound yet starts with layer 1's the first time it is used
+    {
+        Crimson8Processor p;
+        p.applySynthPreset (0, 5);
+        c8::Pattern a; a.numMeasures = 1; a.cells[0] = { 0, bit ("maj") };
+        p.setPattern (1, a);                                           // layer 2 gets chords
+        if (p.currentSynthPreset (1) != 5 || std::abs (raw (p, 1, cutoff) - want (5, cutoff)) > 1e-3f) fail ("a layer that gets its first chords should take layer 1's sound");
+        p.applySynthPreset (0, 8);
+        if (p.currentSynthPreset (1) != 5) fail ("layer 1 changing its sound later must not change layer 2's");
+        p.applySynthPreset (2, 11);                                    // layer 3 has its own sound already
+        p.setPattern (2, a);
+        if (p.currentSynthPreset (2) != 11) fail ("a layer with its own sound must not be overwritten");
+        if (auto* prm = p.params.getParameter (Crimson8Processor::synthParamId (cutoff, 3))) prm->setValueNotifyingHost (prm->convertTo0to1 (0.31f));   // layer 4: a knob was moved
+        p.setPattern (3, a);
+        if (std::abs (raw (p, 3, cutoff) - 0.31f) > 1e-3f || p.currentSynthPreset (3) != -1) fail ("a layer whose knob was moved is not a default layer any more");
+        Crimson8Processor q;
+        q.applySynthPreset (0, 6);
+        q.setPattern (0, a);
+        q.setChordsLinked (true);
+        for (int l = 1; l < c8::kLayers; ++l) if (q.currentSynthPreset (l) != 6) fail ("linking the chords should give the other layers layer 1's sound");
+        Crimson8Processor r;
+        r.applySynthPreset (0, 4);
+        c8::Pattern blank;
+        r.setPattern (1, blank);                                       // nothing written: nothing to seed
+        if (r.currentSynthPreset (1) != -1) fail ("an empty layer isn't given a sound by editing nothing");
+    }
+
+    // what you hear: layer 2's sound is layer 2's alone
+    {
+        auto render = [&] (int soundOfLayer1, int soundOfLayer2)
+        {
+            Crimson8Processor p;
+            p.prepareToPlay (48000.0, 512);
+            p.applySynthPreset (0, soundOfLayer1); p.applySynthPreset (1, soundOfLayer2);
+            c8::Pattern a; a.numMeasures = 1; a.cells[0] = { 0, bit ("maj") };
+            c8::Pattern b; b.numMeasures = 1; b.cells[0] = { 5, bit ("maj") };
+            if (auto* prm = p.params.getParameter ("length")) prm->setValueNotifyingHost (prm->convertTo0to1 (1.f));
+            p.setPattern (0, a); p.setPattern (1, b);
+            p.setLayerOn (0, false);                     // only layer 2 plays
+            p.restartSequencePreview();
+            juce::AudioBuffer<float> audio (2, 512);
+            std::vector<float> out;
+            for (int blk = 0; blk < 120; ++blk) { juce::MidiBuffer midi; p.processBlock (audio, midi); for (int i = 0; i < 512; ++i) out.push_back (audio.getSample (0, i)); }
+            return out;
+        };
+        const auto base = render (0, 9);
+        if (render (0, 14) == base) fail ("a different sound on layer 2 should sound different");
+        if (render (22, 9) != base) fail ("layer 1's sound must not change what layer 2 sounds like");
+    }
+
+    // the same sound on layer 1 or on layer 2 is just as loud, through processBlock
+    {
+        auto level = [&] (int soloLayer)
+        {
+            Crimson8Processor p;
+            p.prepareToPlay (48000.0, 512);
+            p.applySynthPreset (0, 9); p.applySynthPreset (1, 9);
+            c8::Pattern a; a.numMeasures = 1; a.cells[0] = { 0, bit ("maj7") };
+            if (auto* prm = p.params.getParameter ("length")) prm->setValueNotifyingHost (prm->convertTo0to1 (1.f));
+            p.setPattern (soloLayer, a);
+            for (int l = 0; l < c8::kLayers; ++l) p.setLayerOn (l, l == soloLayer);
+            p.restartSequencePreview();
+            juce::AudioBuffer<float> audio (2, 512);
+            float peak = 0.f;
+            for (int blk = 0; blk < 120; ++blk) { juce::MidiBuffer midi; p.processBlock (audio, midi); peak = std::max (peak, peakOf (audio)); }
+            return peak;
+        };
+        const float one = level (0), two = level (1);
+        std::printf ("  level check: layer 1 alone %.3f, layer 2 alone %.3f\n", (double) one, (double) two);
+        if (std::abs (one - two) > 0.02f * one) fail ("the same sound should be just as loud on layer 2 as on layer 1 (" + juce::String (one) + " vs " + juce::String (two) + ")");
+    }
+
+    // the test keyboard plays the sound of the layer being edited
+    {
+        Crimson8Processor p;
+        p.prepareToPlay (48000.0, 512);
+        if (auto* prm = p.params.getParameter (Crimson8Processor::synthParamId (c8::syn::Volume, 0))) prm->setValueNotifyingHost (0.f);   // layer 1 is silent
+        auto heard = [&] (int layer)
+        {
+            p.activeLayer.store (layer);
+            p.testKey (60, true);
+            juce::AudioBuffer<float> audio (2, 512);
+            float peak = 0.f;
+            for (int blk = 0; blk < 20; ++blk) { juce::MidiBuffer midi; p.processBlock (audio, midi); peak = std::max (peak, peakOf (audio)); }
+            p.testKey (60, false);
+            for (int blk = 0; blk < 300; ++blk) { juce::MidiBuffer midi; p.processBlock (audio, midi); }
+            return peak;
+        };
+        if (heard (0) > 1e-3f) fail ("a test key on layer 1, whose volume is 0, should be silent");
+        if (heard (1) < 0.04f) fail ("a test key on layer 2 should sound with layer 2's own sound");
+    }
+
+    // the SYNTH page's controls follow the layer being edited
+    {
+        auto& p = live;
+        const int savedActive = p.activeLayer.load();
+        auto setRaw = [&] (const juce::String& id, float v) { if (auto* prm = p.params.getParameter (id)) prm->setValueNotifyingHost (prm->convertTo0to1 (v)); };
+        setRaw (Crimson8Processor::synthParamId (cutoff, 0), 0.8123f);
+        setRaw (Crimson8Processor::synthParamId (cutoff, 1), 0.2137f);
+        e.showSynthPage (true);
+        auto countSliders = [&] (double v)
+        {
+            int n = 0;
+            std::function<void (juce::Component&)> walk = [&] (juce::Component& c)
+            {
+                if (auto* sl = dynamic_cast<juce::Slider*> (&c)) { if (std::abs (sl->getValue() - v) < 2e-3) ++n; }
+                for (auto* child : c.getChildren()) walk (*child);
+            };
+            if (auto* panel = e.synth()) walk (*panel);
+            return n;
+        };
+        e.selectLayer (0); e.synth()->bindToLayer (0);
+        if (countSliders (0.8123) != 1 || countSliders (0.2137) != 0) fail ("the SYNTH page should show layer 1's cutoff on layer 1");
+        e.selectLayer (1); e.synth()->bindToLayer (1);
+        if (countSliders (0.2137) != 1 || countSliders (0.8123) != 0) fail ("the SYNTH page should show layer 2's own cutoff on layer 2");
+        // moving a knob changes only that layer's sound
+        std::function<juce::Slider* (juce::Component&)> findCutoff = [&] (juce::Component& c) -> juce::Slider*
+        {
+            if (auto* sl = dynamic_cast<juce::Slider*> (&c)) if (std::abs (sl->getValue() - 0.2137) < 2e-3) return sl;
+            for (auto* child : c.getChildren()) if (auto* r = findCutoff (*child)) return r;
+            return nullptr;
+        };
+        if (auto* sl = findCutoff (*e.synth())) sl->setValue (0.4444, juce::sendNotificationSync);
+        else fail ("could not find the cutoff knob");
+        if (std::abs (raw (p, 1, cutoff) - 0.4444f) > 2e-3f || std::abs (raw (p, 0, cutoff) - 0.8123f) > 1e-4f) fail ("turning a knob on layer 2 must change only layer 2's sound");
+        // pictures: the SYNTH page on layer 2
+        p.applySynthPreset (1, 9);
+        e.synth()->bindToLayer (1);
+        save (e, out + "/redline_synth_layer2.png");
+        e.showSynthPage (false);
+        e.selectLayer (savedActive); e.synth()->bindToLayer (savedActive);
+        setRaw (Crimson8Processor::synthParamId (cutoff, 0), c8::syn::paramTable()[cutoff].def);
+        setRaw (Crimson8Processor::synthParamId (cutoff, 1), c8::syn::paramTable()[cutoff].def);
+    }
+    return ok;
+}
+#endif
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI init;
@@ -1102,5 +1295,9 @@ int main (int argc, char** argv)
     std::puts ("transition state test passed");
     if (! checkLayers (*e, proc, out)) return 1;
     std::puts ("layers test passed");
+   #if NR_SYNTH
+    if (! checkLayerSounds (*e, proc, out)) return 1;
+    std::puts ("layer sounds test passed");
+   #endif
     return 0;
 }

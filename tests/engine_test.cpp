@@ -938,6 +938,27 @@ int main()
             renderSynth (two, 3.0);
             CHECK (two.activeVoices() == 0, "synth channels: a note-off without a channel lets go of every layer's voice");
         }
+        // each channel has its own sound: here channel 1 is silent (volume 0) while channel 0 plays
+        {
+            auto loud = plainSaw(), quiet = plainSaw(); quiet[syn::Volume] = 0.f;
+            syn::Synth sy; sy.prepare (48000.0);
+            sy.setChannelParams (0, loud.data()); sy.setChannelParams (1, quiet.data()); sy.setChannelParams (2, loud.data()); sy.setChannelParams (3, loud.data());
+            sy.noteOn (60, 100, 1);
+            renderSynth (sy, 0.3);
+            const auto silent = renderSynth (sy, 0.3);
+            CHECK (peakOf (silent, 0, silent.size()) < 1e-3f, "synth sounds: a note on a channel with volume 0 is silent");
+            sy.noteOn (64, 100, 0);
+            renderSynth (sy, 0.3);
+            const auto heard = renderSynth (sy, 0.3);
+            CHECK (peakOf (heard, 0, heard.size()) > 0.04f, "synth sounds: the other channel keeps its own sound");
+            // different waveforms per channel: a saw on one, a triangle on the other, give different audio from the same note
+            auto saw = plainSaw(), tri = plainSaw(); tri[syn::Saw] = 0.f; tri[syn::Tri] = 1.f;
+            syn::Synth a; a.prepare (48000.0); a.setChannelParams (0, saw.data()); a.setChannelParams (1, tri.data());
+            syn::Synth b = a;
+            a.noteOn (60, 100, 0); b.noteOn (60, 100, 1);
+            const auto wa = renderSynth (a, 0.5), wb = renderSynth (b, 0.5);
+            CHECK (wa != wb && peakOf (wa, 0, wa.size()) > 0.04f && peakOf (wb, 0, wb.size()) > 0.04f, "synth sounds: each channel plays the same note with its own waveform");
+        }
         // channels (one per layer): a fade or a glide on one channel leaves the others alone
         auto v = plainSaw(); v[syn::Vel] = 0.f;
         auto two = makeSynth (v);
@@ -1511,6 +1532,20 @@ int main()
             tw[1].cells[4].setOnlyTr (TrTapeStop); tw[1].cells[4].tr[TrTapeStop].len = 16;
             const auto stopped = renderSequenceAudio (tw, on, synthValues.data(), x);
             CHECK (plainTwo.left != stopped.left, "export: a tape stop on the second layer is heard");
+        }
+
+        // each layer with its own sound: swapping layer 2's sound changes the audio, and layer 1's sound alone is unchanged by layer 2's
+        {
+            Pattern two[kLayers]; for (auto& l : two) l.numMeasures = 1;
+            two[0].cells[0] = { 0, bit ("maj") }; two[1].cells[0] = { 5, bit ("maj") };
+            float sounds[kLayers][syn::NumParams];
+            for (auto& row : sounds) std::memcpy (row, synthValues.data(), sizeof row);
+            const auto same = renderSequenceAudio (two, on, sounds, x);
+            sounds[1][syn::Saw] = 0.f; sounds[1][syn::Tri] = 1.f; sounds[1][syn::Cutoff] = 0.3f;
+            const auto different = renderSequenceAudio (two, on, sounds, x);
+            CHECK (same.left != different.left, "export: a layer's own sound is used");
+            bool onlyFirst[kLayers] = { true, false, false, false };
+            CHECK (renderSequenceAudio (two, onlyFirst, sounds, x).left == renderSequenceAudio (two, onlyFirst, synthValues.data(), x).left, "export: another layer's sound doesn't change this layer's");
         }
 
         // a layer that is off isn't heard; one that is on adds to the sound

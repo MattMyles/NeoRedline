@@ -48,7 +48,7 @@ There are two plugins, built from the same code: **NEO // REDLINE** (the MIDI FX
 
 **REDLINE SYNTH** is NEO // REDLINE with a synthesizer inside, so it makes its own sound and needs no other instrument. It is a separate plugin and NEO // REDLINE stays a MIDI FX plugin: use whichever suits the track. Everything above works the same, and the **SEQUENCER | SYNTH** tabs in the header switch between the chord sequencer and the sound.
 
-- **The synth** is a 16-voice polyphonic design in the spirit of the Roland Juno series, our own and not a circuit model:
+- **The synth** is a 32-voice polyphonic design (a sound of its own for each of the four layers) in the spirit of the Roland Juno series, our own and not a circuit model:
   - **DCO:** saw, pulse and triangle switches, a sub-oscillator, noise, and a RANGE of 16', 8' or 4'. Pulse width can be set by hand or moved by the LFO or the envelope (PWM). SPREAD detunes a second copy of the oscillator for a wider sound, and TUNE shifts the pitch by up to a semitone.
   - **Filter:** a high-pass and a 24 dB/octave resonant low-pass, with envelope amount, LFO and key follow.
   - **Two ADSR envelopes** (amplifier and filter), an **LFO** (rate, delay, vibrato) and a three-mode **chorus** (I, II, I+II).

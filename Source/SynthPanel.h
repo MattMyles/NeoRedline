@@ -17,6 +17,8 @@ public:
 
     void stepPreset (int delta);
     void showPresetMenu();
+    void bindToLayer (int layer);   // the controls edit that layer's own sound (done by itself when another layer is chosen)
+    int layerBound() const { return boundLayer; }
 
 private:
     struct Knob;
@@ -24,12 +26,13 @@ private:
     struct Segmented;
     struct Look;
 
-    void timerCallback() override { repaint(); }
+    void timerCallback() override;
     void addKnob (int param, const char* label, int cellWidth);
     void addToggle (int param, const char* label);
     void addSegmented (int param);
 
     Crimson8Processor& proc;
+    int boundLayer = -1;
     std::unique_ptr<Look> look;
     std::unique_ptr<c8ui::RedlineMenuLook> menuLook;
     std::vector<std::unique_ptr<Knob>> knobs;
