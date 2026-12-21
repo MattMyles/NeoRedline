@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<installer-gui-script minSpecVersion="2">
+    <title>NEO // REDLINE (Audio Units)</title>
+    <background file="background.png" mime-type="image/png" alignment="center" scaling="proportional"/>
+    <background-darkAqua file="background-dark.png" mime-type="image/png" alignment="center" scaling="proportional"/>
+    <welcome file="welcome.html" mime-type="text/html"/>
+    <conclusion file="conclusion.html" mime-type="text/html"/>
+    <options customize="never" require-scripts="false" hostArchitectures="arm64,x86_64"/>
+    <domains enable_localSystem="true"/>
+    <choices-outline>
+        <line choice="au"/>
+    </choices-outline>
+    <choice id="au" title="NEO // REDLINE (MIDI FX) and REDLINE SYNTH (instrument) as Audio Units">
+        <pkg-ref id="com.fisherdynamics.neoredline.au"/>
+    </choice>
+    <pkg-ref id="com.fisherdynamics.neoredline.au" version="1.1.5">NEO-REDLINE-AU.pkg</pkg-ref>
+</installer-gui-script>

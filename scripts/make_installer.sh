@@ -1,5 +1,8 @@
 #!/bin/bash
-# Build the macOS .pkg installer from an already-built Audio Unit.
+# Build a macOS .pkg installer from an already-built Audio Unit.
+# Environment PKG_KIND: "full" (default) = the two Audio Units plus the standalone app and every guide ->
+#   NEO-REDLINE-macOS-FullSuite-Installer.pkg;  "au" = only the two Audio Units ->  NEO-REDLINE-macOS-AU-Installer.pkg.
+# The VST3 versions are not part of either (they are the VST3 zips); set INCLUDE_VST3=1 to put them in the full installer anyway.
 # usage: scripts/make_installer.sh <path to "NEO REDLINE.component"> <output dir> [version] [path to "REDLINE SYNTH.component"] [path to "REDLINE SYNTH.app"] [path to the instructions PDF]
 #
 # With the app (5th argument) the installer also puts a "Fisher Dynamics" folder into /Applications, holding
@@ -14,6 +17,9 @@
 # reported "no software found to install". Now the plugin always replaces the one Logic loads.
 set -e
 COMP="$1"; OUT="${2:-dist}"; SYNTH="${4:-}"; APP="${5:-}"
+KIND="${PKG_KIND:-full}"
+if [ "$KIND" = "au" ]; then APP=""; NAME="NEO-REDLINE-macOS-AU-Installer.pkg"; DIST="installer/distribution-au.xml"; RES="installer/resources-au"
+else NAME="NEO-REDLINE-macOS-FullSuite-Installer.pkg"; DIST="installer/distribution.xml"; RES="installer/resources"; fi
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 source "$HERE/scripts/signing.sh"
 PDF="${6:-$HERE/docs/REDLINE SYNTH Instructions.pdf}"
@@ -27,6 +33,7 @@ ditto "$COMP" "$WORK/signed/$(basename "$COMP")"; sign_bundle "$WORK/signed/$(ba
 ditto -c -k --keepParent "$WORK/signed/$(basename "$COMP")" "$STAGE/NEO REDLINE.component.zip"
 # the VST3 versions (Cubase, FL Studio, Live and others on the Mac use VST3): NEO_VST3 and SYN_VST3 are paths to the .vst3 bundles
 for V in "${NEO_VST3:-}" "${SYN_VST3:-}"; do
+    [ "${INCLUDE_VST3:-0}" = "1" ] || break
     [ -n "$V" ] && [ -d "$V" ] || continue
     ditto "$V" "$WORK/signed/$(basename "$V")"; sign_bundle "$WORK/signed/$(basename "$V")"
     ditto -c -k --keepParent "$WORK/signed/$(basename "$V")" "$STAGE/$(basename "$V").zip"
@@ -50,8 +57,9 @@ if [ -n "$APP" ]; then
 fi
 pkgbuild --root "$WORK/root" --identifier com.fisherdynamics.neoredline.au --version "$VER" \
          --install-location / --scripts "$HERE/installer/scripts" "$WORK/NEO-REDLINE-AU.pkg" >/dev/null
-productbuild --distribution "$HERE/installer/distribution.xml" --package-path "$WORK" \
-             --resources "$HERE/installer/resources" "$WORK/unsigned.pkg" >/dev/null
-sign_pkg "$WORK/unsigned.pkg" "$OUT/NEO-REDLINE-Installer.pkg"
+sed -E "s/(pkg-ref id=\"[^\"]+\" version=)\"[0-9.]+\"/\1\"$VER\"/" "$HERE/$DIST" > "$WORK/distribution.xml"
+productbuild --distribution "$WORK/distribution.xml" --package-path "$WORK" \
+             --resources "$HERE/$RES" "$WORK/unsigned.pkg" >/dev/null
+sign_pkg "$WORK/unsigned.pkg" "$OUT/$NAME"
 rm -rf "$WORK"
-echo "$OUT/NEO-REDLINE-Installer.pkg"
+echo "$OUT/$NAME"

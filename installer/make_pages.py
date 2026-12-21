@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Writes the styled installer pages (welcome and conclusion) for both Mac installers, and the installer background image.
+"""Writes the styled installer pages (welcome and conclusion) for the three Mac installers, and the installer background image.
 
-    installer/resources/welcome.html, conclusion.html           the full installer (all plugins)
+    installer/resources/welcome.html, conclusion.html           the full-suite installer (Audio Units, the app and the guides)
+    installer/resources-au/welcome.html, conclusion.html        the Audio Unit installer (plugins only)
     installer-app/resources/welcome.html, conclusion.html       the standalone-app installer
     installer/resources/background.png, background-dark.png     the picture behind the installer window (both installers)
 
@@ -52,6 +53,7 @@ def head(text, tag=""):
 
 FULL_TITLE = 'NEO <span class="sl">//</span> REDLINE'
 APP_TITLE = 'REDLINE <span class="sl">//</span> SYNTH'
+AU_TITLE = 'NEO <span class="sl">//</span> REDLINE'
 
 DOTS = "background-image: linear-gradient(%C%, %C%);"
 FONTS = "font-family: 'Avenir Next Condensed','Helvetica Neue',sans-serif; font-weight: 800;"
@@ -119,17 +121,16 @@ def render_background(out_png, dark):
     shot(fill(BG_HTML.replace("%ALPHA%", "0.82" if dark else "0.74")), out_png, 1240, 840, 1, transparent=True)
 
 
-full_welcome = page(FULL_TITLE, "ネオ・レッドライン　全プラグイン", f"""
-<p><b>This installs everything:</b> both plugins, the standalone app and all the guides.</p>
+full_welcome = page(FULL_TITLE, "ネオ・レッドライン　フルスイート", f"""
+<p><b>The full suite:</b> both plugins as Audio Units, the standalone app and all the guides.</p>
 {head("NEO // REDLINE", "MIDI FX")}
 <p>The chord sequencer with no sound of its own. It sends chords to the instrument on your track.</p>
 {head("REDLINE SYNTH", "INSTRUMENT")}
 <p>The same sequencer with a built-in synthesizer and 36 factory sounds.</p>
 {head("Where things go")}
 <p>Audio Units: <code>/Library/Audio/Plug-Ins/Components</code><br>
-VST3 (Ableton Live, FL Studio, Cubase, REAPER…): <code>/Library/Audio/Plug-Ins/VST3</code><br>
 App and guides: <code>/Applications/Fisher Dynamics</code> (DAW guides are in the <code>DAW Guides</code> folder)</p>
-<p class="dim">Only want the standalone app, without Logic Pro? Use REDLINE-SYNTH-macOS-Standalone.pkg instead.</p>
+<p class="dim">Only want the plugins, or only the app? Use NEO-REDLINE-macOS-AU-Installer.pkg or REDLINE-SYNTH-macOS-Standalone.pkg. The VST3 versions (Ableton Live, FL Studio, Cubase, REAPER) are separate zip downloads.</p>
 """)
 
 full_conclusion = page("Installed<span class=\"red\">.</span>", "インストール完了", f"""
@@ -140,9 +141,31 @@ full_conclusion = page("Installed<span class=\"red\">.</span>", "インストー
 <li><b>Instrument</b> slot → <b>AU Instruments → Fisher Dynamics → REDLINE SYNTH</b></li>
 </ol>
 {head("Ableton Live, FL Studio, Cubase and others")}
-<p>Use the VST3 versions: rescan plugins in your program. Guides are in <b>Applications → Fisher Dynamics → DAW Guides</b>.</p>
+<p>Those use the VST3 versions, a separate download (the VST3 zips). Guides for each are in <b>Applications → Fisher Dynamics → DAW Guides</b>.</p>
 {head("No DAW?")}
 <p>Open <b>Applications → Fisher Dynamics → REDLINE SYNTH</b>. Its guide is in the same folder.</p>
+{head("Not listed in Logic?")}
+<p>Open <b>Settings → Plug-in Manager</b> and click <b>Reset &amp; Rescan Selection</b>.</p>
+""")
+
+au_welcome = page(AU_TITLE, "ネオ・レッドライン　オーディオユニット", f"""
+<p><b>The two plugins as Audio Units</b>, for Logic Pro and other Audio Unit hosts. No app, no guides.</p>
+{head("NEO // REDLINE", "MIDI FX")}
+<p>The chord sequencer with no sound of its own. It sends chords to the instrument on your track.</p>
+{head("REDLINE SYNTH", "INSTRUMENT")}
+<p>The same sequencer with a built-in synthesizer and 36 factory sounds.</p>
+{head("Where things go")}
+<p><code>/Library/Audio/Plug-Ins/Components</code></p>
+<p class="dim">Want the standalone app and the guides too? Use NEO-REDLINE-macOS-FullSuite-Installer.pkg.</p>
+""")
+
+au_conclusion = page("Installed<span class=\"red\">.</span>", "インストール完了", f"""
+{head("Logic Pro")}
+<ol>
+<li>Quit Logic Pro with <b>⌘Q</b> and open it again.</li>
+<li><b>MIDI FX</b> slot → <b>Audio Units → Fisher Dynamics → NEO // REDLINE</b></li>
+<li><b>Instrument</b> slot → <b>AU Instruments → Fisher Dynamics → REDLINE SYNTH</b></li>
+</ol>
 {head("Not listed in Logic?")}
 <p>Open <b>Settings → Plug-in Manager</b> and click <b>Reset &amp; Rescan Selection</b>.</p>
 """)
@@ -155,7 +178,7 @@ app_welcome = page(APP_TITLE, "レッドライン・シンセ　スタンドア�
 <p><b>REDLINE SYNTH App Guide.pdf</b>: using the app on its own, step by step.<br><b>REDLINE SYNTH Instructions.pdf</b>: using the plugin in Logic Pro.</p>
 {head("Where things go")}
 <p><code>/Applications/Fisher Dynamics</code></p>
-<p class="dim">This does not install the plugins. For NEO // REDLINE and REDLINE SYNTH as Audio Units and VST3, use NEO-REDLINE-Installer.pkg, which includes this app too.</p>
+<p class="dim">This does not install the plugins. For NEO // REDLINE and REDLINE SYNTH as Audio Units, use NEO-REDLINE-macOS-AU-Installer.pkg (the plugins) or NEO-REDLINE-macOS-FullSuite-Installer.pkg (the plugins, this app and the guides).</p>
 """)
 
 app_conclusion = page("Installed<span class=\"red\">.</span>", "インストール完了", f"""
@@ -173,6 +196,8 @@ app_conclusion = page("Installed<span class=\"red\">.</span>", "インストー�
 
 write(os.path.join(HERE, "resources", "welcome.html"), full_welcome)
 write(os.path.join(HERE, "resources", "conclusion.html"), full_conclusion)
+write(os.path.join(HERE, "resources-au", "welcome.html"), au_welcome)
+write(os.path.join(HERE, "resources-au", "conclusion.html"), au_conclusion)
 write(os.path.join(ROOT, "installer-app", "resources", "welcome.html"), app_welcome)
 write(os.path.join(ROOT, "installer-app", "resources", "conclusion.html"), app_conclusion)
 
@@ -180,6 +205,8 @@ res = os.path.join(HERE, "resources")
 render_background(os.path.join(res, "background.png"), dark=False)
 render_background(os.path.join(res, "background-dark.png"), dark=True)
 app_res = os.path.join(ROOT, "installer-app", "resources")
+au_res = os.path.join(HERE, "resources-au")
 for name in ["background.png", "background-dark.png"]:
     shutil.copy(os.path.join(res, name), os.path.join(app_res, name))
+    shutil.copy(os.path.join(res, name), os.path.join(au_res, name))
 print("wrote installer pages and backgrounds")

@@ -58,7 +58,7 @@ pages.append(page(2, "WHAT YOU HAVE", "はじめに", """
   <div>
     <h3>INSTALLING</h3>
     <ol>
-      <li>Open <b>NEO-REDLINE-Installer.pkg</b> and follow the steps. It asks for your Mac password.</li>
+      <li>Open <b>NEO-REDLINE-macOS-FullSuite-Installer.pkg</b> (or the AU installer, if you only want the plugins) and follow the steps. It asks for your Mac password.</li>
       <li>The first time, macOS may block it because the installer isn't signed yet: <b>right-click the .pkg → Open</b>, or allow it in <b>System Settings → Privacy &amp; Security</b>.</li>
       <li>Quit Logic Pro with <span class="kbd">⌘Q</span> and open it again, so it finds the new plug-ins.</li>
     </ol>

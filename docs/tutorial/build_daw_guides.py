@@ -36,7 +36,7 @@ INSTALL_COMMON = """
 </table>
 <h3>MAC, WINDOWS AND LINUX</h3>
 <ul>
-  <li><b>Mac:</b> the full installer (<b>NEO-REDLINE-Installer.pkg</b>) puts the Audio Units and the VST3s in the folders below, and these guides in <code>/Applications/Fisher Dynamics/DAW Guides</code>.</li>
+  <li><b>Mac:</b> the full-suite installer (<b>NEO-REDLINE-macOS-FullSuite-Installer.pkg</b>) puts the Audio Units, the standalone app and these guides in place (the guides in <code>/Applications/Fisher Dynamics/DAW Guides</code>). The <b>VST3</b> versions are a separate download: unzip <b>NEO-REDLINE-macOS-VST3.zip</b> and <b>REDLINE-SYNTH-macOS-VST3.zip</b> into the VST3 folder below.</li>
   <li><b>Windows and Linux:</b> there is no installer yet. Unzip, then copy the two <code>.vst3</code> folders into the folder below. <code>INSTALL.txt</code> in the zip says the same.</li>
 </ul>"""
 
@@ -354,7 +354,7 @@ def cubase():
       <li>To check, open <b>Studio → VST Plug-in Manager</b>. <b>REDLINE SYNTH</b> should be in the list.</li>
       <li>If it's missing, confirm the <code>.vst3</code> is in the folder for your system and that you are using the 64-bit Cubase.</li>
     </ol>
-    <div class="note"><span class="tag">MAC: INSTALL THE VST3</span>The Mac installer puts the VST3 files in <code>/Library/Audio/Plug-Ins/VST3</code>. Cubase ignores the Audio Units, so a copy of just the Audio Unit won't appear.</div>
+    <div class="note"><span class="tag">MAC: INSTALL THE VST3</span>Unzip the two VST3 zips (<b>NEO-REDLINE-macOS-VST3.zip</b>, <b>REDLINE-SYNTH-macOS-VST3.zip</b>) into <code>/Library/Audio/Plug-Ins/VST3</code>. Cubase ignores the Audio Units, so a copy of just the Audio Unit won't appear.</div>
     <div class="note"><span class="tag">WHAT YOU'LL SEE</span>NEO // REDLINE is registered as an effect, so Cubase lists it among the effects. It can't generate chords there; leave it out and use REDLINE SYNTH.</div>
   </div>
 </div>""", "導", n))
@@ -430,7 +430,7 @@ def protools():
     <h3>ON A MAC: THE STANDALONE APP</h3>
     <p>The easiest way. <b>REDLINE SYNTH.app</b> runs on its own, with no DAW, and has the same sequencer.</p>
     <ol>
-      <li>Open <b>Applications → Fisher Dynamics → REDLINE SYNTH</b>. (Installed by either Mac installer.)</li>
+      <li>Open <b>Applications → Fisher Dynamics → REDLINE SYNTH</b>. (Installed by the full-suite or the standalone installer.)</li>
       <li>Build your chords (page 4). Press <b>SEQUENCE</b> to listen.</li>
       <li>Click <b>EXPORT .MID</b> and save the file.</li>
     </ol>
