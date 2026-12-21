@@ -1,7 +1,8 @@
 #!/bin/bash
 # Build a macOS .pkg installer from an already-built Audio Unit.
 # Environment PKG_KIND: "full" (default) = the two Audio Units plus the standalone app and every guide ->
-#   NEO-REDLINE-macOS-FullSuite-LogicPro-Installer.pkg;  "au" = only the two Audio Units ->  NEO-REDLINE-macOS-AU-Installer.pkg.
+#   NEO-REDLINE-macOS-FullSuite-LogicPro-Installer.pkg (both guides: the Logic Pro instructions and the app guide, plus the DAW guides);
+#   "au" = only the two Audio Units, with the Logic Pro instructions ->  NEO-REDLINE-macOS-AU-Installer.pkg.
 # The VST3 versions are not part of either (they are the VST3 zips); set INCLUDE_VST3=1 to put them in the full installer anyway.
 # usage: scripts/make_installer.sh <path to "NEO REDLINE.component"> <output dir> [version] [path to "REDLINE SYNTH.component"] [path to "REDLINE SYNTH.app"] [path to the instructions PDF]
 #
@@ -41,6 +42,13 @@ done
 if [ -n "$SYNTH" ]; then
     ditto "$SYNTH" "$WORK/signed/$(basename "$SYNTH")"; sign_bundle "$WORK/signed/$(basename "$SYNTH")"
     ditto -c -k --keepParent "$WORK/signed/$(basename "$SYNTH")" "$STAGE/REDLINE SYNTH.component.zip"
+fi
+if [ "$KIND" = "au" ]; then
+    # the Audio Unit installer brings the guide to the plugins in Logic Pro, and nothing else
+    FD="$WORK/Fisher Dynamics"
+    mkdir -p "$FD"
+    if [ -f "$PDF" ]; then cp "$PDF" "$FD/REDLINE SYNTH Instructions.pdf"; else echo "warning: $PDF not found, installing without the instructions" >&2; fi
+    ditto -c -k --keepParent "$FD" "$STAGE/Fisher Dynamics.zip"
 fi
 if [ -n "$APP" ]; then
     FD="$WORK/Fisher Dynamics"

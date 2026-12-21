@@ -78,11 +78,11 @@ There are two plugins, built from the same code: **NEO // REDLINE** (the MIDI FX
 
 ### Logic Pro (macOS): Audio Unit MIDI FX
 
-**Option A: an installer.** Download one from the latest release and open it. There are three: **`NEO-REDLINE-macOS-FullSuite-LogicPro-Installer.pkg`** (both plugins as Audio Units, NEO // REDLINE (MIDI FX) and REDLINE SYNTH (instrument), plus the standalone app and all the guides), **`NEO-REDLINE-macOS-AU-Installer.pkg`** (just the two Audio Units) and **`REDLINE-SYNTH-macOS-Standalone.pkg`** (just the standalone app and its guides). They are signed and notarized. The VST3 versions for Ableton Live, FL Studio, Cubase and REAPER are separate zip downloads.
+**Option A: an installer.** Download one from the latest release and open it. There are three: **`NEO-REDLINE-macOS-FullSuite-LogicPro-Installer.pkg`** (both plugins as Audio Units, NEO // REDLINE (MIDI FX) and REDLINE SYNTH (instrument), plus the standalone app and all the guides: the Logic Pro instructions, the app guide and the DAW guides), **`NEO-REDLINE-macOS-AU-Installer.pkg`** (just the two Audio Units, with the Logic Pro guide) and **`REDLINE-SYNTH-macOS-Standalone.pkg`** (just the standalone app and its guide). They are signed and notarized. The VST3 versions for Ableton Live, FL Studio, Cubase and REAPER are separate zip downloads.
 
 **Other DAWs:** PDF guides for Ableton Live, FL Studio, Cubase, Pro Tools and any VST3 host are in `docs/guides/`. The Mac installer puts them in `/Applications/Fisher Dynamics/DAW Guides`; the Windows and Linux suite zips include them. The guides were written from each DAW's documentation and haven't been tested inside the DAWs.
 
-**App only:** if you just want the standalone REDLINE SYNTH app and don't use Logic, download `REDLINE-SYNTH-macOS-Standalone.pkg`. (The full suite already includes the app, so you don't need both.) It installs only `/Applications/Fisher Dynamics` (the app and the instructions), with no plugins and no helper.
+**App only:** if you just want the standalone REDLINE SYNTH app and don't use Logic, download `REDLINE-SYNTH-macOS-Standalone.pkg`. (The full suite already includes the app, so you don't need both.) It installs only `/Applications/Fisher Dynamics` (the app and its guide), with no plugins and no helper.
 
 **Option B: build it yourself.** You need Xcode. Double-click `build.command`. It installs CMake if needed, builds the Audio Unit, creates `dist/NEO-REDLINE-macOS-FullSuite-LogicPro-Installer.pkg`, and opens it.
 

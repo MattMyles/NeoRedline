@@ -1,5 +1,5 @@
 #!/bin/bash
-# Build a macOS .pkg that installs only the standalone REDLINE SYNTH app and its instructions
+# Build a macOS .pkg that installs only the standalone REDLINE SYNTH app and its guide (REDLINE SYNTH App Guide.pdf)
 # into /Applications/Fisher Dynamics (no Audio Units).
 # usage: scripts/make_app_installer.sh <path to "REDLINE SYNTH.app"> <output dir> [version] [path to the instructions PDF]
 #
@@ -20,9 +20,9 @@ FD="$WORK/Fisher Dynamics"
 mkdir -p "$STAGE" "$FD" "$OUT"
 ditto "$APP" "$FD/$(basename "$APP")"
 sign_bundle "$FD/$(basename "$APP")" app
-if [ -f "$PDF" ]; then cp "$PDF" "$FD/REDLINE SYNTH Instructions.pdf"; else echo "warning: $PDF not found, installing without the instructions" >&2; fi
+# only the guide to the app on its own; the Logic Pro instructions come with the plugin installers
 GUIDE="$(dirname "$PDF")/REDLINE SYNTH App Guide.pdf"
-if [ -f "$GUIDE" ]; then cp "$GUIDE" "$FD/REDLINE SYNTH App Guide.pdf"; fi
+if [ -f "$GUIDE" ]; then cp "$GUIDE" "$FD/REDLINE SYNTH App Guide.pdf"; else echo "warning: $GUIDE not found, installing without the app guide" >&2; fi
 ditto -c -k --keepParent "$FD" "$STAGE/Fisher Dynamics.zip"
 pkgbuild --root "$WORK/root" --identifier com.fisherdynamics.redlinesynth.app --version "$VER" \
          --install-location / --scripts "$HERE/installer-app/scripts" "$WORK/REDLINE-SYNTH-App.pkg" >/dev/null

@@ -122,7 +122,7 @@ def render_background(out_png, dark):
 
 
 full_welcome = page(FULL_TITLE, "ネオ・レッドライン　フルスイート（Logic Pro）", f"""
-<p><b>The full suite for Logic Pro:</b> both plugins as Audio Units (the only plugin format Logic Pro loads), the standalone app and all the guides.</p>
+<p><b>The full suite for Logic Pro:</b> both plugins as Audio Units (the only plugin format Logic Pro loads), the standalone app and all the guides: the Logic Pro instructions, the app guide and the DAW guides.</p>
 {head("NEO // REDLINE", "MIDI FX")}
 <p>The chord sequencer with no sound of its own. It sends chords to the instrument on your track.</p>
 {head("REDLINE SYNTH", "INSTRUMENT")}
@@ -149,14 +149,15 @@ full_conclusion = page("Installed<span class=\"red\">.</span>", "インストー
 """)
 
 au_welcome = page(AU_TITLE, "ネオ・レッドライン　オーディオユニット", f"""
-<p><b>The two plugins as Audio Units</b>, for Logic Pro and other Audio Unit hosts. No app, no guides.</p>
+<p><b>The two plugins as Audio Units</b>, for Logic Pro and other Audio Unit hosts, with the Logic Pro guide. No app.</p>
 {head("NEO // REDLINE", "MIDI FX")}
 <p>The chord sequencer with no sound of its own. It sends chords to the instrument on your track.</p>
 {head("REDLINE SYNTH", "INSTRUMENT")}
 <p>The same sequencer with a built-in synthesizer and 36 factory sounds.</p>
 {head("Where things go")}
-<p><code>/Library/Audio/Plug-Ins/Components</code></p>
-<p class="dim">Want the standalone app and the guides too? Use NEO-REDLINE-macOS-FullSuite-LogicPro-Installer.pkg.</p>
+<p>Audio Units: <code>/Library/Audio/Plug-Ins/Components</code><br>
+Guide: <code>/Applications/Fisher Dynamics/REDLINE SYNTH Instructions.pdf</code></p>
+<p class="dim">Want the standalone app and its guide too? Use NEO-REDLINE-macOS-FullSuite-LogicPro-Installer.pkg.</p>
 """)
 
 au_conclusion = page("Installed<span class=\"red\">.</span>", "インストール完了", f"""
@@ -166,6 +167,8 @@ au_conclusion = page("Installed<span class=\"red\">.</span>", "インストー�
 <li><b>MIDI FX</b> slot → <b>Audio Units → Fisher Dynamics → NEO // REDLINE</b></li>
 <li><b>Instrument</b> slot → <b>AU Instruments → Fisher Dynamics → REDLINE SYNTH</b></li>
 </ol>
+{head("Guide")}
+<p>The Logic Pro guide is <b>Applications → Fisher Dynamics → REDLINE SYNTH Instructions.pdf</b>.</p>
 {head("Not listed in Logic?")}
 <p>Open <b>Settings → Plug-in Manager</b> and click <b>Reset &amp; Rescan Selection</b>.</p>
 """)
@@ -174,11 +177,11 @@ app_welcome = page(APP_TITLE, "レッドライン・シンセ　スタンドア�
 <p><b>The standalone app</b> runs on its own, with no Logic Pro or other program.</p>
 {head("REDLINE SYNTH", "APP")}
 <p>The chord sequencer with a built-in synthesizer and 36 factory sounds. Build a chord progression, play it, then export it as MIDI.</p>
-{head("Two guides")}
-<p><b>REDLINE SYNTH App Guide.pdf</b>: using the app on its own, step by step.<br><b>REDLINE SYNTH Instructions.pdf</b>: using the plugin in Logic Pro.</p>
+{head("The guide")}
+<p><b>REDLINE SYNTH App Guide.pdf</b>: using the app on its own, step by step.</p>
 {head("Where things go")}
 <p><code>/Applications/Fisher Dynamics</code></p>
-<p class="dim">This does not install the plugins. For NEO // REDLINE and REDLINE SYNTH as Audio Units, use NEO-REDLINE-macOS-AU-Installer.pkg (the plugins) or NEO-REDLINE-macOS-FullSuite-LogicPro-Installer.pkg (the plugins, this app and the guides).</p>
+<p class="dim">This does not install the plugins. For NEO // REDLINE and REDLINE SYNTH as Audio Units, use NEO-REDLINE-macOS-AU-Installer.pkg (the plugins and the Logic Pro guide) or NEO-REDLINE-macOS-FullSuite-LogicPro-Installer.pkg (the plugins, this app and every guide).</p>
 """)
 
 app_conclusion = page("Installed<span class=\"red\">.</span>", "インストール完了", f"""

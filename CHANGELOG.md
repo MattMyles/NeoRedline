@@ -6,7 +6,7 @@ All notable changes to NEO // REDLINE. The format follows [Keep a Changelog](htt
 
 ## [1.2.0] - 2026-12-20
 
-Layers, a sound for each layer, stacking transitions and MP3 export. The Mac installers are signed and notarized, as in 1.1.5, and there are now three: **Audio Units only**, **standalone app only**, and the **Full Suite (Logic Pro)** (Audio Units, standalone app and all the guides). The VST3 versions are no longer inside an installer; they are the separate VST3 zips.
+Layers, a sound for each layer, stacking transitions and MP3 export. The Mac installers are signed and notarized, as in 1.1.5, and there are now three: **Audio Units only**, **standalone app only**, and the **Full Suite (Logic Pro)** (Audio Units, standalone app and all the guides). Each installer brings the guide that fits it: the Audio Unit installer the Logic Pro instructions, the standalone installer the app guide, the full suite both (and the DAW guides). The VST3 versions are no longer inside an installer; they are the separate VST3 zips.
 
 ### Changed
 - **The 12 bass sounds are about 9 % louder** (their test phrase now peaks at 0.543 where the others peak at 0.5, so about +0.7 dB). The **VOLUME** knob on the SYNTH page now goes up to **140 %** (it stopped at 100 %, which was only a little above where the presets sit); 100 % is where it was. Sounds you saved keep their volume value, so nothing you already have changes loudness.
