@@ -1,7 +1,7 @@
 #!/bin/bash
 # Build a macOS .pkg installer from an already-built Audio Unit.
 # Environment PKG_KIND: "full" (default) = the two Audio Units plus the standalone app and every guide ->
-#   NEO-REDLINE-macOS-FullSuite-Installer.pkg;  "au" = only the two Audio Units ->  NEO-REDLINE-macOS-AU-Installer.pkg.
+#   NEO-REDLINE-macOS-FullSuite-LogicPro-Installer.pkg;  "au" = only the two Audio Units ->  NEO-REDLINE-macOS-AU-Installer.pkg.
 # The VST3 versions are not part of either (they are the VST3 zips); set INCLUDE_VST3=1 to put them in the full installer anyway.
 # usage: scripts/make_installer.sh <path to "NEO REDLINE.component"> <output dir> [version] [path to "REDLINE SYNTH.component"] [path to "REDLINE SYNTH.app"] [path to the instructions PDF]
 #
@@ -19,7 +19,7 @@ set -e
 COMP="$1"; OUT="${2:-dist}"; SYNTH="${4:-}"; APP="${5:-}"
 KIND="${PKG_KIND:-full}"
 if [ "$KIND" = "au" ]; then APP=""; NAME="NEO-REDLINE-macOS-AU-Installer.pkg"; DIST="installer/distribution-au.xml"; RES="installer/resources-au"
-else NAME="NEO-REDLINE-macOS-FullSuite-Installer.pkg"; DIST="installer/distribution.xml"; RES="installer/resources"; fi
+else NAME="NEO-REDLINE-macOS-FullSuite-LogicPro-Installer.pkg"; DIST="installer/distribution.xml"; RES="installer/resources"; fi
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 source "$HERE/scripts/signing.sh"
 PDF="${6:-$HERE/docs/REDLINE SYNTH Instructions.pdf}"

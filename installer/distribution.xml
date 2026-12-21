@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <installer-gui-script minSpecVersion="2">
-    <title>NEO // REDLINE (full suite)</title>
+    <title>NEO // REDLINE (full suite, Logic Pro)</title>
     <background file="background.png" mime-type="image/png" alignment="center" scaling="proportional"/>
     <background-darkAqua file="background-dark.png" mime-type="image/png" alignment="center" scaling="proportional"/>
     <welcome file="welcome.html" mime-type="text/html"/>

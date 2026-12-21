@@ -14,5 +14,5 @@ mkdir -p "$OUT"
 PKG_KIND=full "$HERE/scripts/make_installer.sh" "$NEO/AU/NEO REDLINE.component" "$OUT" "" "$SYN/AU/REDLINE SYNTH.component" "$SYN/Standalone/REDLINE SYNTH.app"
 PKG_KIND=au "$HERE/scripts/make_installer.sh" "$NEO/AU/NEO REDLINE.component" "$OUT" "" "$SYN/AU/REDLINE SYNTH.component"
 "$HERE/scripts/make_app_installer.sh" "$SYN/Standalone/REDLINE SYNTH.app" "$OUT"
-pkgutil --check-signature "$OUT/NEO-REDLINE-macOS-FullSuite-Installer.pkg" | sed -n 1,4p
-if [ "${NOTARIZE:-1}" != "0" ]; then "$HERE/scripts/notarize.sh" "$OUT/NEO-REDLINE-macOS-FullSuite-Installer.pkg" "$OUT/NEO-REDLINE-macOS-AU-Installer.pkg" "$OUT/REDLINE-SYNTH-macOS-Standalone.pkg"; fi
+pkgutil --check-signature "$OUT/NEO-REDLINE-macOS-FullSuite-LogicPro-Installer.pkg" | sed -n 1,4p
+if [ "${NOTARIZE:-1}" != "0" ]; then "$HERE/scripts/notarize.sh" "$OUT/NEO-REDLINE-macOS-FullSuite-LogicPro-Installer.pkg" "$OUT/NEO-REDLINE-macOS-AU-Installer.pkg" "$OUT/REDLINE-SYNTH-macOS-Standalone.pkg"; fi

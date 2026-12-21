@@ -121,8 +121,8 @@ def render_background(out_png, dark):
     shot(fill(BG_HTML.replace("%ALPHA%", "0.82" if dark else "0.74")), out_png, 1240, 840, 1, transparent=True)
 
 
-full_welcome = page(FULL_TITLE, "ネオ・レッドライン　フルスイート", f"""
-<p><b>The full suite:</b> both plugins as Audio Units, the standalone app and all the guides.</p>
+full_welcome = page(FULL_TITLE, "ネオ・レッドライン　フルスイート（Logic Pro）", f"""
+<p><b>The full suite for Logic Pro:</b> both plugins as Audio Units (the only plugin format Logic Pro loads), the standalone app and all the guides.</p>
 {head("NEO // REDLINE", "MIDI FX")}
 <p>The chord sequencer with no sound of its own. It sends chords to the instrument on your track.</p>
 {head("REDLINE SYNTH", "INSTRUMENT")}
@@ -156,7 +156,7 @@ au_welcome = page(AU_TITLE, "ネオ・レッドライン　オーディオユニ
 <p>The same sequencer with a built-in synthesizer and 36 factory sounds.</p>
 {head("Where things go")}
 <p><code>/Library/Audio/Plug-Ins/Components</code></p>
-<p class="dim">Want the standalone app and the guides too? Use NEO-REDLINE-macOS-FullSuite-Installer.pkg.</p>
+<p class="dim">Want the standalone app and the guides too? Use NEO-REDLINE-macOS-FullSuite-LogicPro-Installer.pkg.</p>
 """)
 
 au_conclusion = page("Installed<span class=\"red\">.</span>", "インストール完了", f"""
@@ -178,7 +178,7 @@ app_welcome = page(APP_TITLE, "レッドライン・シンセ　スタンドア�
 <p><b>REDLINE SYNTH App Guide.pdf</b>: using the app on its own, step by step.<br><b>REDLINE SYNTH Instructions.pdf</b>: using the plugin in Logic Pro.</p>
 {head("Where things go")}
 <p><code>/Applications/Fisher Dynamics</code></p>
-<p class="dim">This does not install the plugins. For NEO // REDLINE and REDLINE SYNTH as Audio Units, use NEO-REDLINE-macOS-AU-Installer.pkg (the plugins) or NEO-REDLINE-macOS-FullSuite-Installer.pkg (the plugins, this app and the guides).</p>
+<p class="dim">This does not install the plugins. For NEO // REDLINE and REDLINE SYNTH as Audio Units, use NEO-REDLINE-macOS-AU-Installer.pkg (the plugins) or NEO-REDLINE-macOS-FullSuite-LogicPro-Installer.pkg (the plugins, this app and the guides).</p>
 """)
 
 app_conclusion = page("Installed<span class=\"red\">.</span>", "インストール完了", f"""
