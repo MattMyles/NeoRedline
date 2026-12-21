@@ -44,7 +44,8 @@
 2. Check that the transition popup (a `CallOutBox` inside the plugin window) opens, closes on Esc and on clicking outside, inside Logic's out-of-process plugin window.
 3. Check SLIDE and TAPE STOP with an instrument whose pitch-bend range is known (Logic's instruments default to ±2; many synths can be set to ±12).
 4. Cut release v1.1.0 once Matt is happy: move CHANGELOG "Unreleased" to `[1.1.0]`, then publish a GitHub release tagged `v1.1.0` on `main`.
-5. Other ideas are listed in `ROADMAP.md`.
+5. Consider a signed and notarized Mac installer for the VST3 versions (Matt, 21 Dec). Today the Mac VST3 builds are only the two zips on the release; no Mac installer includes them.
+6. Other ideas are listed in `ROADMAP.md`.
 
 ## Known issues and gotchas
 

@@ -30,6 +30,7 @@ Also in v1.1.0: SAVE / LOAD of `.nrseq` sequence files, DRAG MIDI / EXPORT .MID 
 
 ## Later
 
+- A signed and notarized Mac installer (`.pkg`) for the VST3 versions (Ableton Live, FL Studio, Cubase, REAPER). For now they are the zips `NEO-REDLINE-macOS-VST3.zip` and `REDLINE-SYNTH-macOS-VST3.zip` (kept on the release on purpose, copied by hand into `/Library/Audio/Plug-Ins/VST3`). Decided 21 Dec: consider a VST3 installer later; it would be built like the other three by `scripts/make_installer.sh` and `scripts/release_signed.sh`.
 - Windows and Linux installers (VST3 builds already exist in CI).
 - CLAP format.
 - More strum options. (The arpeggiator was added 19 Dec.)
