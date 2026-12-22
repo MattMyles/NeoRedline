@@ -191,7 +191,9 @@ struct SharedPattern
 
 enum ScMode { ScOff = 0, ScGate = 1, ScPump = 2, ScTrigger = 3, ScArp = 4 };
 // ArpRandom is one fixed random order; ArpTrueRandom picks every step at random and arpVariation chooses which random pattern
-enum ArpPattern { ArpUp = 0, ArpDown, ArpUpDown, ArpRandom, ArpTrueRandom, ArpNumPatterns };
+// ArpRollUp / ArpRollDown are rolled chords (arpeggiando): every step starts the notes one after another, low to high or high to low,
+// and they all keep sounding until the gate ends. arpRoll says how much of the step the roll takes.
+enum ArpPattern { ArpUp = 0, ArpDown, ArpUpDown, ArpRandom, ArpTrueRandom, ArpRollUp, ArpRollDown, ArpNumPatterns };
 
 // MIX (wet/dry, 0..100): 50 = both full; towards 0 the chords fade out, towards 100 the incoming notes do
 inline double mixDry (int mix) { return std::min (1.0, std::max (0.0, 2.0 * (100 - mix) / 100.0)); }
@@ -253,6 +255,7 @@ struct Settings
     int arpPattern = ArpUp;  // arpeggiator: order of the notes (scMode == ScArp; rate and gate come from scRate / scGate)
     int arpOctaves = 1;      // arpeggiator: 1..3 octaves
     int arpVariation = 1;    // arpeggiator, ArpTrueRandom: 1..99, each number is its own random pattern (the same every loop)
+    int arpRoll = 50;        // arpeggiator, ArpRollUp / ArpRollDown: 5..100, the share of one step the roll takes
     int stoppedCell = 0;     // trigger: slot used while the transport is stopped
 };
 
@@ -275,7 +278,7 @@ inline bool applySlotSidechain (Settings& s, const Cell& c)
     if (! c.hasScOverride() || s.scMode == ScTrigger) return false;
     if (c.scMode == 0) s.scMode = ScOff;
     else if (c.scMode == 1) s.scMode = ScGate;
-    else if (c.scMode >= 5 && c.scMode <= 9) { s.scMode = ScArp; s.arpPattern = c.scMode - 5; }
+    else if (c.scMode >= 5 && c.scMode <= 11) { s.scMode = ScArp; s.arpPattern = c.scMode - 5; }
     if (c.scRate >= 0 && c.scRate < (int) scRates().size()) s.scRate = scRates()[(size_t) c.scRate].second;
     if (c.scGate >= 0) s.scGate = std::min (100, std::max (5, c.scGate)) / 100.0;
     if (c.scArpOct >= 1) s.arpOctaves = std::min (3, c.scArpOct);
@@ -468,7 +471,7 @@ public:
                     if (open)
                     {
                         const auto& c = p.cells[cell];
-                        if (arp) playArp (samplePos, c, se, c.velocity (s), cell, h, idx, out);
+                        if (arp) playArp (samplePos, c, se, c.velocity (s), cell, h, idx, t, rate, gateLen, out);
                         else if (cell != currentCell && c.hasTr (TrStrum))
                             strum (samplePos, t.numSamples, t.sampleRate, c, s, out);
                         else play (samplePos, c, s, c.velocity (s), out);
@@ -532,7 +535,7 @@ public:
         std::vector<int> up;
         for (int o = 0; o < std::max (1, std::min (3, octaves)); ++o)
             for (int n : notes) if (n + 12 * o <= 127) up.push_back (n + 12 * o);
-        if (up.empty() || pattern == ArpUp || pattern == ArpRandom || pattern == ArpTrueRandom) return up;
+        if (up.empty() || pattern == ArpUp || pattern == ArpRandom || pattern == ArpTrueRandom || pattern == ArpRollUp || pattern == ArpRollDown) return up;
         std::vector<int> down (up.rbegin(), up.rend());
         if (pattern == ArpDown) return down;
         const size_t n = up.size();
@@ -565,7 +568,8 @@ private:
     }
 
     // ARP: the note for this step. The cycle is rebuilt only when the slot, chord or arp settings change.
-    void playArp (int sample, const Cell& c, const Settings& s, int velocity, int cell, uint64_t cellHash, long long step, std::vector<NoteEvent>& out)
+    void playArp (int sample, const Cell& c, const Settings& s, int velocity, int cell, uint64_t cellHash, long long step,
+                 const Transport& t, double stepQuarters, double gateQuarters, std::vector<NoteEvent>& out)
     {
         soundingChannel = s.channel;
         if (c.isRest()) return;
@@ -577,6 +581,21 @@ private:
         }
         if (arpNotes.empty()) return;
         const size_t n = arpNotes.size();
+        if (s.arpPattern == ArpRollUp || s.arpPattern == ArpRollDown)
+        {
+            // rolled chord: the notes start one after another over the roll time (never longer than the gate) and all of them are held
+            const double rollQ = std::min (stepQuarters * std::max (5, std::min (100, s.arpRoll)) / 100.0, gateQuarters * 0.9);
+            const double ppqPerSample = (t.bpm / 60.0) / t.sampleRate;
+            const long gap = n > 1 ? (long) std::lround (rollQ / ppqPerSample / (double) n) : 0;
+            for (size_t k = 0; k < n; ++k)
+            {
+                const int note = arpNotes[s.arpPattern == ArpRollDown ? n - 1 - k : k];
+                const long at = sample + (long) k * gap;
+                if (at < t.numSamples) { out.push_back ({ (int) at, true, note, velocity, s.channel }); sounding.push_back (note); }
+                else pendingStrum.push_back ({ at - t.numSamples, note, velocity });
+            }
+            return;
+        }
         size_t i = (size_t) (step < 0 ? 0 : step) % n;
         if (s.arpPattern == ArpRandom)
         {

@@ -65,7 +65,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout Crimson8Processor::createLay
 
     // sidechain
     l.add (std::make_unique<AudioParameterChoice> (ParameterID { "scMode", 2 }, "Sidechain",
-                                                   StringArray { "Off", "Gate", "Pump (CC11)", "Pump (CC7)", "Trigger", "Arp Up", "Arp Down", "Arp Up/Down", "Arp Random", "Arp True Random" }, 0));
+                                                   StringArray { "Off", "Gate", "Pump (CC11)", "Pump (CC7)", "Trigger", "Arp Up", "Arp Down", "Arp Up/Down", "Arp Random", "Arp True Random", "Arp Roll Up", "Arp Roll Down" }, 0));
     StringArray rates;
     for (const auto& r : c8::scRates()) rates.add (r.first);
     l.add (std::make_unique<AudioParameterChoice> (ParameterID { "scRate", 2 }, "Sidechain Rate", rates, 1));
@@ -74,6 +74,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout Crimson8Processor::createLay
     l.add (std::make_unique<AudioParameterInt> (ParameterID { "scRelease", 2 }, "Pump Release %", 5, 100, 60));
     l.add (std::make_unique<AudioParameterInt> (ParameterID { "arpOct", 5 }, "Arp Octaves", 1, 3, 1));
     l.add (std::make_unique<AudioParameterInt> (ParameterID { "arpVar", 10 }, "Arp Variation", 1, 99, 1));
+    l.add (std::make_unique<AudioParameterInt> (ParameterID { "arpRoll", 11 }, "Arp Roll %", 5, 100, 50));
 
     // output: MIX = wet (NEO's chords) / dry (incoming notes), LEVEL = MIDI volume (CC7)
     l.add (std::make_unique<AudioParameterInt> (ParameterID { "mix", 3 }, "Mix (dry/wet)", 0, 100, 50));
@@ -103,13 +104,14 @@ juce::AudioProcessorValueTreeState::ParameterLayout Crimson8Processor::createLay
 
         // sidechain / arp of this layer (used when the settings aren't linked)
         l.add (std::make_unique<AudioParameterChoice> (ParameterID { "scMode" + String (i), 9 }, "Sidechain" + n,
-                                                       StringArray { "Off", "Gate", "Pump (CC11)", "Pump (CC7)", "Trigger", "Arp Up", "Arp Down", "Arp Up/Down", "Arp Random", "Arp True Random" }, 0));
+                                                       StringArray { "Off", "Gate", "Pump (CC11)", "Pump (CC7)", "Trigger", "Arp Up", "Arp Down", "Arp Up/Down", "Arp Random", "Arp True Random", "Arp Roll Up", "Arp Roll Down" }, 0));
         l.add (std::make_unique<AudioParameterChoice> (ParameterID { "scRate" + String (i), 9 }, "Sidechain Rate" + n, rates, 1));
         l.add (std::make_unique<AudioParameterInt> (ParameterID { "scGate" + String (i), 9 }, "Gate Length %" + n, 5, 100, 50));
         l.add (std::make_unique<AudioParameterInt> (ParameterID { "scDepth" + String (i), 9 }, "Pump Depth %" + n, 0, 100, 80));
         l.add (std::make_unique<AudioParameterInt> (ParameterID { "scRelease" + String (i), 9 }, "Pump Release %" + n, 5, 100, 60));
         l.add (std::make_unique<AudioParameterInt> (ParameterID { "arpOct" + String (i), 9 }, "Arp Octaves" + n, 1, 3, 1));
         l.add (std::make_unique<AudioParameterInt> (ParameterID { "arpVar" + String (i), 10 }, "Arp Variation" + n, 1, 99, 1));
+        l.add (std::make_unique<AudioParameterInt> (ParameterID { "arpRoll" + String (i), 11 }, "Arp Roll %" + n, 5, 100, 50));
     }
 
    #if NR_SYNTH
@@ -148,16 +150,17 @@ juce::AudioProcessorValueTreeState::ParameterLayout Crimson8Processor::createLay
 
 const char* const* Crimson8Processor::layerSettingIds()
 {
-    static const char* const ids[kLayerSettings] = { "octave", "velocity", "voicing", "inversion", "scMode", "scRate", "scGate", "scDepth", "scRelease", "arpOct", "arpVar" };
+    static const char* const ids[kLayerSettings] = { "octave", "velocity", "voicing", "inversion", "scMode", "scRate", "scGate", "scDepth", "scRelease", "arpOct", "arpVar", "arpRoll" };
     return ids;
 }
 
-static void fillSidechain (c8::Settings& s, int mode, int rateIndex, float gate, float depth, float release, int arpOctaves, int arpVariation)
+static void fillSidechain (c8::Settings& s, int mode, int rateIndex, float gate, float depth, float release, int arpOctaves, int arpVariation, int arpRoll)
 {
     s.scMode = mode == 1 ? c8::ScGate : (mode == 2 || mode == 3) ? c8::ScPump : mode == 4 ? c8::ScTrigger : mode >= 5 ? c8::ScArp : c8::ScOff;
     s.arpPattern = mode >= 5 ? juce::jlimit (0, (int) c8::ArpNumPatterns - 1, mode - 5) : (int) c8::ArpUp;
     s.arpOctaves = arpOctaves;
     s.arpVariation = juce::jlimit (1, 99, arpVariation);
+    s.arpRoll = juce::jlimit (5, 100, arpRoll);
     s.scCC = mode == 3 ? 7 : 11;
     const auto& rates = c8::scRates();
     s.scRate    = rates[(size_t) juce::jlimit (0, (int) rates.size() - 1, rateIndex)].second;
@@ -178,7 +181,7 @@ c8::Settings Crimson8Processor::layerSettings (const c8::Settings& base, int lay
     s.velocity  = (int) r[1]->load();
     s.voicing   = (int) r[2]->load();
     s.inversion = (int) r[3]->load();
-    fillSidechain (s, (int) r[4]->load(), (int) r[5]->load(), r[6]->load(), r[7]->load(), r[8]->load(), (int) r[9]->load(), (int) r[10]->load());
+    fillSidechain (s, (int) r[4]->load(), (int) r[5]->load(), r[6]->load(), r[7]->load(), r[8]->load(), (int) r[9]->load(), (int) r[10]->load(), (int) r[11]->load());
     return s;
 }
 
@@ -221,7 +224,7 @@ c8::Settings Crimson8Processor::baseSettings() const
     s.voicing   = (int) r[2]->load();
     s.inversion = (int) r[3]->load();
     s.channel   = (int) params.getRawParameterValue ("channel")->load();
-    fillSidechain (s, (int) r[4]->load(), (int) r[5]->load(), r[6]->load(), r[7]->load(), r[8]->load(), (int) r[9]->load(), (int) r[10]->load());
+    fillSidechain (s, (int) r[4]->load(), (int) r[5]->load(), r[6]->load(), r[7]->load(), r[8]->load(), (int) r[9]->load(), (int) r[10]->load(), (int) r[11]->load());
     s.stoppedCell = selectedCell.load();
     return s;
 }
@@ -641,7 +644,7 @@ static void treeToSeq (const juce::ValueTree& seq, c8::Pattern& p)
             p.cells[i].voicing = juce::jlimit (-1, 2, (int) child.getProperty ("voi", -1));
             p.cells[i].inversion = juce::jlimit (-1, 3, (int) child.getProperty ("inv", -1));
             const int scm = (int) child.getProperty ("scm", -1);
-            p.cells[i].scMode = (scm == 0 || scm == 1 || (scm >= 5 && scm <= 9)) ? scm : -1;   // Off, Gate or an arpeggio; the rest belongs to the layer
+            p.cells[i].scMode = (scm == 0 || scm == 1 || (scm >= 5 && scm <= 11)) ? scm : -1;   // Off, Gate or an arpeggio; the rest belongs to the layer
             const int scr = (int) child.getProperty ("scr", -1);
             p.cells[i].scRate = (scr >= 0 && scr < (int) c8::scRates().size()) ? scr : -1;
             const int scg = (int) child.getProperty ("scg", -1);

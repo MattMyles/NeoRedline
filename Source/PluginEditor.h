@@ -67,7 +67,7 @@ private:
     // everything that a layer can have its own copy of when LINK SETTINGS is off
     bool isLayerParam (const juce::String& id) const
     {
-        return isSlotParam (id) || id == "scMode" || id == "scRate" || id == "scGate" || id == "scDepth" || id == "scRelease" || id == "arpOct" || id == "arpVar";
+        return isSlotParam (id) || id == "scMode" || id == "scRate" || id == "scGate" || id == "scDepth" || id == "scRelease" || id == "arpOct" || id == "arpVar" || id == "arpRoll";
     }
     void stepSlot (const juce::String& id, int delta);
     void resetSlotField (const juce::String& id);

@@ -708,7 +708,12 @@ static bool checkLayers (Crimson8Editor& e, Crimson8Processor& proc, const juce:
           juce::MemoryBlock vs; proc.getStateInformation (vs); Crimson8Processor b; b.setStateInformation (vs.getData(), (int) vs.getSize());
           if (b.getPattern().cells[2].scMode != 9) fail ("a slot set to ARP TRUE RANDOM did not survive the state round trip");
           p9.cells[2].scMode = -1; proc.setPattern (p9); }
-        setParam ("scMode", 0.f); setInt ("scMode2", 0.f); setParam ("arpVar", 1.f); setInt ("arpVar2", 1.f);
+        setParam ("scMode", 10.f); setParam ("arpRoll", 80.f);
+        if (proc.currentSettings (0).arpPattern != c8::ArpRollUp || proc.currentSettings (0).arpRoll != 80) fail ("ARP ROLL UP and its ROLL amount must reach the engine");
+        setInt ("scMode2", 11.f); setInt ("arpRoll2", 25.f);
+        { juce::MemoryBlock vs; proc.getStateInformation (vs); Crimson8Processor b; b.setStateInformation (vs.getData(), (int) vs.getSize());
+          if (b.currentSettings (1).arpPattern != c8::ArpRollDown || b.currentSettings (1).arpRoll != 25 || b.currentSettings (0).arpRoll != 80) fail ("the rolled chord settings did not survive the state round trip"); }
+        setParam ("scMode", 0.f); setInt ("scMode2", 0.f); setParam ("arpVar", 1.f); setInt ("arpVar2", 1.f); setParam ("arpRoll", 50.f); setInt ("arpRoll2", 50.f);
         proc.setSettingsLinked (true);
 
         // each layer its own: layer 2 arpeggiates while layer 1 holds
@@ -1112,6 +1117,8 @@ int main (int argc, char** argv)
     save (*e, out + "/redline_arp.png");
     setParam ("scMode", 9.f); setParam ("scRate", 7.f); setParam ("scGate", 60.f); setParam ("arpOct", 2.f); setParam ("arpVar", 12.f);   // Arp True Random, variation 12
     save (*e, out + "/redline_arp_random_variation.png");
+    setParam ("scMode", 10.f); setParam ("arpRoll", 60.f);   // Arp Roll Up, roll 60 %
+    save (*e, out + "/redline_arp_roll.png");
     setParam ("scMode", 1.f); setParam ("scRate", 4.f); setParam ("scGate", 35.f);
     // MIDI export of the demo pattern (gate mode is active at this point)
     std::printf ("midi export %s\n", proc.exportMidi (juce::File (out + "/redline_export.mid")) ? "ok" : "FAILED");

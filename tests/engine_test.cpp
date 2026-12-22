@@ -745,9 +745,9 @@ int main()
 
     // ================= arpeggiator =================
     {
-        auto arpRun = [&] (Pattern p, int pattern, int octaves, double rate, double gate, int block, std::vector<NoteEvent>* all = nullptr, double seconds = 2.0 - 1e-4, int variation = 1)
+        auto arpRun = [&] (Pattern p, int pattern, int octaves, double rate, double gate, int block, std::vector<NoteEvent>* all = nullptr, double seconds = 2.0 - 1e-4, int variation = 1, int roll = 50)
         {
-            Settings s; s.scMode = ScArp; s.scRate = rate; s.scGate = gate; s.arpPattern = pattern; s.arpOctaves = octaves; s.arpVariation = variation;
+            Settings s; s.arpRoll = roll; s.scMode = ScArp; s.scRate = rate; s.scGate = gate; s.arpPattern = pattern; s.arpOctaves = octaves; s.arpVariation = variation;
             auto hits = run (p, s, 120.0, seconds, block, all);
             hits.erase (std::remove_if (hits.begin(), hits.end(), [seconds] (const Hit& h) { return h.ppq >= seconds * 2.0; }), hits.end());   // the last block can run past the end
             return hits;
@@ -784,6 +784,35 @@ int main()
             CHECK (patterns.size() >= 97, "arp true random: the 99 variations are 99 different patterns");
             Cell sl; sl.scMode = 9; Settings lay; lay.scMode = ScOff;
             CHECK (applySlotSidechain (lay, sl) && lay.scMode == ScArp && lay.arpPattern == ArpTrueRandom, "arp true random: a slot can pick it");
+        }
+        // rolled chord (arpeggiando): the notes start one after another and ring together until the gate ends
+        {
+            // a quarter-note step, gate 90 %, the roll takes half the step: 4 notes, 0.125 apart
+            std::vector<NoteEvent> ev;
+            auto rollUp = arpRun (oneBar, ArpRollUp, 1, 1.0, 0.9, 512, &ev, 4.0 - 1e-4, 1, 50);
+            bool timesOk = rollUp.size() == 32; for (size_t i = 0; timesOk && i < 4; ++i) timesOk &= std::abs (rollUp[i].ppq - 0.125 * (double) i) < 0.003;
+            CHECK (timesOk && notesOf (rollUp, 8) == std::vector<int> ({ 60, 64, 67, 71, 60, 64, 67, 71 }), "arp roll up: each step starts the notes low to high, spread over the roll time");
+            CHECK (notesOf (arpRun (oneBar, ArpRollDown, 1, 1.0, 0.9, 512, nullptr, 4.0 - 1e-4, 1, 50), 8) == std::vector<int> ({ 71, 67, 64, 60, 71, 67, 64, 60 }), "arp roll down: high to low");
+            int ringing = 0, most = 0; double firstOff = 99; bool heldTogether = true;
+            for (auto& e : ev)
+            {
+                if (e.cc || e.bend) continue;
+                const double at = e.sample * PPS;
+                if (at > 1.0) break;   // the first step only
+                if (e.on) { ++ringing; most = std::max (most, ringing); }
+                else { --ringing; firstOff = std::min (firstOff, at); }
+            }
+            for (size_t i = 0; i < 4; ++i) heldTogether &= rollUp[i].ppq < 0.5;
+            CHECK (most == 4 && heldTogether && std::abs (firstOff - 0.9) < 0.003, "arp roll: all four notes ring at once, and they end together when the gate closes");
+            // a slower roll spreads the notes further apart; a roll longer than the gate is squeezed into it
+            auto slow = arpRun (oneBar, ArpRollUp, 1, 1.0, 0.9, 512, nullptr, 2.0 - 1e-4, 1, 100);
+            CHECK (slow.size() >= 4 && slow[3].ppq > rollUp[3].ppq + 0.1 && slow[3].ppq < 0.9, "arp roll: a longer ROLL spreads the notes further apart, but never past the gate");
+            // one block or many, the same notes at the same times (rolls cross block boundaries)
+            auto r1 = arpRun (oneBar, ArpRollUp, 2, 0.5, 0.8, 64, nullptr, 2.0 - 1e-4, 1, 80), r2 = arpRun (oneBar, ArpRollUp, 2, 0.5, 0.8, 1000, nullptr, 2.0 - 1e-4, 1, 80);
+            bool blk = r1.size() == r2.size() && ! r1.empty(); for (size_t i = 0; blk && i < r1.size(); ++i) blk &= r1[i].note == r2[i].note && std::abs (r1[i].ppq - r2[i].ppq) < 0.002;
+            CHECK (blk && r1.size() == 8 * 8, "arp roll: identical for every block size, across two octaves");
+            Cell a; a.scMode = 10; Cell b; b.scMode = 11; Settings l1, l2;
+            CHECK (applySlotSidechain (l1, a) && l1.arpPattern == ArpRollUp && applySlotSidechain (l2, b) && l2.arpPattern == ArpRollDown, "arp roll: a slot can pick either direction");
         }
         // gate: each note ends half a step later; every note-on has its note-off
         std::vector<NoteEvent> all; arpRun (oneBar, ArpUp, 1, 0.25, 0.5, 512, &all);

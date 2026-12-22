@@ -7,9 +7,9 @@ using namespace c8ui;
 namespace
 {
 
-const char* kScModeNames[] = { "OFF", "GATE", "PUMP", "PUMP", "TRIGGER", "ARP UP", "ARP DOWN", "ARP UP-DN", "ARP RANDOM", "ARP TRUE RND" };
-const char* kScModeSub[]   = { "切", "ゲート", "CC11", "CC7", "トリガー", "上昇", "下降", "往復", "乱", "乱数" };
-const char* kScMenuNames[] = { "OFF", "GATE", "PUMP  (CC11 EXPRESSION)", "PUMP  (CC7 VOLUME)", "TRIGGER", "ARP  UP", "ARP  DOWN", "ARP  UP THEN DOWN", "ARP  RANDOM", "ARP  TRUE RANDOM" };
+const char* kScModeNames[] = { "OFF", "GATE", "PUMP", "PUMP", "TRIGGER", "ARP UP", "ARP DOWN", "ARP UP-DN", "ARP RANDOM", "ARP TRUE RND", "ARP ROLL UP", "ARP ROLL DOWN" };
+const char* kScModeSub[]   = { "切", "ゲート", "CC11", "CC7", "トリガー", "上昇", "下降", "往復", "乱", "乱数", "分散↑", "分散↓" };
+const char* kScMenuNames[] = { "OFF", "GATE", "PUMP  (CC11 EXPRESSION)", "PUMP  (CC7 VOLUME)", "TRIGGER", "ARP  UP", "ARP  DOWN", "ARP  UP THEN DOWN", "ARP  RANDOM", "ARP  TRUE RANDOM", "ARP  ROLLED CHORD UP", "ARP  ROLLED CHORD DOWN" };
 
 juce::String divLabel (int d) { return d == 1 ? "1" : (d == 2 ? "1/2" : "1/4"); }
 const char* kRootJp[] = { "ハ", "嬰ハ", "ニ", "嬰ニ", "ホ", "ヘ", "嬰ヘ", "ト", "嬰ト", "イ", "嬰イ", "ロ" };
@@ -1029,7 +1029,7 @@ void Crimson8Editor::mouseDown (const juce::MouseEvent& e)
             const auto ctl = sidechainControls();
             if (h.a >= (int) ctl.size()) break;
             const juce::String param = ctl[(size_t) h.a].param;
-            if (param == "arpVar") step (param, h.b);   // the variation belongs to the layer, in either scope
+            if (param == "arpVar" || param == "arpRoll") step (param, h.b);   // these belong to the layer, in either scope
             else if (slotScope && (param == "scRate" || param == "scGate" || param == "arpOct"))
             {
                 if (e.mods.isPopupMenu()) resetSlotSidechain (param == "scRate" ? 1 : param == "scGate" ? 2 : 3);   // right-click: back to the layer's value
@@ -1250,7 +1250,7 @@ juce::String Crimson8Editor::paramFor (const juce::String& id) const
 
 void Crimson8Editor::step (const juce::String& id, int delta)
 {
-    if (id == "scGate" || id == "scDepth" || id == "scRelease" || id == "velocity")
+    if (id == "scGate" || id == "scDepth" || id == "scRelease" || id == "velocity" || id == "arpRoll")
         delta *= 5;   // percentages and velocity move in steps of 5
     auto* prm = dynamic_cast<juce::RangedAudioParameter*> (proc.params.getParameter (paramFor (id)));
     if (prm == nullptr) return;
@@ -1414,7 +1414,7 @@ void Crimson8Editor::focusLost (FocusChangeType)
 // ---------------- sidechain ----------------
 int Crimson8Editor::layerScMode() const
 {
-    return juce::jlimit (0, 9, (int) proc.params.getRawParameterValue (paramFor ("scMode"))->load());
+    return juce::jlimit (0, 11, (int) proc.params.getRawParameterValue (paramFor ("scMode"))->load());
 }
 
 int Crimson8Editor::sidechainMode() const
@@ -1422,7 +1422,7 @@ int Crimson8Editor::sidechainMode() const
     if (slotScope)
     {
         const int own = proc.getPattern().cells[selected].scMode;
-        if (own >= 0) return juce::jlimit (0, 9, own);
+        if (own >= 0) return juce::jlimit (0, 11, own);
     }
     return layerScMode();
 }
@@ -1481,10 +1481,12 @@ void Crimson8Editor::showSlotSidechainMenu()
     const int own = proc.getPattern().cells[selected].scMode;
     m.addSectionHeader ("THIS SLOT");
     m.addItem (juce::PopupMenu::Item ("FOLLOW THE LAYER   -   use the layer's sidechain / arp").setID (100).setTicked (own < 0));
-    const int allowed[] = { 0, 1, 5, 6, 7, 8, 9 };
+    const int allowed[] = { 0, 1, 5, 6, 7, 8, 9, 10, 11 };
     const char* desc[] = { "hold the chord", "chop the chord into stabs", "", "", "", "play the notes one by one, climbing",
                            "play the notes one by one, descending", "climb, then come back down", "pick the notes in a fixed random order",
-                           "random notes; < > picks a different random pattern" };
+                           "random notes; < > picks a different random pattern",
+                           "rolled chord: the notes start one after another, low to high, and ring together",
+                           "rolled chord: the notes start one after another, high to low, and ring together" };
     for (int i : allowed)
     {
         if (i == 5) { m.addSeparator(); m.addSectionHeader ("ARPEGGIATOR"); }
@@ -1516,6 +1518,8 @@ std::vector<Crimson8Editor::ScControl> Crimson8Editor::sidechainControls() const
         case 7:
         case 8:  return { { "scRate", "RATE", "速さ" }, { "scGate", "GATE", "長さ" }, { "arpOct", "OCTAVES", "音域" } };
         case 9:  return { { "scRate", "RATE", "速さ" }, { "scGate", "GATE", "長さ" }, { "arpOct", "OCTAVES", "音域" }, { "arpVar", "VARIATION", "変化" } };
+        case 10:
+        case 11: return { { "scRate", "RATE", "速さ" }, { "scGate", "GATE", "長さ" }, { "arpOct", "OCTAVES", "音域" }, { "arpRoll", "ROLL", "流れ" } };
         default: return {};
     }
 }
@@ -1544,13 +1548,15 @@ void Crimson8Editor::showSidechainMenu()
                            "notes on this track fire the chord",
                            "play the chord's notes one by one, climbing", "play the chord's notes one by one, descending",
                            "climb, then come back down", "pick the notes in a fixed random order",
-                           "random notes; < > picks a different random pattern" };
+                           "random notes; < > picks a different random pattern",
+                           "rolled chord: the notes start one after another, low to high, and ring together",
+                           "rolled chord: the notes start one after another, high to low, and ring together" };
     m.addSectionHeader ("SIDECHAIN");
     for (int i = 0; i < 5; ++i)
         m.addItem (juce::PopupMenu::Item (juce::String (kScMenuNames[i]) + "   -   " + desc[i]).setID (i + 1).setTicked (i == cur));
     m.addSeparator();
     m.addSectionHeader ("ARPEGGIATOR");
-    for (int i = 5; i < 10; ++i)
+    for (int i = 5; i < 12; ++i)
         m.addItem (juce::PopupMenu::Item (juce::String (kScMenuNames[i]) + "   -   " + desc[i]).setID (i + 1).setTicked (i == cur));
     juce::Component::SafePointer<Crimson8Editor> safe (this);
     m.showMenuAsync (menuOptionsFor (*this, juce::PopupMenu::Options().withTargetComponent (this)
@@ -1661,13 +1667,14 @@ void Crimson8Editor::drawSidechain (juce::Graphics& g)
 
         juce::String val = scValueText (ctl[i].param);
         const bool isVar = juce::String (ctl[i].param) == "arpVar";
+        const bool layerOnly = isVar || juce::String (ctl[i].param) == "arpRoll";   // not overridable per slot
         if (juce::String (ctl[i].param) != "scRate" && juce::String (ctl[i].param) != "arpOct" && ! isVar) val << "%";
         g.setColour (kBg);
         g.fillRect (c.value.toFloat());
         g.setColour (kRedDim);
         g.drawRect (c.value.toFloat(), 1.f);
-        const bool own = slotScope && ! isVar && slotScOverridden (juce::String (ctl[i].param) == "scRate" ? 1 : juce::String (ctl[i].param) == "scGate" ? 2 : 3);
-        if (slotScope && ! isVar)
+        const bool own = slotScope && ! layerOnly && slotScOverridden (juce::String (ctl[i].param) == "scRate" ? 1 : juce::String (ctl[i].param) == "scGate" ? 2 : 3);
+        if (slotScope && ! layerOnly)
         {
             auto tagR = c.value.toFloat().withWidth (26.f).withHeight (9.f).translated (2.f, 2.f);
             g.setColour (own ? kRedHot : kRedDim);
