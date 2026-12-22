@@ -49,6 +49,7 @@
 
 ## Known issues and gotchas
 
+- **Standalone tempo and in-app update (22 Dec): checked in code and tests, not by hand.** The tempo reaches the engine, is limited to 20 to 300, is saved, and is not carried by `.nrseq` files (headless checks). The updater was run against the real v1.2.0 release: it found it, downloaded the 9.5 MB installer, matched GitHub's checksum and Apple's signature (Team 69XC9VDMF2), refused an unsigned file, and reported up to date, development build and unreachable correctly (`NR_TEST_UPDATE=1 C8SnapshotSynth`). Not tried: clicking it in the app, the menu, the installer opening and the app closing, or an update to a release that is actually newer. The update replaces the app only, not the Audio Units.
 - **Arp at the loop point (found 22 Dec, not fixed).** With some block sizes (97 samples in the test), every arp mode plays one extra note-on/note-off pair one sample apart at the moment the pattern loops back to its start (a 1-bar Arp Up over 2 s of playback at block 512 gives 32 notes, at block 97 gives 33). It comes from the engine's slot-boundary handling, not from ARP TRUE RANDOM. Not yet heard in a DAW; fix it and add a test with odd block sizes across a loop.
 - **LEVEL is MIDI-only.** NEO only outputs MIDI, so LEVEL can't change audio volume directly. It works through the VIA switch:
   - VEL (default) scales note velocity. Some sounds also get darker, and patches with velocity turned off (organs, some pads) don't respond.

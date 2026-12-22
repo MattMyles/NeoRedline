@@ -2965,7 +2965,7 @@ void Crimson8Editor::showUpdateMenu()
     m.setLookAndFeel (menuLook.get());
     m.addSectionHeader ("VERSION " + i.version.toUpperCase() + " IS OUT  (THIS IS " + proc.updater->currentVersion().toUpperCase() + ")");
     if (i.assetUrl.isNotEmpty())
-        m.addItem (1, "UPDATE NOW   -   downloads the installer, opens it, and closes this app so it can be replaced");
+        m.addItem (1, "UPDATE NOW   -   downloads the app installer, opens it, and closes this app so it can be replaced");
     else
         m.addItem (1, "OPEN THE DOWNLOAD PAGE   -   this release has no Mac app installer");
     m.addItem (2, "WHAT'S NEW   -   open the release notes in your browser");
