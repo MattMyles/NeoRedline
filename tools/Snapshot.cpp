@@ -705,11 +705,11 @@ static bool checkLayers (Crimson8Editor& e, Crimson8Processor& proc, const juce:
             fail ("switching the sidechain Off and back on must keep RATE, GATE, OCTAVES, DEPTH and RELEASE");
         setParam ("scMode", 0.f);
 
-        // ARP TRUE RANDOM: the variation number reaches the engine, belongs to its layer and survives the state round trip
+        // ARP RANDOM: the variation number reaches the engine, belongs to its layer and survives the state round trip
         proc.setSettingsLinked (true);
         setParam ("scMode", 9.f); setParam ("arpVar", 37.f);
-        if (proc.currentSettings().scMode != c8::ScArp || proc.currentSettings().arpPattern != c8::ArpTrueRandom || proc.currentSettings().arpVariation != 37)
-            fail ("ARP TRUE RANDOM and its variation number must reach the engine");
+        if (proc.currentSettings().scMode != c8::ScArp || proc.currentSettings().arpPattern != c8::ArpRandom || proc.currentSettings().arpVariation != 37)
+            fail ("ARP RANDOM and its variation number must reach the engine");
         setParam ("scMode", 5.f);
         if (raw ("arpVar") != 37.f) fail ("switching the arp mode must keep the variation number");
         setParam ("scMode", 9.f);
@@ -717,11 +717,11 @@ static bool checkLayers (Crimson8Editor& e, Crimson8Processor& proc, const juce:
         setInt ("scMode2", 9.f); setInt ("arpVar2", 5.f);
         if (proc.currentSettings (1).arpVariation != 5 || proc.currentSettings (0).arpVariation != 37) fail ("each unlinked layer should have its own variation number");
         { juce::MemoryBlock vs; proc.getStateInformation (vs); Crimson8Processor b; b.setStateInformation (vs.getData(), (int) vs.getSize());
-          if (b.currentSettings (1).arpVariation != 5 || b.currentSettings (1).arpPattern != c8::ArpTrueRandom || b.currentSettings (0).arpVariation != 37)
+          if (b.currentSettings (1).arpVariation != 5 || b.currentSettings (1).arpPattern != c8::ArpRandom || b.currentSettings (0).arpVariation != 37)
               fail ("the variation numbers did not survive the state round trip"); }
         { auto p9 = proc.getPattern(); p9.cells[2].scMode = 9; proc.setPattern (p9);
           juce::MemoryBlock vs; proc.getStateInformation (vs); Crimson8Processor b; b.setStateInformation (vs.getData(), (int) vs.getSize());
-          if (b.getPattern().cells[2].scMode != 9) fail ("a slot set to ARP TRUE RANDOM did not survive the state round trip");
+          if (b.getPattern().cells[2].scMode != 9) fail ("a slot set to ARP RANDOM did not survive the state round trip");
           p9.cells[2].scMode = -1; proc.setPattern (p9); }
         setParam ("scMode", 10.f); setParam ("arpRoll", 80.f);
         if (proc.currentSettings (0).arpPattern != c8::ArpRollUp || proc.currentSettings (0).arpRoll != 80) fail ("ARP ROLL UP and its ROLL amount must reach the engine");
@@ -1209,7 +1209,7 @@ int main (int argc, char** argv)
     e->setFileMode (false);
     setParam ("scMode", 7.f); setParam ("scRate", 7.f); setParam ("scGate", 60.f); setParam ("arpOct", 2.f);   // Arp Up/Down, 1/16, 60 %, 2 octaves
     save (*e, out + "/redline_arp.png");
-    setParam ("scMode", 9.f); setParam ("scRate", 7.f); setParam ("scGate", 60.f); setParam ("arpOct", 2.f); setParam ("arpVar", 12.f);   // Arp True Random, variation 12
+    setParam ("scMode", 9.f); setParam ("scRate", 7.f); setParam ("scGate", 60.f); setParam ("arpOct", 2.f); setParam ("arpVar", 12.f);   // Arp Random, variation 12
     save (*e, out + "/redline_arp_random_variation.png");
     setParam ("scMode", 10.f); setParam ("arpRoll", 60.f);   // Arp Roll Up, roll 60 %
     save (*e, out + "/redline_arp_roll.png");

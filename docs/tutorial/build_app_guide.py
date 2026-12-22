@@ -333,7 +333,7 @@ pages.append(page(11, "ARPEGGIO AND GLIDE", "アルペジオ · 滑", f"""
     <h3>ARPEGGIATOR</h3>
     <p>An arpeggio plays a chord's notes <b>one at a time</b>. It's in the dropdown under the chord grid, titled <b>SIDECHAIN + ARP</b>.</p>
     <ol>
-      <li>Open the <b>MODE</b> dropdown and choose <b>ARP UP</b>, <b>DOWN</b>, <b>UP-DN</b>, <b>RANDOM</b> <b>TRUE RANDOM</b>, <b>ROLL UP</b> or <b>ROLL DOWN</b> (a rolled chord: the notes start one after another and ring together; ROLL sets how long the roll takes). With TRUE RANDOM, the <b>VARIATION</b> arrows (&lt; and &gt;) pick another random pattern; each number is one pattern.</li>
+      <li>Open the <b>MODE</b> dropdown and choose <b>ARP UP</b>, <b>DOWN</b>, <b>UP-DN</b>, <b>RANDOM</b>, <b>ROLL UP</b> or <b>ROLL DOWN</b> (a rolled chord: the notes start one after another and ring together; ROLL sets how long the roll takes). With RANDOM, the <b>VARIATION</b> arrows (&lt; and &gt;) pick another random pattern; each number is one pattern.</li>
       <li><b>RATE</b>: the length of each step, from 1/4. down to 1/32.</li>
       <li><b>GATE</b>: how much of each step the note sounds. <b>OCTAVES</b> (1 to 3): how far the pattern climbs.</li>
     </ol>

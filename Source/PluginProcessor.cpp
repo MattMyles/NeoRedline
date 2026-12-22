@@ -68,7 +68,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout Crimson8Processor::createLay
 
     // sidechain
     l.add (std::make_unique<AudioParameterChoice> (ParameterID { "scMode", 2 }, "Sidechain",
-                                                   StringArray { "Off", "Gate", "Pump (CC11)", "Pump (CC7)", "Trigger", "Arp Up", "Arp Down", "Arp Up/Down", "Arp Random", "Arp True Random", "Arp Roll Up", "Arp Roll Down" }, 0));
+                                                   StringArray { "Off", "Gate", "Pump (CC11)", "Pump (CC7)", "Trigger", "Arp Up", "Arp Down", "Arp Up/Down", "Arp Random (before 1.3)", "Arp Random", "Arp Roll Up", "Arp Roll Down" }, 0));
     StringArray rates;
     for (const auto& r : c8::scRates()) rates.add (r.first);
     l.add (std::make_unique<AudioParameterChoice> (ParameterID { "scRate", 2 }, "Sidechain Rate", rates, 1));
@@ -107,7 +107,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout Crimson8Processor::createLay
 
         // sidechain / arp of this layer (used when the settings aren't linked)
         l.add (std::make_unique<AudioParameterChoice> (ParameterID { "scMode" + String (i), 9 }, "Sidechain" + n,
-                                                       StringArray { "Off", "Gate", "Pump (CC11)", "Pump (CC7)", "Trigger", "Arp Up", "Arp Down", "Arp Up/Down", "Arp Random", "Arp True Random", "Arp Roll Up", "Arp Roll Down" }, 0));
+                                                       StringArray { "Off", "Gate", "Pump (CC11)", "Pump (CC7)", "Trigger", "Arp Up", "Arp Down", "Arp Up/Down", "Arp Random (before 1.3)", "Arp Random", "Arp Roll Up", "Arp Roll Down" }, 0));
         l.add (std::make_unique<AudioParameterChoice> (ParameterID { "scRate" + String (i), 9 }, "Sidechain Rate" + n, rates, 1));
         l.add (std::make_unique<AudioParameterInt> (ParameterID { "scGate" + String (i), 9 }, "Gate Length %" + n, 5, 100, 50));
         l.add (std::make_unique<AudioParameterInt> (ParameterID { "scDepth" + String (i), 9 }, "Pump Depth %" + n, 0, 100, 80));

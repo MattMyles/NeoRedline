@@ -7,9 +7,9 @@ using namespace c8ui;
 namespace
 {
 
-const char* kScModeNames[] = { "OFF", "GATE", "PUMP", "PUMP", "TRIGGER", "ARP UP", "ARP DOWN", "ARP UP-DN", "ARP RANDOM", "ARP TRUE RND", "ARP ROLL UP", "ARP ROLL DOWN" };
-const char* kScModeSub[]   = { "切", "ゲート", "CC11", "CC7", "トリガー", "上昇", "下降", "往復", "乱", "乱数", "分散↑", "分散↓" };
-const char* kScMenuNames[] = { "OFF", "GATE", "PUMP  (CC11 EXPRESSION)", "PUMP  (CC7 VOLUME)", "TRIGGER", "ARP  UP", "ARP  DOWN", "ARP  UP THEN DOWN", "ARP  RANDOM", "ARP  TRUE RANDOM", "ARP  ROLLED CHORD UP", "ARP  ROLLED CHORD DOWN" };
+const char* kScModeNames[] = { "OFF", "GATE", "PUMP", "PUMP", "TRIGGER", "ARP UP", "ARP DOWN", "ARP UP-DN", "ARP RANDOM", "ARP RANDOM", "ARP ROLL UP", "ARP ROLL DOWN" };
+const char* kScModeSub[]   = { "切", "ゲート", "CC11", "CC7", "トリガー", "上昇", "下降", "往復", "乱", "乱", "分散↑", "分散↓" };
+const char* kScMenuNames[] = { "OFF", "GATE", "PUMP  (CC11 EXPRESSION)", "PUMP  (CC7 VOLUME)", "TRIGGER", "ARP  UP", "ARP  DOWN", "ARP  UP THEN DOWN", "ARP  RANDOM", "ARP  RANDOM", "ARP  ROLLED CHORD UP", "ARP  ROLLED CHORD DOWN" };
 
 juce::String divLabel (int d) { return d == 1 ? "1" : (d == 2 ? "1/2" : "1/4"); }
 const char* kRootJp[] = { "ハ", "嬰ハ", "ニ", "嬰ニ", "ホ", "ヘ", "嬰ヘ", "ト", "嬰ト", "イ", "嬰イ", "ロ" };
@@ -1520,16 +1520,16 @@ void Crimson8Editor::showSlotSidechainMenu()
     const int own = proc.getPattern().cells[selected].scMode;
     m.addSectionHeader ("THIS SLOT");
     m.addItem (juce::PopupMenu::Item ("FOLLOW THE LAYER   -   use the layer's sidechain / arp").setID (100).setTicked (own < 0));
-    const int allowed[] = { 0, 1, 5, 6, 7, 8, 9, 10, 11 };
+    const int allowed[] = { 0, 1, 5, 6, 7, 9, 10, 11 };
     const char* desc[] = { "hold the chord", "chop the chord into stabs", "", "", "", "play the notes one by one, climbing",
                            "play the notes one by one, descending", "climb, then come back down", "pick the notes in a fixed random order",
-                           "random notes; < > picks a different random pattern",
+                           "random notes; < > picks one of 99 random patterns",
                            "rolled chord: the notes start one after another, low to high, and ring together",
                            "rolled chord: the notes start one after another, high to low, and ring together" };
     for (int i : allowed)
     {
         if (i == 5) { m.addSeparator(); m.addSectionHeader ("ARPEGGIATOR"); }
-        m.addItem (juce::PopupMenu::Item (juce::String (kScMenuNames[i]) + "   -   " + desc[i]).setID (i + 1).setTicked (own == i));
+        m.addItem (juce::PopupMenu::Item (juce::String (kScMenuNames[i]) + "   -   " + desc[i]).setID (i + 1).setTicked (own == i || (i == 9 && own == 8)));
     }
     juce::Component::SafePointer<Crimson8Editor> safe (this);
     m.showMenuAsync (menuOptionsFor (*this, juce::PopupMenu::Options().withTargetComponent (this)
@@ -1554,8 +1554,8 @@ std::vector<Crimson8Editor::ScControl> Crimson8Editor::sidechainControls() const
         case 3:  return slotScope ? std::vector<ScControl>{} : std::vector<ScControl> { { "scRate", "RATE", "速さ" }, { "scDepth", "DEPTH", "深さ" }, { "scRelease", "RELEASE", "戻り" } };
         case 5:
         case 6:
-        case 7:
-        case 8:  return { { "scRate", "RATE", "速さ" }, { "scGate", "GATE", "長さ" }, { "arpOct", "OCTAVES", "音域" } };
+        case 7:  return { { "scRate", "RATE", "速さ" }, { "scGate", "GATE", "長さ" }, { "arpOct", "OCTAVES", "音域" } };
+        case 8:   // a project from before 1.3 that chose the old ARP RANDOM: it plays as the new one
         case 9:  return { { "scRate", "RATE", "速さ" }, { "scGate", "GATE", "長さ" }, { "arpOct", "OCTAVES", "音域" }, { "arpVar", "VARIATION", "変化" } };
         case 10:
         case 11: return { { "scRate", "RATE", "速さ" }, { "scGate", "GATE", "長さ" }, { "arpOct", "OCTAVES", "音域" }, { "arpRoll", "ROLL", "流れ" } };
@@ -1587,7 +1587,7 @@ void Crimson8Editor::showSidechainMenu()
                            "notes on this track fire the chord",
                            "play the chord's notes one by one, climbing", "play the chord's notes one by one, descending",
                            "climb, then come back down", "pick the notes in a fixed random order",
-                           "random notes; < > picks a different random pattern",
+                           "random notes; < > picks one of 99 random patterns",
                            "rolled chord: the notes start one after another, low to high, and ring together",
                            "rolled chord: the notes start one after another, high to low, and ring together" };
     m.addSectionHeader ("SIDECHAIN");
@@ -1596,7 +1596,8 @@ void Crimson8Editor::showSidechainMenu()
     m.addSeparator();
     m.addSectionHeader ("ARPEGGIATOR");
     for (int i = 5; i < 12; ++i)
-        m.addItem (juce::PopupMenu::Item (juce::String (kScMenuNames[i]) + "   -   " + desc[i]).setID (i + 1).setTicked (i == cur));
+        if (i != 8)   // the old ARP RANDOM is gone from the list; ARP RANDOM (index 9) is the one
+            m.addItem (juce::PopupMenu::Item (juce::String (kScMenuNames[i]) + "   -   " + desc[i]).setID (i + 1).setTicked (i == cur || (i == 9 && cur == 8)));
     juce::Component::SafePointer<Crimson8Editor> safe (this);
     m.showMenuAsync (menuOptionsFor (*this, juce::PopupMenu::Options().withTargetComponent (this)
                                                .withTargetScreenArea (localAreaToGlobal (scMenuR))

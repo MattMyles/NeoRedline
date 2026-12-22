@@ -4,20 +4,18 @@ All notable changes to NEO // REDLINE. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
-### Changed
-- **EXPORT .MP3 now ends exactly at the last bar.** Before, the file kept running until the sound had faded to about -80 dB, which for a long-release sound could add several seconds of near-silence after the last bar (a 4-bar sequence with 2 passes came out 7 seconds longer than the 8 bars). Now a 4-bar sequence with 2 passes is exactly 8 bars, with a tiny fade at the very end so it doesn't click. The EXPORT .MP3 menu has a choice, **THE END OF THE FILE**: *ENDS AT THE LAST BAR* (the default) or *LET THE SOUND RING OUT*, which now stops at about -60 dB instead of -80 dB. The choice is remembered.
-
 ## [1.3.0] - 2026-12-22
 
-Three new arpeggiator modes, a tempo control and an update link in the standalone app, NEO // REDLINE's VST3 changed so Ableton Live and Cubase can open it, and two timing fixes. The Mac installers are signed and notarized, as in 1.2.0. None of it has been tried inside a DAW.
+A random arp with 99 variations and rolled-chord arps, a tempo control and an update link in the standalone app, NEO // REDLINE's VST3 changed so Ableton Live and Cubase can open it, an MP3 export that ends at the last bar, and two timing fixes. The Mac installers are signed and notarized, as in 1.2.0. None of it has been tried inside a DAW.
 
 ### Added
-- **ARP TRUE RANDOM**, a new arpeggiator mode in both plugins and the standalone app. Every step picks a random note; the **VARIATION** control (< and > arrows, 1 to 99) chooses which random pattern plays. One number is always the same pattern, so a groove you like comes back on every loop and in the MIDI you drop or export. Each layer has its own variation number. The old ARP RANDOM is unchanged.
+- **ARP RANDOM now has a VARIATION control.** Every step picks a random note, and the `<` and `>` arrows (1 to 99) choose which random pattern plays. One number is always the same pattern, so a groove you like comes back on every loop and in the MIDI you drop or export. Each layer has its own variation number. There is only one random arp now: the old fixed-order ARP RANDOM is gone from the menus, and a project that used it plays the new one (still a fixed random pattern, not the same notes as before).
 - **ARP ROLL UP and ARP ROLL DOWN**, rolled chords (arpeggiando), in both plugins and the standalone app. On every step the notes start one after another, low to high or high to low, and all of them keep ringing until the gate ends. The **ROLL** control sets how much of the step the roll takes (never longer than the gate). Each layer has its own ROLL.
 - **Tempo in the standalone app.** The BPM in the status box can be changed: click `<` or `>` under it (Shift for 10), turn the mouse wheel over it, or double-click and type (20 to 300). The app remembers it and EXPORT .MP3 uses it. The plugins are not affected: a DAW's tempo always wins.
 - **Update from inside the standalone app.** A **CHECK FOR UPDATES** link at the bottom right (and a quiet check at start-up that turns it red when a newer release is out). UPDATE NOW downloads the signed installer, checks GitHub's checksum and that Apple's signature on it is ours, opens it, and closes the app. It updates the app only, not the plugins.
 
 ### Changed
+- **EXPORT .MP3 now ends exactly at the last bar.** Before, the file kept running until the sound had faded to about -80 dB, which for a long-release sound could add several seconds of near-silence after the last bar (a 4-bar sequence with 2 passes came out 7 seconds longer than the 8 bars). Now a 4-bar sequence with 2 passes is exactly 8 bars, with a tiny fade at the very end so it doesn't click. The EXPORT .MP3 menu has a choice, **THE END OF THE FILE**: *ENDS AT THE LAST BAR* (the default) or *LET THE SOUND RING OUT*, which now stops at about -60 dB instead of -80 dB. The choice is remembered.
 - NEO // REDLINE as a **VST3** is now registered as an instrument with a silent stereo output (it still sends MIDI out). Ableton Live refused it before ("This VST3 plug-in could not be opened"), because the VST3 format has no MIDI-effect type and Live and Cubase only take MIDI from an instrument. The Audio Unit for Logic Pro is unchanged. Not yet tried inside Live.
 
 ### Fixed

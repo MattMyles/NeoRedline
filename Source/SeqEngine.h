@@ -190,10 +190,9 @@ struct SharedPattern
 };
 
 enum ScMode { ScOff = 0, ScGate = 1, ScPump = 2, ScTrigger = 3, ScArp = 4 };
-// ArpRandom is one fixed random order; ArpTrueRandom picks every step at random and arpVariation chooses which random pattern
-// ArpRollUp / ArpRollDown are rolled chords (arpeggiando): every step starts the notes one after another, low to high or high to low,
-// and they all keep sounding until the gate ends. arpRoll says how much of the step the roll takes.
-enum ArpPattern { ArpUp = 0, ArpDown, ArpUpDown, ArpRandom, ArpTrueRandom, ArpRollUp, ArpRollDown, ArpNumPatterns };
+// ArpRandom picks every step at random, and arpVariation chooses which of 99 random patterns plays (the same pattern every loop).
+// ArpRandomOld is what projects saved before 1.3 chose; it plays as ArpRandom, so the list positions (the menu index minus 5) never move.
+enum ArpPattern { ArpUp = 0, ArpDown, ArpUpDown, ArpRandomOld, ArpRandom, ArpRollUp, ArpRollDown, ArpNumPatterns };
 
 // MIX (wet/dry, 0..100): 50 = both full; towards 0 the chords fade out, towards 100 the incoming notes do
 inline double mixDry (int mix) { return std::min (1.0, std::max (0.0, 2.0 * (100 - mix) / 100.0)); }
@@ -254,7 +253,7 @@ struct Settings
     int scCC = 11;           // pump: controller number (11 expression, 7 volume)
     int arpPattern = ArpUp;  // arpeggiator: order of the notes (scMode == ScArp; rate and gate come from scRate / scGate)
     int arpOctaves = 1;      // arpeggiator: 1..3 octaves
-    int arpVariation = 1;    // arpeggiator, ArpTrueRandom: 1..99, each number is its own random pattern (the same every loop)
+    int arpVariation = 1;    // arpeggiator, ArpRandom: 1..99, each number is its own random pattern (the same every loop)
     int arpRoll = 50;        // arpeggiator, ArpRollUp / ArpRollDown: 5..100, the share of one step the roll takes
     int stoppedCell = 0;     // trigger: slot used while the transport is stopped
 };
@@ -538,7 +537,7 @@ public:
         std::vector<int> up;
         for (int o = 0; o < std::max (1, std::min (3, octaves)); ++o)
             for (int n : notes) if (n + 12 * o <= 127) up.push_back (n + 12 * o);
-        if (up.empty() || pattern == ArpUp || pattern == ArpRandom || pattern == ArpTrueRandom || pattern == ArpRollUp || pattern == ArpRollDown) return up;
+        if (up.empty() || pattern == ArpUp || pattern == ArpRandomOld || pattern == ArpRandom || pattern == ArpRollUp || pattern == ArpRollDown) return up;
         std::vector<int> down (up.rbegin(), up.rend());
         if (pattern == ArpDown) return down;
         const size_t n = up.size();
@@ -600,13 +599,7 @@ private:
             return;
         }
         size_t i = (size_t) (step < 0 ? 0 : step) % n;
-        if (s.arpPattern == ArpRandom)
-        {
-            uint64_t x = ((uint64_t) step + 1) * 0x9E3779B97F4A7C15ull ^ ((uint64_t) cell + 1) * 0xC2B2AE3D27D4EB4Full;
-            x ^= x >> 31; x *= 0xD6E8FEB86659FD93ull; x ^= x >> 29;
-            i = (size_t) (x % n);
-        }
-        else if (s.arpPattern == ArpTrueRandom)
+        if (s.arpPattern == ArpRandom || s.arpPattern == ArpRandomOld)
         {
             // an independent pick for every step; the variation number picks the whole pattern (splitmix64 over variation, slot and step)
             uint64_t x = ((uint64_t) std::max (1, s.arpVariation) << 40) ^ ((uint64_t) (cell + 1) << 20) ^ (uint64_t) (step < 0 ? 0 : step);

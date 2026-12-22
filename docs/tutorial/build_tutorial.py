@@ -345,8 +345,7 @@ pages.append(page(11, "ARPEGGIATOR", "アルペジオ", f"""
       <tr><td>ARP UP</td><td>Lowest to highest, then again.</td></tr>
       <tr><td>ARP DOWN</td><td>Highest to lowest.</td></tr>
       <tr><td>ARP UP-DN</td><td>Up, then back down, without repeating the top or bottom note.</td></tr>
-      <tr><td>ARP RANDOM</td><td>A fixed random order: the same on every pass, and in the MIDI you drop on the timeline.</td></tr>
-      <tr><td>ARP TRUE RANDOM</td><td>Every step picks a random note. The <b>VARIATION</b> control (&lt; and &gt;) chooses which of 99 random patterns plays. One number always gives the same pattern, so a groove you like comes back every loop, in the MIDI you drop on the timeline and in the exported file. Click &lt; or &gt; until you like it.</td></tr>
+      <tr><td>ARP RANDOM</td><td>Every step picks a random note. The <b>VARIATION</b> control (&lt; and &gt;) chooses which of 99 random patterns plays. One number always gives the same pattern, so a groove you like comes back every loop, in the MIDI you drop on the timeline and in the exported file. Click &lt; or &gt; until you like it.</td></tr>
       <tr><td>ARP ROLL UP / DOWN</td><td>A rolled chord (arpeggiando). On every step the notes start one after another, low to high or high to low, and all of them keep ringing until the gate ends. <b>ROLL</b> sets how much of the step the roll takes: small is a quick strum, large is a slow harp-like sweep. <b>OCTAVES</b> makes the roll reach across more octaves.</td></tr>
     </table>
   </div>

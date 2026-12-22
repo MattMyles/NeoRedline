@@ -762,29 +762,35 @@ int main()
         CHECK (notesOf (arpRun (oneBar, ArpDown, 1, 0.25, 0.5, 512), 6) == std::vector<int> ({ 71, 67, 64, 60, 71, 67 }), "arp down");
         CHECK (notesOf (arpRun (oneBar, ArpUpDown, 1, 0.25, 0.5, 512), 9) == std::vector<int> ({ 60, 64, 67, 71, 67, 64, 60, 64, 67 }), "arp up/down: the ends aren't repeated");
         CHECK (notesOf (arpRun (oneBar, ArpUp, 2, 0.25, 0.5, 512), 9) == std::vector<int> ({ 60, 64, 67, 71, 72, 76, 79, 83, 60 }), "arp: two octaves climb into the next octave");
-        auto r1 = arpRun (oneBar, ArpRandom, 1, 0.25, 0.5, 512), r2 = arpRun (oneBar, ArpRandom, 1, 0.25, 0.5, 97);
-        std::set<int> distinct, chord { 60, 64, 67, 71 }; bool inChord = true;
-        for (auto& h : r1) { distinct.insert (h.note); inChord &= chord.count (h.note) > 0; }
-        bool same = r1.size() == r2.size(); for (size_t i = 0; same && i < r1.size(); ++i) same &= r1[i].note == r2[i].note;
-        CHECK (inChord && distinct.size() >= 3 && same, "arp random: only chord notes, varied, and the same every time");
-        // true random: a different random pattern for every variation number, the same for the same number
+        const std::set<int> chord { 60, 64, 67, 71 };
+        // random: an independent pick per step; the variation number chooses the pattern. A project from before 1.3 (ArpRandomOld) plays the same.
         {
-            auto t1 = arpRun (oneBar, ArpTrueRandom, 1, 0.25, 0.5, 512, nullptr, 4.0 - 1e-4, 1);
-            auto t1b = arpRun (oneBar, ArpTrueRandom, 1, 0.25, 0.5, 97, nullptr, 2.0 - 1e-4, 1);   // the first pass only
-            auto t2 = arpRun (oneBar, ArpTrueRandom, 1, 0.25, 0.5, 512, nullptr, 4.0 - 1e-4, 2);
+            auto r1 = arpRun (oneBar, ArpRandom, 1, 0.25, 0.5, 512), r2 = arpRun (oneBar, ArpRandom, 1, 0.25, 0.5, 97), old = arpRun (oneBar, ArpRandomOld, 1, 0.25, 0.5, 512);
+            std::set<int> distinct; bool inChord = true;
+            for (auto& h : r1) { distinct.insert (h.note); inChord &= chord.count (h.note) > 0; }
+            bool same = r1.size() == r2.size(); for (size_t i = 0; same && i < r1.size(); ++i) same &= r1[i].note == r2[i].note;
+            bool legacy = r1.size() == old.size(); for (size_t i = 0; legacy && i < r1.size(); ++i) legacy &= r1[i].note == old[i].note;
+            CHECK (inChord && distinct.size() >= 3 && same, "arp random: only chord notes, varied, and the same every time");
+            CHECK (legacy, "arp random: a project saved with the old ARP RANDOM plays as the new one");
+        }
+        // random: a different random pattern for every variation number, the same for the same number
+        {
+            auto t1 = arpRun (oneBar, ArpRandom, 1, 0.25, 0.5, 512, nullptr, 4.0 - 1e-4, 1);
+            auto t1b = arpRun (oneBar, ArpRandom, 1, 0.25, 0.5, 97, nullptr, 2.0 - 1e-4, 1);   // the first pass only
+            auto t2 = arpRun (oneBar, ArpRandom, 1, 0.25, 0.5, 512, nullptr, 4.0 - 1e-4, 2);
             std::set<int> seen; bool inC = true;
             for (auto& h : t1) { seen.insert (h.note); inC &= chord.count (h.note) > 0; }
             bool sameVar = t1b.size() == 16 && t1.size() == 32; for (size_t i = 0; sameVar && i < t1b.size(); ++i) sameVar &= t1[i].note == t1b[i].note;
             bool loops = t1.size() == 32; for (size_t i = 0; loops && i < 16; ++i) loops &= t1[i].note == t1[i + 16].note;
             int differ = 0; for (size_t i = 0; i < t1.size() && i < t2.size(); ++i) differ += t1[i].note != t2[i].note;
-            CHECK (inC && seen.size() == 4, "arp true random: only chord notes, and every chord note turns up");
-            CHECK (sameVar && loops, "arp true random: one variation number is the same pattern every loop and for every block size");
-            CHECK (differ >= 8, "arp true random: another variation number is another random pattern");
+            CHECK (inC && seen.size() == 4, "arp random: only chord notes, and every chord note turns up");
+            CHECK (sameVar && loops, "arp random: one variation number is the same pattern every loop and for every block size");
+            CHECK (differ >= 8, "arp random: another variation number is another random pattern");
             std::set<std::vector<int>> patterns;
-            for (int v = 1; v <= 99; ++v) patterns.insert (notesOf (arpRun (oneBar, ArpTrueRandom, 1, 0.25, 0.5, 512, nullptr, 2.0 - 1e-4, v), 16));
-            CHECK (patterns.size() >= 97, "arp true random: the 99 variations are 99 different patterns");
+            for (int v = 1; v <= 99; ++v) patterns.insert (notesOf (arpRun (oneBar, ArpRandom, 1, 0.25, 0.5, 512, nullptr, 2.0 - 1e-4, v), 16));
+            CHECK (patterns.size() >= 97, "arp random: the 99 variations are 99 different patterns");
             Cell sl; sl.scMode = 9; Settings lay; lay.scMode = ScOff;
-            CHECK (applySlotSidechain (lay, sl) && lay.scMode == ScArp && lay.arpPattern == ArpTrueRandom, "arp true random: a slot can pick it");
+            CHECK (applySlotSidechain (lay, sl) && lay.scMode == ScArp && lay.arpPattern == ArpRandom, "arp random: a slot can pick it");
         }
         // rolled chord (arpeggiando): the notes start one after another and ring together until the gate ends
         {
@@ -818,7 +824,7 @@ int main()
         // the loop point: every arp mode plays the same notes whatever the block size, even across several loops and slot boundaries
         {
             Pattern multi; multi.numMeasures = 2; multi.cells[0] = { 0, bit ("maj7") }; multi.cells[4] = { 7, bit ("maj") };
-            const int modes[] = { ArpUp, ArpDown, ArpUpDown, ArpRandom, ArpTrueRandom, ArpRollUp };
+            const int modes[] = { ArpUp, ArpDown, ArpUpDown, ArpRandom, ArpRollUp };
             const int blocks[] = { 64, 97, 211, 480, 512, 1000, 4096 };
             bool allSame = true; int shown = 0;
             for (Pattern* pp : { &oneBar, &multi })
