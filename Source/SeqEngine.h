@@ -413,6 +413,9 @@ public:
         {
             int cell; double next, slotLen;
             locate (p, ppqNow, barLen, cell, next, &slotLen);
+            // a hair before a slot boundary (floating-point rounding) is the next slot: otherwise the arp counts one more step of the old slot
+            // and plays a stray note a sample before the slot starts over
+            if (next - ppqNow < 1e-7) { ppqNow = next; locate (p, ppqNow, barLen, cell, next, &slotLen); }
             int nextCell; double dummy;
             locate (p, next + 1e-6, barLen, nextCell, dummy);
             // this slot may have its own Off / Gate / Arp (see applySlotSidechain); pump and the controllers stay with the layer

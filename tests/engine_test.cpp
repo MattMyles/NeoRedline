@@ -815,6 +815,53 @@ int main()
             Cell a; a.scMode = 10; Cell b; b.scMode = 11; Settings l1, l2;
             CHECK (applySlotSidechain (l1, a) && l1.arpPattern == ArpRollUp && applySlotSidechain (l2, b) && l2.arpPattern == ArpRollDown, "arp roll: a slot can pick either direction");
         }
+        // the loop point: every arp mode plays the same notes whatever the block size, even across several loops and slot boundaries
+        {
+            Pattern multi; multi.numMeasures = 2; multi.cells[0] = { 0, bit ("maj7") }; multi.cells[4] = { 7, bit ("maj") };
+            const int modes[] = { ArpUp, ArpDown, ArpUpDown, ArpRandom, ArpTrueRandom, ArpRollUp };
+            const int blocks[] = { 64, 97, 211, 480, 512, 1000, 4096 };
+            bool allSame = true; int shown = 0;
+            for (Pattern* pp : { &oneBar, &multi })
+                for (int mode : modes)
+                {
+                    const auto ref = arpRun (*pp, mode, 2, 0.25, 0.5, 512, nullptr, 8.0 - 1e-4, 3, 50);
+                    for (int b : blocks)
+                    {
+                        const auto got = arpRun (*pp, mode, 2, 0.25, 0.5, b, nullptr, 8.0 - 1e-4, 3, 50);
+                        bool same = got.size() == ref.size(); for (size_t i = 0; same && i < got.size(); ++i) same &= got[i].note == ref[i].note && std::abs (got[i].ppq - ref[i].ppq) < 0.003;
+                        if (! same && shown++ < 3) std::printf ("  loop point differs: mode %d, %s, block %d: %zu vs %zu notes\n", mode, pp == &oneBar ? "1 bar" : "2 slots", b, got.size(), ref.size());
+                        allSame &= same;
+                    }
+                }
+            CHECK (allSame, "arp: the same notes at the same times for every block size, across loops and slot boundaries");
+            // the same for GATE, and for a slot with a GLITCH or STRUM leading into it
+            Pattern fx = multi; fx.cells[4].setOnlyTr (TrGlitch); fx.cells[4].tr[TrGlitch].len = 4;
+            Pattern st = multi; st.cells[4].setOnlyTr (TrStrum);
+            bool fxSame = true;
+            auto sameHits = [] (std::vector<Hit> a, std::vector<Hit> b)
+            {
+                auto drop = [] (std::vector<Hit>& h) { h.erase (std::remove_if (h.begin(), h.end(), [] (const Hit& x) { return x.ppq >= 15.99; }), h.end()); };
+                drop (a); drop (b);
+                if (a.size() != b.size()) return false;
+                for (size_t i = 0; i < a.size(); ++i) if (a[i].note != b[i].note || std::abs (a[i].ppq - b[i].ppq) > 0.004) return false;
+                return true;
+            };
+            for (Pattern* pp : { &multi, &fx, &st })
+                for (int which = 0; which < 2; ++which)
+                {
+                    if (pp == &st && which == 0) continue;   // a strum that outlasts its gate step is a separate known quirk (see STATUS.md)
+                    Settings g; g.scMode = ScGate; g.scRate = 0.25; g.scGate = 0.5;
+                    Settings plain; const Settings& use = which == 0 ? g : plain;
+                    const auto ref = run (*pp, use, 120.0, 8.0 - 1e-4, 512);
+                    for (int b : blocks)
+                    {
+                        const bool ok = sameHits (run (*pp, use, 120.0, 8.0 - 1e-4, b), ref);
+                        if (! ok) std::printf ("  differs: pattern %s, %s, block %d\n", pp == &multi ? "plain" : pp == &fx ? "glitch" : "strum", which == 0 ? "gate" : "no gate", b);
+                        fxSame &= ok;
+                    }
+                }
+            CHECK (fxSame, "gate, glitch and strum: the same notes at the same times for every block size, across loops");
+        }
         // gate: each note ends half a step later; every note-on has its note-off
         std::vector<NoteEvent> all; arpRun (oneBar, ArpUp, 1, 0.25, 0.5, 512, &all);
         std::map<int, int> bal; bool balanced = true, gateOk = true; double onAt = 0;
