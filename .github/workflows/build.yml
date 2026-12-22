@@ -63,7 +63,8 @@ jobs:
           Expand-Archive pluginval.zip -DestinationPath pluginval
           foreach ($p in "build/NeoRedline_artefacts/Release/VST3/NEO REDLINE.vst3", "build/RedlineSynth_artefacts/Release/VST3/REDLINE SYNTH.vst3") {
             Write-Host "=== $p"
-            ./pluginval/pluginval.exe --strictness-level 5 --validate-in-process $p
+            # pluginval is a windowed program: piping its output makes PowerShell wait for it and keep its exit code
+            & ./pluginval/pluginval.exe --strictness-level 5 --validate-in-process $p 2>&1 | Out-Host
             if ($LASTEXITCODE -ne 0) { $failed = 1 }
           }
           if ($failed) { exit 1 }
