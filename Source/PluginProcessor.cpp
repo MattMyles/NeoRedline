@@ -515,7 +515,8 @@ c8::RenderedAudio Crimson8Processor::renderAudio (int loops, int sampleRate) con
     x.mix = (int) params.getRawParameterValue ("mix")->load();
     x.level = (int) params.getRawParameterValue ("level")->load();
     x.levelMode = (int) params.getRawParameterValue ("levelMode")->load();
-    x.bpm = wrapperType == wrapperType_Standalone ? previewBpm.load() : uiBpm.load();   // the standalone app's own tempo, or the host's
+    x.bpm = exportBpm();
+    x.ringOut = mp3RingOut.load();
     x.tsNum = juce::jmax (1, uiTsNum.load());
     x.tsDen = juce::jmax (1, uiTsDen.load());
     x.loops = juce::jmax (1, loops);
@@ -539,7 +540,7 @@ bool Crimson8Processor::exportMp3 (const juce::File& f, int loops, juce::String&
     if (! os.openedOk() || ! os.write (mp3.data(), mp3.size())) { message = "COULD NOT WRITE THE MP3 FILE"; return false; }
     os.flush();
     const double seconds = (double) audio.left.size() / kRate;
-    message = "EXPORTED  " + f.getFileName().toUpperCase() + "  //  " + juce::String (seconds, 1) + " S AT " + juce::String (uiBpm.load(), 1) + " BPM";
+    message = "EXPORTED  " + f.getFileName().toUpperCase() + "  //  " + juce::String (seconds, 1) + " S AT " + juce::String (exportBpm(), 1) + " BPM";
     return true;
 }
 
@@ -578,6 +579,7 @@ void Crimson8Processor::getStateInformation (juce::MemoryBlock& destData)
 {
     if (auto xml = buildState().createXml())
     {
+        xml->setAttribute ("mp3RingOut", mp3RingOut.load());
         xml->setAttribute ("previewBpm", previewBpm.load());   // only the standalone app uses it; it is not part of a .nrseq file
         copyXmlToBinary (*xml, destData);
     }
@@ -710,6 +712,7 @@ void Crimson8Processor::setStateInformation (const void* data, int sizeInBytes)
     auto xml = getXmlFromBinary (data, sizeInBytes);
     if (xml == nullptr) return;
     applyState (juce::ValueTree::fromXml (*xml));
+    mp3RingOut.store (xml->getBoolAttribute ("mp3RingOut", false));
     if (xml->hasAttribute ("previewBpm")) setPreviewBpm (xml->getDoubleAttribute ("previewBpm", 120.0));
 }
 

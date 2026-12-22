@@ -4,6 +4,9 @@ All notable changes to NEO // REDLINE. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Changed
+- **EXPORT .MP3 now ends exactly at the last bar.** Before, the file kept running until the sound had faded to about -80 dB, which for a long-release sound could add several seconds of near-silence after the last bar (a 4-bar sequence with 2 passes came out 7 seconds longer than the 8 bars). Now a 4-bar sequence with 2 passes is exactly 8 bars, with a tiny fade at the very end so it doesn't click. The EXPORT .MP3 menu has a choice, **THE END OF THE FILE**: *ENDS AT THE LAST BAR* (the default) or *LET THE SOUND RING OUT*, which now stops at about -60 dB instead of -80 dB. The choice is remembered.
+
 ## [1.3.0] - 2026-12-22
 
 Three new arpeggiator modes, a tempo control and an update link in the standalone app, NEO // REDLINE's VST3 changed so Ableton Live and Cubase can open it, and two timing fixes. The Mac installers are signed and notarized, as in 1.2.0. None of it has been tried inside a DAW.

@@ -175,7 +175,7 @@ def layers_mp3_body(standalone=False):
   <div>
     <ul>
       <li>Click <b>EXPORT .MP3</b>, choose <b>1, 2 or 4 passes</b> of the loop, then a name. It plays the whole sequence, <b>every layer that is on</b>, through the current sound, and saves a <b>320 kbps stereo MP3</b>. It renders much faster than playing it, and the window waits a moment.</li>
-      <li>It uses your MIX and LEVEL, lets the last notes ring out, and turns the result down to &minus;1 dB if it is louder (never up), so stacked layers don't clip. {bpm}</li>
+      <li>It uses your MIX and LEVEL, and turns the result down to &minus;1 dB if it is louder (never up), so stacked layers don't clip. {bpm} <b>The end of the file:</b> by default it ends exactly with the last bar (a 4-bar sequence with 2 passes is exactly 8 bars, so it drops straight onto a DAW's grid and loops cleanly), with a tiny fade at the very end so it doesn't click. Notes that were still ringing are cut there. To keep the ring-out instead, open the EXPORT .MP3 menu and choose <b>LET THE SOUND RING OUT</b> under THE END OF THE FILE; the file then runs on until the sound has faded to about &minus;60 dB.</li>
     </ul>
   </div>
   <div style="flex:none;width:430px">

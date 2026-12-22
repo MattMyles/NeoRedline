@@ -186,6 +186,9 @@ public:
     // The tempo the standalone app runs at. A host's tempo always wins; this only applies when there is no host (the standalone app).
     std::atomic<double> previewBpm { 120.0 };
     double getPreviewBpm() const { return previewBpm.load(); }
+    // EXPORT .MP3: false = the file ends exactly with the last bar (a very short fade); true = the sound rings out until it is nearly silent
+    std::atomic<bool> mp3RingOut { false };
+    double exportBpm() const { return wrapperType == wrapperType_Standalone ? previewBpm.load() : uiBpm.load(); }   // the standalone app's own tempo, or the host's
     void setPreviewBpm (double bpm) { previewBpm.store (juce::jlimit (20.0, 300.0, std::round (bpm * 10.0) / 10.0)); }
     std::atomic<bool> uiPlaying { false };
     std::atomic<bool> uiInternal { false };

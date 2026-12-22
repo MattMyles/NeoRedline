@@ -22,6 +22,8 @@ struct ExportSettings
     int tsNum = 4, tsDen = 4;
     int loops = 1;              // passes through the loop
     int sampleRate = 44100;
+    bool ringOut = false;       // false: the file ends exactly with the last bar (a very short fade, so it doesn't click); true: the sound rings out until it is nearly silent
+    double endFadeSeconds = 0.03;
     double maxTailSeconds = 10.0;
     float peakCeiling = 0.891f; // -1 dBFS: a render louder than this is turned down to it (never turned up), so stacked layers don't clip
 };
@@ -102,11 +104,24 @@ inline RenderedAudio renderSequenceAudio (const Pattern* pats, const bool* on, c
         renderBlock (t.numSamples);
     }
 
+    constexpr float kQuiet = 1e-3f;   // -60 dB: below this the end of a ring-out is taken as silence
+    if (! x.ringOut)
+    {
+        // the file is exactly the bars asked for: whatever is still sounding is faded out over the last few milliseconds
+        const long n = std::min ((long) out.left.size(), std::max (1L, (long) (x.endFadeSeconds * sr)));
+        for (long i = 0; i < n; ++i)
+        {
+            const float g = (float) (n - 1 - i) / (float) n;
+            out.left[out.left.size() - (size_t) n + (size_t) i] *= g;
+            out.right[out.right.size() - (size_t) n + (size_t) i] *= g;
+        }
+    }
+
     // let go of everything, then let the sound ring out until it is quiet
     t.playing = false;
     t.numSamples = kBlock;
     long quiet = 0, tail = 0;
-    const long maxTail = (long) (x.maxTailSeconds * sr), needQuiet = (long) (0.25 * sr);
+    const long maxTail = x.ringOut ? (long) (x.maxTailSeconds * sr) : 0, needQuiet = (long) (0.25 * sr);
     while (tail < maxTail && quiet < needQuiet)
     {
         engine.process (pats, on, s, t, none, events);
@@ -114,14 +129,18 @@ inline RenderedAudio renderSequenceAudio (const Pattern* pats, const bool* on, c
         renderBlock (kBlock);
         for (size_t i = base; i < out.left.size(); ++i)
         {
-            if (std::max (std::abs (out.left[i]), std::abs (out.right[i])) > 1e-4f) quiet = 0; else ++quiet;
+            if (std::max (std::abs (out.left[i]), std::abs (out.right[i])) > kQuiet) quiet = 0; else ++quiet;
         }
         tail += kBlock;
     }
     // drop the silence the loop above waited through, keeping a short pad
     long keep = (long) out.left.size();
-    while (keep > total && std::max (std::abs (out.left[(size_t) keep - 1]), std::abs (out.right[(size_t) keep - 1])) <= 1e-4f) --keep;
-    keep = std::min ((long) out.left.size(), std::max (total, keep) + (long) (0.05 * sr));
+    if (x.ringOut)
+    {
+        while (keep > total && std::max (std::abs (out.left[(size_t) keep - 1]), std::abs (out.right[(size_t) keep - 1])) <= kQuiet) --keep;
+        keep = std::min ((long) out.left.size(), std::max (total, keep) + (long) (0.05 * sr));
+    }
+    else keep = total;
     out.left.resize ((size_t) keep);
     out.right.resize ((size_t) keep);
 

@@ -2014,13 +2014,25 @@ void Crimson8Editor::showMp3Menu()
     const int passes[] = { 1, 2, 4 };
     for (int i = 0; i < 3; ++i)
         m.addItem (i + 1, juce::String (passes[i]) + (passes[i] == 1 ? " PASS" : " PASSES") + "  (" + juce::String (bars * passes[i]) + (bars * passes[i] == 1 ? " BAR)" : " BARS)"));
+    m.addSeparator();
+    m.addSectionHeader ("THE END OF THE FILE");
+    const bool ring = proc.mp3RingOut.load();
+    m.addItem (4, "ENDS AT THE LAST BAR   -   exactly " + juce::String (bars) + (bars == 1 ? " BAR" : " BARS") + " per pass, a tiny fade at the very end", true, ! ring);
+    m.addItem (5, "LET THE SOUND RING OUT   -   keeps going until it has faded away", true, ring);
     juce::Component::SafePointer<Crimson8Editor> safe (this);
     m.showMenuAsync (menuOptionsFor (*this, juce::PopupMenu::Options().withTargetComponent (this)
                                                .withTargetScreenArea (localAreaToGlobal (mp3R))
                                                .withMinimumWidth (mp3R.getWidth() + 80)),
                      [safe, passes] (int r)
                      {
-                         if (safe != nullptr && r >= 1 && r <= 3) safe->exportMp3As (passes[r - 1]);
+                         if (safe == nullptr) return;
+                         if (r >= 1 && r <= 3) safe->exportMp3As (passes[r - 1]);
+                         else if (r == 4 || r == 5)
+                         {
+                             safe->proc.mp3RingOut.store (r == 5);
+                             safe->say (r == 5 ? "MP3 END  //  THE SOUND RINGS OUT AFTER THE LAST BAR" : "MP3 END  //  THE FILE ENDS EXACTLY AT THE LAST BAR");
+                             juce::MessageManager::callAsync ([safe] { if (safe != nullptr) safe->showMp3Menu(); });   // back to the list, to pick the passes
+                         }
                      });
    #endif
 }

@@ -1609,7 +1609,7 @@ int main()
         Pattern layers[kLayers]; for (auto& l : layers) l.numMeasures = 1;
         layers[0].cells[0] = { 0, bit ("maj7") };
         bool on[kLayers] = { true, true, true, true };
-        ExportSettings x; x.bpm = 120.0;
+        ExportSettings x; x.bpm = 120.0; x.ringOut = true;   // the older checks below are about the ring-out
 
         const auto one = renderSequenceAudio (layers, on, synthValues.data(), x);
         const double secs = (double) one.left.size() / x.sampleRate;
@@ -1622,6 +1622,26 @@ int main()
         ExportSettings two = x; two.loops = 2;
         const auto twice = renderSequenceAudio (layers, on, synthValues.data(), two);
         CHECK (twice.left.size() > one.left.size() + (size_t) (1.9 * x.sampleRate), "export: two passes are a bar longer than one");
+
+        // the default ending: exactly the bars asked for, with a very short fade, and nothing after the last bar
+        {
+            ExportSettings cut = x; cut.ringOut = false; cut.peakCeiling = 0.f;
+            ExportSettings ring = x; ring.peakCeiling = 0.f;
+            for (int passes : { 1, 2 })
+            {
+                cut.loops = ring.loops = passes;
+                const auto c = renderSequenceAudio (layers, on, synthValues.data(), cut), r = renderSequenceAudio (layers, on, synthValues.data(), ring);
+                const size_t exact = (size_t) (2.0 * passes * x.sampleRate);   // one bar at 120 bpm is two seconds
+                CHECK (c.left.size() == exact && c.right.size() == exact, "export: it ends exactly at the last bar, for one and for two passes");
+                CHECK (r.left.size() > exact, "export: ringing out is longer than the bars");
+                const size_t fade = (size_t) (cut.endFadeSeconds * x.sampleRate);
+                bool sameBefore = true; for (size_t i = 0; sameBefore && i + fade < exact; ++i) sameBefore &= c.left[i] == r.left[i];
+                CHECK (sameBefore, "export: up to the fade, the audio is the same as when ringing out");
+                CHECK (c.left.back() == 0.f && c.right.back() == 0.f && peakOf (c.left, exact - 2, exact) < 1e-3f, "export: the very end is faded to silence, so it doesn't click");
+            }
+            // ringing out stops once it is quiet: the last 2000 samples sit below -60 dB
+            CHECK (peakOf (one.left, one.left.size() - 2000, one.left.size()) < 1.1e-3f, "export: ringing out ends below -60 dB");
+        }
 
         // rendering is repeatable
         const auto again = renderSequenceAudio (layers, on, synthValues.data(), x);

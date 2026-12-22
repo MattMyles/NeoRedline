@@ -447,6 +447,21 @@ static bool checkLayers (Crimson8Editor& e, Crimson8Processor& proc, const juce:
         if (ma.getSize() < 4 || (juce::uint8) ma[0] != 0xFF || ((juce::uint8) ma[1] & 0xE0) != 0xE0) fail ("the MP3 should start with a frame header");
         if (ma.getSize() == mb.getSize() && std::memcmp (ma.getData(), mb.getData(), ma.getSize()) == 0) fail ("turning a layer off should change the MP3");
         proc.setLayerOn (0, false); proc.setLayerOn (1, false); proc.setLayerOn (3, false);
+        {
+            // the end of the file: exactly the bars (the default), or ringing out; the choice is kept with the state
+            proc.setPreviewBpm (120.0);
+            const int bars = proc.getLength();
+            proc.mp3RingOut.store (false);
+            const auto cutEnd = proc.renderAudio (2, 44100);
+            const double wantSamples = bars * 4 * 2 * (60.0 / proc.exportBpm()) * 44100.0;   // 4/4: bars x 4 beats x 2 passes
+            if (std::abs ((double) cutEnd.left.size() - wantSamples) > 2.0) fail ("an MP3 export that ends at the last bar must be exactly the bars long (" + juce::String ((int) cutEnd.left.size()) + " vs " + juce::String (wantSamples, 0) + ")");
+            proc.mp3RingOut.store (true);
+            const auto ringEnd = proc.renderAudio (2, 44100);
+            if (ringEnd.left.size() <= cutEnd.left.size()) fail ("an MP3 export that rings out must be longer than the bars");
+            juce::MemoryBlock rs; proc.getStateInformation (rs);
+            { Crimson8Processor b; b.setStateInformation (rs.getData(), (int) rs.getSize()); if (! b.mp3RingOut.load()) fail ("the MP3 end choice did not survive the state round trip"); }
+            proc.mp3RingOut.store (false);
+        }
         const bool nothing = proc.exportMp3 (out + "/redline_nothing.mp3", 1, msg);
         proc.setLayerOn (0, true); proc.setLayerOn (1, true); proc.setLayerOn (3, true);
         if (nothing || ! msg.startsWith ("NOTHING TO EXPORT")) fail ("exporting with every layer off should say so");
