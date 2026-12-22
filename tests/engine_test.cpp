@@ -745,9 +745,9 @@ int main()
 
     // ================= arpeggiator =================
     {
-        auto arpRun = [&] (Pattern p, int pattern, int octaves, double rate, double gate, int block, std::vector<NoteEvent>* all = nullptr, double seconds = 2.0 - 1e-4)
+        auto arpRun = [&] (Pattern p, int pattern, int octaves, double rate, double gate, int block, std::vector<NoteEvent>* all = nullptr, double seconds = 2.0 - 1e-4, int variation = 1)
         {
-            Settings s; s.scMode = ScArp; s.scRate = rate; s.scGate = gate; s.arpPattern = pattern; s.arpOctaves = octaves;
+            Settings s; s.scMode = ScArp; s.scRate = rate; s.scGate = gate; s.arpPattern = pattern; s.arpOctaves = octaves; s.arpVariation = variation;
             auto hits = run (p, s, 120.0, seconds, block, all);
             hits.erase (std::remove_if (hits.begin(), hits.end(), [seconds] (const Hit& h) { return h.ppq >= seconds * 2.0; }), hits.end());   // the last block can run past the end
             return hits;
@@ -766,6 +766,25 @@ int main()
         for (auto& h : r1) { distinct.insert (h.note); inChord &= chord.count (h.note) > 0; }
         bool same = r1.size() == r2.size(); for (size_t i = 0; same && i < r1.size(); ++i) same &= r1[i].note == r2[i].note;
         CHECK (inChord && distinct.size() >= 3 && same, "arp random: only chord notes, varied, and the same every time");
+        // true random: a different random pattern for every variation number, the same for the same number
+        {
+            auto t1 = arpRun (oneBar, ArpTrueRandom, 1, 0.25, 0.5, 512, nullptr, 4.0 - 1e-4, 1);
+            auto t1b = arpRun (oneBar, ArpTrueRandom, 1, 0.25, 0.5, 97, nullptr, 2.0 - 1e-4, 1);   // the first pass only
+            auto t2 = arpRun (oneBar, ArpTrueRandom, 1, 0.25, 0.5, 512, nullptr, 4.0 - 1e-4, 2);
+            std::set<int> seen; bool inC = true;
+            for (auto& h : t1) { seen.insert (h.note); inC &= chord.count (h.note) > 0; }
+            bool sameVar = t1b.size() == 16 && t1.size() == 32; for (size_t i = 0; sameVar && i < t1b.size(); ++i) sameVar &= t1[i].note == t1b[i].note;
+            bool loops = t1.size() == 32; for (size_t i = 0; loops && i < 16; ++i) loops &= t1[i].note == t1[i + 16].note;
+            int differ = 0; for (size_t i = 0; i < t1.size() && i < t2.size(); ++i) differ += t1[i].note != t2[i].note;
+            CHECK (inC && seen.size() == 4, "arp true random: only chord notes, and every chord note turns up");
+            CHECK (sameVar && loops, "arp true random: one variation number is the same pattern every loop and for every block size");
+            CHECK (differ >= 8, "arp true random: another variation number is another random pattern");
+            std::set<std::vector<int>> patterns;
+            for (int v = 1; v <= 99; ++v) patterns.insert (notesOf (arpRun (oneBar, ArpTrueRandom, 1, 0.25, 0.5, 512, nullptr, 2.0 - 1e-4, v), 16));
+            CHECK (patterns.size() >= 97, "arp true random: the 99 variations are 99 different patterns");
+            Cell sl; sl.scMode = 9; Settings lay; lay.scMode = ScOff;
+            CHECK (applySlotSidechain (lay, sl) && lay.scMode == ScArp && lay.arpPattern == ArpTrueRandom, "arp true random: a slot can pick it");
+        }
         // gate: each note ends half a step later; every note-on has its note-off
         std::vector<NoteEvent> all; arpRun (oneBar, ArpUp, 1, 0.25, 0.5, 512, &all);
         std::map<int, int> bal; bool balanced = true, gateOk = true; double onAt = 0;

@@ -82,7 +82,8 @@ The processor runs its own ppq clock when sequence preview (Space or the SEQUENC
 | `mix` | 0–100 | wet/dry: 50 = both full; below 50 the chords fade (velocity), above 50 the incoming notes fade |
 | `level` | 0–100 % | output level, sent the way `levelMode` says |
 | `levelMode` | Velocity / CC7 / CC11 | how LEVEL reaches the instrument. Velocity (default) scales every note-on, dry and wet, and works on almost any instrument. CC7/CC11 are sent only once moved from 100 % and combine with Pump on the same CC. Switching away from a CC sends 127 on it so nothing stays quiet |
-| `scMode` | Off / Gate / Pump (CC11) / Pump (CC7) / Trigger / Arp Up / Arp Down / Arp Up-Down / Arp Random | sidechain mode (the dropdown); the arp entries were added last so older projects keep their meaning |
+| `scMode` | Off / Gate / Pump (CC11) / Pump (CC7) / Trigger / Arp Up / Arp Down / Arp Up-Down / Arp Random / Arp True Random | sidechain mode (the dropdown); the arp entries were added last so older projects keep their meaning |
+| `arpVar` | 1 to 99 | Arp True Random: which random pattern plays (per layer, `arpVar2`..`arpVar4` when settings aren't linked; not per slot). The step's note is a splitmix64 hash of variation, slot and step, so one number is the same pattern on every loop |
 | `arpOct` | 1–3 | octaves the arpeggio climbs |
 | `scRate` | 1/4. … 1/32 (10 steps) | grid for gate and pump |
 | `scGate` | 5–100 % | gate: how much of each step sounds |
@@ -101,7 +102,7 @@ All the modes live in the engine (`Settings::scMode`):
 
 ## Sidechain per slot
 
-A `Cell` can carry its own sidechain choice: `scMode` (the menu index: 0 Off, 1 Gate, 5 to 8 Arp up / down / up-down / random; −1 = follow the layer), `scRate` (index into `scRates()`), `scGate` (%) and `scArpOct`. In `Engine::process()` the slot walk makes a per-slot copy of the `Settings` with `applySlotSidechain()` (unless the layer is in Trigger mode) and uses it for the gate / arp grid, the arp cycle and the change hash. Pump and the controller / pitch-bend pass (`runShapes`) keep using the layer's settings: they are channel-wide. State: `scm`, `scr`, `scg`, `sco` attributes on the `C` nodes, written only when set.
+A `Cell` can carry its own sidechain choice: `scMode` (the menu index: 0 Off, 1 Gate, 5 to 9 Arp up / down / up-down / random / true random; −1 = follow the layer), `scRate` (index into `scRates()`), `scGate` (%) and `scArpOct`. In `Engine::process()` the slot walk makes a per-slot copy of the `Settings` with `applySlotSidechain()` (unless the layer is in Trigger mode) and uses it for the gate / arp grid, the arp cycle and the change hash. Pump and the controller / pitch-bend pass (`runShapes`) keep using the layer's settings: they are channel-wide. State: `scm`, `scr`, `scg`, `sco` attributes on the `C` nodes, written only when set.
 
 ## Transitions
 

@@ -4,6 +4,9 @@ All notable changes to NEO // REDLINE. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added
+- **ARP TRUE RANDOM**, a new arpeggiator mode in both plugins and the standalone app. Every step picks a random note; the **VARIATION** control (< and > arrows, 1 to 99) chooses which random pattern plays. One number is always the same pattern, so a groove you like comes back on every loop and in the MIDI you drop or export. Each layer has its own variation number. The old ARP RANDOM is unchanged.
+
 ### Changed
 - NEO // REDLINE as a **VST3** is now registered as an instrument with a silent stereo output (it still sends MIDI out). Ableton Live refused it before ("This VST3 plug-in could not be opened"), because the VST3 format has no MIDI-effect type and Live and Cubase only take MIDI from an instrument. The Audio Unit for Logic Pro is unchanged. Not yet tried inside Live.
 

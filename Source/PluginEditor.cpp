@@ -7,9 +7,9 @@ using namespace c8ui;
 namespace
 {
 
-const char* kScModeNames[] = { "OFF", "GATE", "PUMP", "PUMP", "TRIGGER", "ARP UP", "ARP DOWN", "ARP UP-DN", "ARP RANDOM" };
-const char* kScModeSub[]   = { "切", "ゲート", "CC11", "CC7", "トリガー", "上昇", "下降", "往復", "乱" };
-const char* kScMenuNames[] = { "OFF", "GATE", "PUMP  (CC11 EXPRESSION)", "PUMP  (CC7 VOLUME)", "TRIGGER", "ARP  UP", "ARP  DOWN", "ARP  UP THEN DOWN", "ARP  RANDOM" };
+const char* kScModeNames[] = { "OFF", "GATE", "PUMP", "PUMP", "TRIGGER", "ARP UP", "ARP DOWN", "ARP UP-DN", "ARP RANDOM", "ARP TRUE RND" };
+const char* kScModeSub[]   = { "切", "ゲート", "CC11", "CC7", "トリガー", "上昇", "下降", "往復", "乱", "乱数" };
+const char* kScMenuNames[] = { "OFF", "GATE", "PUMP  (CC11 EXPRESSION)", "PUMP  (CC7 VOLUME)", "TRIGGER", "ARP  UP", "ARP  DOWN", "ARP  UP THEN DOWN", "ARP  RANDOM", "ARP  TRUE RANDOM" };
 
 juce::String divLabel (int d) { return d == 1 ? "1" : (d == 2 ? "1/2" : "1/4"); }
 const char* kRootJp[] = { "ハ", "嬰ハ", "ニ", "嬰ニ", "ホ", "ヘ", "嬰ヘ", "ト", "嬰ト", "イ", "嬰イ", "ロ" };
@@ -158,17 +158,7 @@ void Crimson8Editor::resized()
         scMenuR = { menuCol.getX(), menuCol.getY() + 16, menuCol.getWidth(), 28 };
         r.removeFromLeft (12);
         scHintR = r.withTrimmedTop (16).withHeight (28);
-        const int cw = r.getWidth() / 3;
-        for (int i = 0; i < 3; ++i)
-        {
-            auto c = juce::Rectangle<int> (r.getX() + i * cw, r.getY(), cw - 8, r.getHeight());
-            scCols[i].label = c.removeFromTop (16);
-            auto row = c.withHeight (28);
-            scCols[i].minus = row.removeFromLeft (26);
-            scCols[i].plus  = row.removeFromRight (26);
-            row.reduce (3, 0);
-            scCols[i].value = row;
-        }
+        scAreaR = r;
     }
 
     // readout: buttons + steppers
@@ -898,8 +888,9 @@ Crimson8Editor::Hit Crimson8Editor::hitTest (juce::Point<int> p) const
         const auto ctl = sidechainControls();
         for (int i = 0; i < (int) ctl.size(); ++i)
         {
-            if (scCols[i].minus.contains (p)) return { HitKind::ScStep, i, -1 };
-            if (scCols[i].plus.contains (p))  return { HitKind::ScStep, i, 1 };
+            const auto c = scCol (i, (int) ctl.size() > 3 ? 4 : 3);
+            if (c.minus.contains (p)) return { HitKind::ScStep, i, -1 };
+            if (c.plus.contains (p))  return { HitKind::ScStep, i, 1 };
         }
     }
     for (int i = 0; i < (int) steppers.size(); ++i)
@@ -1038,7 +1029,8 @@ void Crimson8Editor::mouseDown (const juce::MouseEvent& e)
             const auto ctl = sidechainControls();
             if (h.a >= (int) ctl.size()) break;
             const juce::String param = ctl[(size_t) h.a].param;
-            if (slotScope && (param == "scRate" || param == "scGate" || param == "arpOct"))
+            if (param == "arpVar") step (param, h.b);   // the variation belongs to the layer, in either scope
+            else if (slotScope && (param == "scRate" || param == "scGate" || param == "arpOct"))
             {
                 if (e.mods.isPopupMenu()) resetSlotSidechain (param == "scRate" ? 1 : param == "scGate" ? 2 : 3);   // right-click: back to the layer's value
                 else stepSlotSidechain (param, h.b);
@@ -1264,7 +1256,9 @@ void Crimson8Editor::step (const juce::String& id, int delta)
     if (prm == nullptr) return;
     const auto range = prm->getNormalisableRange();
     const float cur = prm->convertFrom0to1 (prm->getValue());
-    const float nv = juce::jlimit (range.start, range.end, cur + (float) delta);
+    float nv = juce::jlimit (range.start, range.end, cur + (float) delta);
+    if (id == "arpVar")   // the variations go round: after 99 comes 1
+        nv = cur + (float) delta > range.end ? range.start : cur + (float) delta < range.start ? range.end : cur + (float) delta;
     prm->beginChangeGesture();
     prm->setValueNotifyingHost (prm->convertTo0to1 (nv));
     prm->endChangeGesture();
@@ -1420,7 +1414,7 @@ void Crimson8Editor::focusLost (FocusChangeType)
 // ---------------- sidechain ----------------
 int Crimson8Editor::layerScMode() const
 {
-    return juce::jlimit (0, 8, (int) proc.params.getRawParameterValue (paramFor ("scMode"))->load());
+    return juce::jlimit (0, 9, (int) proc.params.getRawParameterValue (paramFor ("scMode"))->load());
 }
 
 int Crimson8Editor::sidechainMode() const
@@ -1428,7 +1422,7 @@ int Crimson8Editor::sidechainMode() const
     if (slotScope)
     {
         const int own = proc.getPattern().cells[selected].scMode;
-        if (own >= 0) return juce::jlimit (0, 8, own);
+        if (own >= 0) return juce::jlimit (0, 9, own);
     }
     return layerScMode();
 }
@@ -1487,9 +1481,10 @@ void Crimson8Editor::showSlotSidechainMenu()
     const int own = proc.getPattern().cells[selected].scMode;
     m.addSectionHeader ("THIS SLOT");
     m.addItem (juce::PopupMenu::Item ("FOLLOW THE LAYER   -   use the layer's sidechain / arp").setID (100).setTicked (own < 0));
-    const int allowed[] = { 0, 1, 5, 6, 7, 8 };
+    const int allowed[] = { 0, 1, 5, 6, 7, 8, 9 };
     const char* desc[] = { "hold the chord", "chop the chord into stabs", "", "", "", "play the notes one by one, climbing",
-                           "play the notes one by one, descending", "climb, then come back down", "pick the notes in a fixed random order" };
+                           "play the notes one by one, descending", "climb, then come back down", "pick the notes in a fixed random order",
+                           "random notes; < > picks a different random pattern" };
     for (int i : allowed)
     {
         if (i == 5) { m.addSeparator(); m.addSectionHeader ("ARPEGGIATOR"); }
@@ -1520,8 +1515,23 @@ std::vector<Crimson8Editor::ScControl> Crimson8Editor::sidechainControls() const
         case 6:
         case 7:
         case 8:  return { { "scRate", "RATE", "速さ" }, { "scGate", "GATE", "長さ" }, { "arpOct", "OCTAVES", "音域" } };
+        case 9:  return { { "scRate", "RATE", "速さ" }, { "scGate", "GATE", "長さ" }, { "arpOct", "OCTAVES", "音域" }, { "arpVar", "VARIATION", "変化" } };
         default: return {};
     }
+}
+
+Crimson8Editor::ScCol Crimson8Editor::scCol (int index, int count) const
+{
+    const int cw = scAreaR.getWidth() / juce::jmax (1, count);
+    auto c = juce::Rectangle<int> (scAreaR.getX() + index * cw, scAreaR.getY(), cw - 8, scAreaR.getHeight());
+    ScCol col;
+    col.label = c.removeFromTop (16);
+    auto row = c.withHeight (28);
+    col.minus = row.removeFromLeft (26);
+    col.plus  = row.removeFromRight (26);
+    row.reduce (3, 0);
+    col.value = row;
+    return col;
 }
 
 void Crimson8Editor::showSidechainMenu()
@@ -1533,13 +1543,14 @@ void Crimson8Editor::showSidechainMenu()
                            "duck and swell, sent as MIDI expression", "duck and swell, sent as MIDI volume",
                            "notes on this track fire the chord",
                            "play the chord's notes one by one, climbing", "play the chord's notes one by one, descending",
-                           "climb, then come back down", "pick the notes in a fixed random order" };
+                           "climb, then come back down", "pick the notes in a fixed random order",
+                           "random notes; < > picks a different random pattern" };
     m.addSectionHeader ("SIDECHAIN");
     for (int i = 0; i < 5; ++i)
         m.addItem (juce::PopupMenu::Item (juce::String (kScMenuNames[i]) + "   -   " + desc[i]).setID (i + 1).setTicked (i == cur));
     m.addSeparator();
     m.addSectionHeader ("ARPEGGIATOR");
-    for (int i = 5; i < 9; ++i)
+    for (int i = 5; i < 10; ++i)
         m.addItem (juce::PopupMenu::Item (juce::String (kScMenuNames[i]) + "   -   " + desc[i]).setID (i + 1).setTicked (i == cur));
     juce::Component::SafePointer<Crimson8Editor> safe (this);
     m.showMenuAsync (menuOptionsFor (*this, juce::PopupMenu::Options().withTargetComponent (this)
@@ -1639,7 +1650,7 @@ void Crimson8Editor::drawSidechain (juce::Graphics& g)
     }
     for (size_t i = 0; i < ctl.size(); ++i)
     {
-        const auto& c = scCols[i];
+        const auto c = scCol ((int) i, (int) ctl.size() > 3 ? 4 : 3);
         g.setColour (kInk);
         g.setFont (latin (11.f).withExtraKerningFactor (0.1f));
         g.drawText (ctl[i].label, c.label, juce::Justification::centredLeft);
@@ -1649,13 +1660,14 @@ void Crimson8Editor::drawSidechain (juce::Graphics& g)
         g.drawText (juce::String::fromUTF8 (ctl[i].jp), c.label.withTrimmedLeft (lw + 6), juce::Justification::centredLeft);
 
         juce::String val = scValueText (ctl[i].param);
-        if (juce::String (ctl[i].param) != "scRate" && juce::String (ctl[i].param) != "arpOct") val << "%";
+        const bool isVar = juce::String (ctl[i].param) == "arpVar";
+        if (juce::String (ctl[i].param) != "scRate" && juce::String (ctl[i].param) != "arpOct" && ! isVar) val << "%";
         g.setColour (kBg);
         g.fillRect (c.value.toFloat());
         g.setColour (kRedDim);
         g.drawRect (c.value.toFloat(), 1.f);
-        const bool own = slotScope && slotScOverridden (juce::String (ctl[i].param) == "scRate" ? 1 : juce::String (ctl[i].param) == "scGate" ? 2 : 3);
-        if (slotScope)
+        const bool own = slotScope && ! isVar && slotScOverridden (juce::String (ctl[i].param) == "scRate" ? 1 : juce::String (ctl[i].param) == "scGate" ? 2 : 3);
+        if (slotScope && ! isVar)
         {
             auto tagR = c.value.toFloat().withWidth (26.f).withHeight (9.f).translated (2.f, 2.f);
             g.setColour (own ? kRedHot : kRedDim);
@@ -1675,7 +1687,7 @@ void Crimson8Editor::drawSidechain (juce::Graphics& g)
             g.fillRect (br);
             g.setColour (h ? kBg : kInk);
             g.setFont (latin (16.f));
-            g.drawText (k == 0 ? "-" : "+", br, juce::Justification::centred);
+            g.drawText (isVar ? (k == 0 ? "<" : ">") : (k == 0 ? "-" : "+"), br, juce::Justification::centred);
         }
     }
 }

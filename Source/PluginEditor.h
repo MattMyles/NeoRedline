@@ -67,7 +67,7 @@ private:
     // everything that a layer can have its own copy of when LINK SETTINGS is off
     bool isLayerParam (const juce::String& id) const
     {
-        return isSlotParam (id) || id == "scMode" || id == "scRate" || id == "scGate" || id == "scDepth" || id == "scRelease" || id == "arpOct";
+        return isSlotParam (id) || id == "scMode" || id == "scRate" || id == "scGate" || id == "scDepth" || id == "scRelease" || id == "arpOct" || id == "arpVar";
     }
     void stepSlot (const juce::String& id, int delta);
     void resetSlotField (const juce::String& id);
@@ -120,7 +120,8 @@ private:
     void showSlotSidechainMenu();
     juce::Rectangle<int> sidechainR, scMenuR, scHintR;
     struct ScCol { juce::Rectangle<int> label, minus, value, plus; };
-    ScCol scCols[3];
+    juce::Rectangle<int> scAreaR;   // where the mode's controls go
+    ScCol scCol (int index, int count) const;   // control `index` of `count` side by side
     std::unique_ptr<juce::LookAndFeel> menuLook;
 
     // layers: 1 2 3 4 with an on/off lamp each, and CLEAR LAYER (asks twice) at the left of the SEQUENCE header

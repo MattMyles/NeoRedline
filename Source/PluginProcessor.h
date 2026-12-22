@@ -202,7 +202,7 @@ private:
     std::atomic<float>* combineRaw = nullptr;
     // each layer's own settings: octave, velocity, voicing, inversion, then the sidechain / arp (mode, rate, gate, depth, release, arp octaves).
     // Layer 1's are the plain parameters.
-    static constexpr int kLayerSettings = 10;
+    static constexpr int kLayerSettings = 11;
     std::atomic<float>* layerSetRaw[c8::kLayers][kLayerSettings] {};   // the "layer1".."layer4" on/off parameters, looked up once
     c8::LiveTake take;
    #if NR_SYNTH

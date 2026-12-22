@@ -190,7 +190,8 @@ struct SharedPattern
 };
 
 enum ScMode { ScOff = 0, ScGate = 1, ScPump = 2, ScTrigger = 3, ScArp = 4 };
-enum ArpPattern { ArpUp = 0, ArpDown, ArpUpDown, ArpRandom, ArpNumPatterns };
+// ArpRandom is one fixed random order; ArpTrueRandom picks every step at random and arpVariation chooses which random pattern
+enum ArpPattern { ArpUp = 0, ArpDown, ArpUpDown, ArpRandom, ArpTrueRandom, ArpNumPatterns };
 
 // MIX (wet/dry, 0..100): 50 = both full; towards 0 the chords fade out, towards 100 the incoming notes do
 inline double mixDry (int mix) { return std::min (1.0, std::max (0.0, 2.0 * (100 - mix) / 100.0)); }
@@ -251,6 +252,7 @@ struct Settings
     int scCC = 11;           // pump: controller number (11 expression, 7 volume)
     int arpPattern = ArpUp;  // arpeggiator: order of the notes (scMode == ScArp; rate and gate come from scRate / scGate)
     int arpOctaves = 1;      // arpeggiator: 1..3 octaves
+    int arpVariation = 1;    // arpeggiator, ArpTrueRandom: 1..99, each number is its own random pattern (the same every loop)
     int stoppedCell = 0;     // trigger: slot used while the transport is stopped
 };
 
@@ -273,7 +275,7 @@ inline bool applySlotSidechain (Settings& s, const Cell& c)
     if (! c.hasScOverride() || s.scMode == ScTrigger) return false;
     if (c.scMode == 0) s.scMode = ScOff;
     else if (c.scMode == 1) s.scMode = ScGate;
-    else if (c.scMode >= 5 && c.scMode <= 8) { s.scMode = ScArp; s.arpPattern = c.scMode - 5; }
+    else if (c.scMode >= 5 && c.scMode <= 9) { s.scMode = ScArp; s.arpPattern = c.scMode - 5; }
     if (c.scRate >= 0 && c.scRate < (int) scRates().size()) s.scRate = scRates()[(size_t) c.scRate].second;
     if (c.scGate >= 0) s.scGate = std::min (100, std::max (5, c.scGate)) / 100.0;
     if (c.scArpOct >= 1) s.arpOctaves = std::min (3, c.scArpOct);
@@ -530,7 +532,7 @@ public:
         std::vector<int> up;
         for (int o = 0; o < std::max (1, std::min (3, octaves)); ++o)
             for (int n : notes) if (n + 12 * o <= 127) up.push_back (n + 12 * o);
-        if (up.empty() || pattern == ArpUp || pattern == ArpRandom) return up;
+        if (up.empty() || pattern == ArpUp || pattern == ArpRandom || pattern == ArpTrueRandom) return up;
         std::vector<int> down (up.rbegin(), up.rend());
         if (pattern == ArpDown) return down;
         const size_t n = up.size();
@@ -580,6 +582,16 @@ private:
         {
             uint64_t x = ((uint64_t) step + 1) * 0x9E3779B97F4A7C15ull ^ ((uint64_t) cell + 1) * 0xC2B2AE3D27D4EB4Full;
             x ^= x >> 31; x *= 0xD6E8FEB86659FD93ull; x ^= x >> 29;
+            i = (size_t) (x % n);
+        }
+        else if (s.arpPattern == ArpTrueRandom)
+        {
+            // an independent pick for every step; the variation number picks the whole pattern (splitmix64 over variation, slot and step)
+            uint64_t x = ((uint64_t) std::max (1, s.arpVariation) << 40) ^ ((uint64_t) (cell + 1) << 20) ^ (uint64_t) (step < 0 ? 0 : step);
+            x += 0x9E3779B97F4A7C15ull;
+            x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9ull;
+            x = (x ^ (x >> 27)) * 0x94D049BB133111EBull;
+            x ^= x >> 31;
             i = (size_t) (x % n);
         }
         const int note = arpNotes[i];
