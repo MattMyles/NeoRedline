@@ -50,7 +50,6 @@
 ## Known issues and gotchas
 
 - **Standalone tempo and in-app update (22 Dec): checked in code and tests, not by hand.** The tempo reaches the engine, is limited to 20 to 300, is saved, and is not carried by `.nrseq` files (headless checks). The updater was run against the real v1.2.0 release: it found it, downloaded the 9.5 MB installer, matched GitHub's checksum and Apple's signature (Team 69XC9VDMF2), refused an unsigned file, and reported up to date, development build and unreachable correctly (`NR_TEST_UPDATE=1 C8SnapshotSynth`). Not tried: clicking it in the app, the menu, the installer opening and the app closing, or an update to a release that is actually newer. The update replaces the app only, not the Audio Units.
-- **STRUM into a slot that is also gated (found 22 Dec, not fixed).** If a strummed chord's later notes land after the gate step has already closed, the note-offs have gone by and notes can still start (with big blocks, 1000 samples or more), then hang until the next step. Rare combination; not heard in a DAW. Fix: drop pending strum notes that start after the gate closes, and test it with odd block sizes.
 - **LEVEL is MIDI-only.** NEO only outputs MIDI, so LEVEL can't change audio volume directly. It works through the VIA switch:
   - VEL (default) scales note velocity. Some sounds also get darker, and patches with velocity turned off (organs, some pads) don't respond.
   - CC7 and CC11 only work on instruments that respond to them. Massive X, Serum and Vital ignore them unless MIDI-learned.

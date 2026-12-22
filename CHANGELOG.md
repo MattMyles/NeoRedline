@@ -16,6 +16,7 @@ All notable changes to NEO // REDLINE. The format follows [Keep a Changelog](htt
 
 ### Fixed
 - **A stray note when a pattern loops (arp, and the chord timing around slot starts).** With some audio block sizes every arp mode played one extra one-sample note at the moment a slot started over (at the loop point), because the engine could land a hair before the exact boundary and count one more step of the old slot. A slot boundary now counts as reached when the playhead is within a hair of it. Checked with block sizes from 64 to 4096 across several loops.
+- **A strummed note after its gate had closed.** When a STRUM leads into a slot that is gated (or any slot it outlasts), notes that would only start after the gate step ended could still sound, with larger audio blocks, and hang until the next step. They are now left out.
 
 ## [1.2.0] - 2026-12-20
 

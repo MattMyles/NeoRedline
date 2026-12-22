@@ -849,7 +849,6 @@ int main()
             for (Pattern* pp : { &multi, &fx, &st })
                 for (int which = 0; which < 2; ++which)
                 {
-                    if (pp == &st && which == 0) continue;   // a strum that outlasts its gate step is a separate known quirk (see STATUS.md)
                     Settings g; g.scMode = ScGate; g.scRate = 0.25; g.scGate = 0.5;
                     Settings plain; const Settings& use = which == 0 ? g : plain;
                     const auto ref = run (*pp, use, 120.0, 8.0 - 1e-4, 512);
@@ -861,6 +860,15 @@ int main()
                     }
                 }
             CHECK (fxSame, "gate, glitch and strum: the same notes at the same times for every block size, across loops");
+            // a strum that would run past its gate step: the notes that would start after the gate has closed are left out
+            {
+                Settings g; g.scMode = ScGate; g.scRate = 0.25; g.scGate = 0.5;   // each step sounds for 0.125 quarter notes
+                Pattern sg = multi; sg.cells[4].setOnlyTr (TrStrum); sg.cells[4].tr[TrStrum].a = 40;   // notes 40 ms (0.08) apart: 0, 0.08, 0.16
+                auto hs = run (sg, g, 120.0, 8.0 - 1e-4, 1000);
+                int inFirstStep = 0; bool leaked = false;
+                for (auto& h : hs) { if (h.ppq >= 4.0 - 1e-3 && h.ppq < 4.125) ++inFirstStep; if (h.ppq >= 4.125 - 1e-3 && h.ppq < 4.25 - 1e-3) leaked = true; }
+                CHECK (inFirstStep == 2 && ! leaked, "strum into a gated slot: the third note would start after the gate closed, so it is left out");
+            }
         }
         // gate: each note ends half a step later; every note-on has its note-off
         std::vector<NoteEvent> all; arpRun (oneBar, ArpUp, 1, 0.25, 0.5, 512, &all);

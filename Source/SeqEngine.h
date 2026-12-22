@@ -476,7 +476,7 @@ public:
                         const auto& c = p.cells[cell];
                         if (arp) playArp (samplePos, c, se, c.velocity (s), cell, h, idx, t, rate, gateLen, out);
                         else if (cell != currentCell && c.hasTr (TrStrum))
-                            strum (samplePos, t.numSamples, t.sampleRate, c, s, out);
+                            strum (samplePos, t.numSamples, t.sampleRate, c, s, samplePos + (long) std::ceil ((nextEvent - ppqNow) / ppqPerSample - 1e-6), out);
                         else play (samplePos, c, s, c.velocity (s), out);
                     }
                     gateOpen = open;
@@ -658,7 +658,9 @@ private:
     }
 
     // STRUM: note k starts k * speed ms after the first (low to high, or high to low)
-    void strum (int sample, int numSamples, double sampleRate, const Cell& c, const Settings& s, std::vector<NoteEvent>& out)
+    // `closeAt` is the sample (counted from the start of this block) where this slot's notes end (the gate closing, or the slot's end):
+    // a strummed note that would only start after that is left out, so it can't sound once everything else has been released.
+    void strum (int sample, int numSamples, double sampleRate, const Cell& c, const Settings& s, long closeAt, std::vector<NoteEvent>& out)
     {
         soundingChannel = s.channel;
         if (c.isRest()) return;
@@ -670,6 +672,7 @@ private:
         for (size_t k = 0; k < notes.size(); ++k)
         {
             const long at = sample + (long) k * gap;
+            if (at >= closeAt) break;
             if (at < numSamples) { out.push_back ({ (int) at, true, notes[k], vel, s.channel }); sounding.push_back (notes[k]); }
             else pendingStrum.push_back ({ at - numSamples, notes[k], vel });
         }
