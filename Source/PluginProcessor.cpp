@@ -35,6 +35,9 @@ Crimson8Processor::Crimson8Processor()
         layerRaw[l] = params.getRawParameterValue ("layer" + juce::String (l + 1));
         for (int k = 0; k < kLayerSettings; ++k) layerSetRaw[l][k] = params.getRawParameterValue (layerParamId (layerSettingIds()[k], l));
     }
+   #if NR_SYNTH
+    if (wrapperType == wrapperType_Standalone) updater = std::make_unique<c8::Updater> (appVersion());
+   #endif
     settingsLinkRaw = params.getRawParameterValue ("settingsLink");
     chordLinkRaw = params.getRawParameterValue ("chordLink");
     combineRaw = params.getRawParameterValue ("combineNotes");
@@ -249,6 +252,7 @@ void Crimson8Processor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
     diagHasPlayhead.store (getPlayHead() != nullptr ? 1 : 0);
 
     c8::Transport t;
+    t.bpm = previewBpm.load();   // a host that reports a tempo overrides this below
     double barStart = std::numeric_limits<double>::quiet_NaN();
     bool hasPpq = false;
     t.sampleRate = sr;
@@ -511,7 +515,7 @@ c8::RenderedAudio Crimson8Processor::renderAudio (int loops, int sampleRate) con
     x.mix = (int) params.getRawParameterValue ("mix")->load();
     x.level = (int) params.getRawParameterValue ("level")->load();
     x.levelMode = (int) params.getRawParameterValue ("levelMode")->load();
-    x.bpm = uiBpm.load();
+    x.bpm = wrapperType == wrapperType_Standalone ? previewBpm.load() : uiBpm.load();   // the standalone app's own tempo, or the host's
     x.tsNum = juce::jmax (1, uiTsNum.load());
     x.tsDen = juce::jmax (1, uiTsDen.load());
     x.loops = juce::jmax (1, loops);
@@ -572,7 +576,11 @@ bool Crimson8Processor::synthEdited (int layer) const
 // ---------------- state ----------------
 void Crimson8Processor::getStateInformation (juce::MemoryBlock& destData)
 {
-    if (auto xml = buildState().createXml()) copyXmlToBinary (*xml, destData);
+    if (auto xml = buildState().createXml())
+    {
+        xml->setAttribute ("previewBpm", previewBpm.load());   // only the standalone app uses it; it is not part of a .nrseq file
+        copyXmlToBinary (*xml, destData);
+    }
 }
 
 // one layer's chords as a tree: M nodes for the bar splits, C nodes for the slots
@@ -702,6 +710,7 @@ void Crimson8Processor::setStateInformation (const void* data, int sizeInBytes)
     auto xml = getXmlFromBinary (data, sizeInBytes);
     if (xml == nullptr) return;
     applyState (juce::ValueTree::fromXml (*xml));
+    if (xml->hasAttribute ("previewBpm")) setPreviewBpm (xml->getDoubleAttribute ("previewBpm", 120.0));
 }
 
 void Crimson8Processor::applyState (juce::ValueTree state)
@@ -762,6 +771,15 @@ void Crimson8Processor::clearLayer (int layer)
 }
 
 // ---------------- sequence files ----------------
+juce::String Crimson8Processor::appVersion()
+{
+   #ifdef JucePlugin_VersionString
+    return JucePlugin_VersionString;
+   #else
+    return "dev";
+   #endif
+}
+
 static juce::String getApplicationVersion()
 {
    #ifdef JucePlugin_VersionString

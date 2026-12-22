@@ -18,6 +18,7 @@ public:
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
     void mouseDoubleClick (const juce::MouseEvent&) override;
+    void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
     bool dropViaHelper();   // click on DROP MIDI: hand the MIDI to NEO REDLINE Helper
     void mouseMove (const juce::MouseEvent&) override;
     void mouseExit (const juce::MouseEvent&) override;
@@ -42,7 +43,7 @@ public:
 private:
     void timerCallback() override;
 
-    enum class HitKind { None, Root, Chord, Cell, Division, Button, Step, Key, SlotOct, PlaySeq, Take, Tab, ScMenu, ScStep, SeqFile, DragMidi, PresetPrev, PresetNext, PresetMenu, Lamp, Transition, DropInfo, Fader, LevelMode, KeyMode, Layer, LayerLamp, LayerClear, Mp3, LinkSettings, LinkChords, Combine };
+    enum class HitKind { None, Root, Chord, Cell, Division, Button, Step, Key, SlotOct, PlaySeq, Take, Tab, ScMenu, ScStep, SeqFile, DragMidi, PresetPrev, PresetNext, PresetMenu, Lamp, Transition, DropInfo, Fader, LevelMode, KeyMode, Layer, LayerLamp, LayerClear, Mp3, LinkSettings, LinkChords, Combine, Bpm, Update };
     struct Hit { HitKind kind = HitKind::None; int a = 0; int b = 0; };
     Hit hitTest (juce::Point<int>) const;
 
@@ -139,6 +140,19 @@ private:
 
     // sequence files and MIDI export (and, in REDLINE SYNTH, MP3 export)
     juce::Rectangle<int> seqBtnR[3], dragR, infoR, mp3R;
+    juce::Rectangle<int> bpmNumR, bpmMinusR, bpmPlusR;   // the standalone app's tempo: [<] 120.0 [>] in the transport box
+    void nudgeBpm (double delta);
+    void showBpmEntry();
+    // "update from inside the app" (the standalone app only): the link at the bottom right of the sequence area
+    juce::Rectangle<int> updateR;
+    int lastUpdateState = 0;
+    bool updateManual = false, installerLaunched = false;
+    bool hasUpdater() const;
+    juce::String updateLabel() const;
+    void clickUpdate();
+    void showUpdateMenu();
+    void pollUpdater();
+    void finishUpdate();
     void showMp3Menu();
     void exportMp3As (int loops);
     // OUTPUT column: MIX and LEVEL faders (and CHANNEL)

@@ -5,6 +5,7 @@
 #include "../Source/SynthPresets.h"
 #include "../Source/AudioExport.h"
 #include "../Source/Mp3Encoder.h"
+#include "../Source/UpdateCheck.h"
 #include <cmath>
 #include <algorithm>
 #include <cstdio>
@@ -1657,6 +1658,17 @@ int main()
         CHECK (frames && at == mp3.size() && count > 30, "mp3: the file is a clean run of 320 kbps frames");
         CHECK (mp3.size() > 40 && std::string ((const char*) &mp3[36], 4) == "Info", "mp3: the first frame is the Info tag");
         CHECK (encodeMp3 (tl.data(), tr.data(), 0, 44100).empty(), "mp3: no audio gives no file");
+    }
+
+    // ================= update check =================
+    {
+        CHECK (isNewerVersion ("v1.2.1", "1.2.0") && isNewerVersion ("1.3.0", "1.2.9") && isNewerVersion ("2.0.0", "1.99.99"), "update: a higher version is newer");
+        CHECK (isNewerVersion ("1.2.10", "1.2.9"), "update: 1.2.10 is newer than 1.2.9 (numbers, not text)");
+        CHECK (! isNewerVersion ("1.2.0", "1.2.0") && ! isNewerVersion ("v1.2.0", "1.2.0") && ! isNewerVersion ("1.1.5", "1.2.0"), "update: the same or an older version is not newer");
+        CHECK (isNewerVersion ("1.3", "1.2.9") && ! isNewerVersion ("1.2", "1.2.0"), "update: a missing third number counts as 0");
+        CHECK (! isNewerVersion ("1.2.1", "dev") && ! isNewerVersion ("nightly", "1.2.0") && ! isNewerVersion ("", "1.2.0"), "update: a development build or a name that isn't a version never offers an update");
+        std::array<int, 3> v;
+        CHECK (parseVersion ("v1.2.3-beta", v) && v[0] == 1 && v[1] == 2 && v[2] == 3, "update: a suffix like -beta is ignored");
     }
 
     std::printf ("%d/%d checks passed\n", checks - fails, checks);

@@ -68,7 +68,7 @@ pages.append(page(2, "GETTING STARTED", "はじめに", f"""
       <p class="muted">The app remembers where you left off, so it reopens with your last sound and sequence.</p>
     </div>
     <div class="note"><span class="tag">HAVE A MIDI KEYBOARD?</span>Plug it in before or after opening the app. It should play the sound. If it doesn't, tick it in <b>Options → Audio/MIDI Settings</b>.</div>
-    <div class="note"><span class="tag">TEMPO</span>In this app the sequence always plays at <b>120 BPM</b> in <b>4/4</b>. There is no tempo control yet. When you export MIDI, the notes are the same and you set the tempo in the program you take them to.</div>
+    <div class="note"><span class="tag">TEMPO</span>This app has no DAW to give it a tempo, so it has its own: the number in the status box (starts at <b>120 BPM</b>, meter <b>4/4</b>). Click <b>&lt;</b> or <b>&gt;</b> under it to change it by 1 (hold <b>Shift</b> for 10), turn the mouse wheel over it, or double-click it and type a number (20 to 300). The app remembers it. When you export MIDI, the notes are the same whatever the tempo, and you set the tempo in the program you take them to.</div>
     <h3>THE PLAN</h3>
     <p><b>1.</b> SYNTH tab: choose a sound and test notes.<br><b>2.</b> SEQUENCER tab: build a chord progression.<br><b>3.</b> Play it, add an arpeggio or glides, stack layers.<br><b>4.</b> Save it, or export it as MIDI or MP3.</p>
   </div>
@@ -308,7 +308,7 @@ pages.append(page(10, "PLAY IT", "再生", f"""
       <li>While it plays, clicking another box only <b>selects</b> it. You can change chords as it plays: the new notes take over on the next beat, with no stuck notes.</li>
     </ul>
     <h3>THE STATUS BOX</h3>
-    <p><b>STOP</b>: nothing playing. <b>PREVIEW</b>: your loop is playing, with tempo (<b>120</b>), bar and beat.</p>
+    <p><b>STOP</b>: nothing playing. <b>PREVIEW</b>: your loop is playing, with tempo (<b>120</b> until you change it), bar and beat.</p>
     <h3>HEAR A CHORD WITHOUT PLAYING</h3>
     <p>With the loop stopped, <b>click a box</b> to hear its chord, or <b>click a key</b> (in EDIT NOTES) to hear that note.</p>
     <h3>PLAY OVER IT</h3>
@@ -316,8 +316,8 @@ pages.append(page(10, "PLAY IT", "再生", f"""
   </div>
   <div style="flex:none;width:470px">
     {fig("app_playing.png", 470, [(848, 66), (1135, 62), (390, 800)], crop=(0, 0, 1280, 900))}
-    {legend(["The <b>SEQUENCE</b> button", "<b>PREVIEW</b>, 120 BPM, with the bar and beat", "A thin line moves across the playing box"])}
-    {note("WHERE AM I?", "On the timeline, a thin line in the playing box shows where the music is now. The sequence plays at 120 BPM in 4/4.")}
+    {legend(["The <b>SEQUENCE</b> button", "<b>PREVIEW</b>, the tempo, with the bar and beat", "A thin line moves across the playing box"])}
+    {note("WHERE AM I?", "On the timeline, a thin line in the playing box shows where the music is now. The sequence plays at the tempo shown (120 BPM until you change it) in 4/4.")}
   </div>
 </div>
 <h3 style="margin-top:12px">TRY THIS</h3>
@@ -437,7 +437,8 @@ pages.append(page(14, "REFERENCE", "早見表", """
       <tr><td>KEYS DON'T SOUND ON SEQUENCER</td><td>In EDIT NOTES a click edits the chord and plays that note once. To hold a note, use the SYNTH tab's PLAY mode.</td></tr>
       <tr><td>SLIDES SOUND WRONG</td><td>The bend ranges differ. Set BEND RANGE (glide box) and BEND (SYNTH tab) to the same number.</td></tr>
       <tr><td>SPACE DOES NOTHING</td><td>Click inside the window first, or use the SEQUENCE button.</td></tr>
-      <tr><td>I WANT ANOTHER TEMPO</td><td>The app is fixed at 120 BPM (the MP3 too). Export the MIDI and set the tempo where you open it.</td></tr>
+      <tr><td>I WANT ANOTHER TEMPO</td><td>Click <b>&lt;</b> or <b>&gt;</b> under the BPM number in the status box (or double-click the number and type one). The MP3 export uses it too. In a DAW the plugin always follows the DAW's tempo instead.</td></tr>
+      <tr><td>IS THERE A NEWER VERSION?</td><td>Click <b>CHECK FOR UPDATES</b> at the bottom right of the window. If one is out, choose <b>UPDATE NOW</b>: the app downloads the installer, checks it is signed by Fisher Dynamics, opens it and closes itself. Type your Mac password in the installer, then open the app again. This updates the app only; the Audio Unit plugins in Logic come from the Audio Unit or Full Suite installer on the release page. The app also looks once when it starts, and turns the link red if there is a newer version.</td></tr>
       <tr><td>A NOTE CUTS OUT</td><td>Two layers play the same note and COMBINE NOTES is off, so one layer letting go ends both. Turn COMBINE NOTES on, or give the layers different octaves.</td></tr>
     </table>
     <div class="note"><span class="tag">FISHER DYNAMICS</span>NEO // REDLINE and REDLINE SYNTH. Free and open source (AGPL-3.0): github.com/MattMyles/NeoRedline</div>

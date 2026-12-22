@@ -24,6 +24,9 @@ Crimson8Editor::Crimson8Editor (Crimson8Processor& p) : AudioProcessorEditor (p)
     fileMode = true;
    #endif
     setSize (1280, 900);
+   #if NR_SYNTH
+    if (fileMode) proc.startUpdateCheckOnce();   // quietly, once: the label turns red if a newer version is out
+   #endif
     setWantsKeyboardFocus (true);
     // 10% transparency: Logic's window background shows through slightly
     setOpaque (false);
@@ -52,6 +55,9 @@ void Crimson8Editor::resized()
     takeR      = { W - 372 - 112, 18, 104, 29 };
     playSeqR   = { W - 372 - 112, 51, 104, 29 };
     lampR = { W - 372 + 12, 26, 92, 46 };
+    bpmNumR = { W - 254, 26, 90, 30 };
+    bpmMinusR = { W - 254, 58, 22, 16 };
+    bpmPlusR = { W - 254 + 68, 58, 22, 16 };
     {
         const int px = (int) std::ceil (headerTextX());
         const int pw = playSeqR.getX() - 12 - px;
@@ -88,6 +94,7 @@ void Crimson8Editor::resized()
     }
    #endif
     timelineR = { 24, 672, W - 48, 210 };
+    updateR = { timelineR.getRight() - 340, timelineR.getBottom() + 2, 340, getHeight() - timelineR.getBottom() - 4 };
     {
         // APPLY TO switch at the right end of the SLOT panel's title bar: [SEQUENCE | SLOT | reset]
         const int right = readoutR.getRight(), y = readoutR.getY() + 2;
@@ -253,7 +260,7 @@ void Crimson8Editor::resized()
 }
 
 // =====================================================================
-void Crimson8Editor::timerCallback() { ++uiTicks; proc.selectedCell.store (selected); repaint(); }
+void Crimson8Editor::timerCallback() { ++uiTicks; proc.selectedCell.store (selected); pollUpdater(); repaint(); }
 
 void Crimson8Editor::paint (juce::Graphics& g)
 {
@@ -438,7 +445,30 @@ void Crimson8Editor::drawHeader (juce::Graphics& g)
         g.setFont (mono (9.5f));
         g.drawText (small, rr.withTrimmedTop (32.f), juce::Justification::centredLeft);
     };
-    col (c1.removeFromLeft (90.f), juce::String (proc.uiBpm.load(), 1), "BPM");
+    if (fileMode)
+    {
+        // the standalone app has no host: its tempo is set here, with [<] and [>] (Shift: 10 at a time), the mouse wheel, or a double-click to type
+        c1.removeFromLeft (90.f);
+        const bool hovNum = hover.kind == HitKind::Bpm && hover.a == 0;
+        g.setColour (hovNum ? kRedHot : kInk);
+        g.setFont (mono (24.f));
+        g.drawText (juce::String (proc.getPreviewBpm(), 1), bpmNumR.toFloat(), juce::Justification::centredLeft);
+        for (int k = 0; k < 2; ++k)
+        {
+            const auto br = (k == 0 ? bpmMinusR : bpmPlusR).toFloat();
+            const bool hv = hover.kind == HitKind::Bpm && hover.a == (k == 0 ? -1 : 1);
+            g.setColour (hv ? kRed : kPanel2);
+            g.fillRect (br);
+            g.setColour (hv ? kBg : kInk);
+            g.setFont (latin (13.f));
+            g.drawText (k == 0 ? "<" : ">", br, juce::Justification::centred);
+        }
+        g.setColour (kGrey);
+        g.setFont (mono (9.5f));
+        g.drawText ("BPM", juce::Rectangle<float> ((float) bpmMinusR.getRight(), (float) bpmMinusR.getY(), (float) (bpmPlusR.getX() - bpmMinusR.getRight()), 16.f), juce::Justification::centred);
+    }
+    else
+        col (c1.removeFromLeft (90.f), juce::String (proc.uiBpm.load(), 1), "BPM");
     col (c1.removeFromLeft (66.f), juce::String (bar) + "." + juce::String (beat), "BAR.BEAT");
     col (c1, juce::String (tsN) + "/" + juce::String (tsD), "METER");
 
@@ -837,6 +867,13 @@ void Crimson8Editor::drawTimeline (juce::Graphics& g, const c8::Pattern& pat)
 // =====================================================================
 Crimson8Editor::Hit Crimson8Editor::hitTest (juce::Point<int> p) const
 {
+    if (fileMode)
+    {
+        if (hasUpdater() && updateR.contains (p)) return { HitKind::Update, 0, 0 };
+        if (bpmMinusR.contains (p)) return { HitKind::Bpm, -1, 0 };
+        if (bpmPlusR.contains (p))  return { HitKind::Bpm, 1, 0 };
+        if (bpmNumR.contains (p))   return { HitKind::Bpm, 0, 0 };
+    }
     if (playSeqR.contains (p))   return { HitKind::PlaySeq, 0, 0 };
     if (takeR.contains (p)) return { HitKind::Take, 0, 0 };
    #if NR_SYNTH
@@ -917,6 +954,8 @@ void Crimson8Editor::mouseDown (const juce::MouseEvent& e)
     switch (h.kind)
     {
         case HitKind::PlaySeq: proc.toggleSequencePreview(); break;
+        case HitKind::Update: clickUpdate(); break;
+        case HitKind::Bpm: if (h.a != 0) nudgeBpm (h.a * (e.mods.isShiftDown() ? 10.0 : 1.0)); break;
         case HitKind::Take: clickTake(); break;
         case HitKind::Tab:
            #if NR_SYNTH
@@ -2022,6 +2061,18 @@ void Crimson8Editor::drawSequenceTools (juce::Graphics& g)
     const bool showToast = toast.isNotEmpty() && juce::Time::getMillisecondCounter() < toastUntil;
     auto hintR = juce::Rectangle<int> (timelineR.getX(), timelineR.getBottom() + 2, timelineR.getWidth(), getHeight() - timelineR.getBottom() - 4);
     g.setFont (mono (10.f));
+   #if NR_SYNTH
+    if (fileMode && hasUpdater())
+    {
+        hintR.removeFromRight (updateR.getWidth() + 8);
+        const auto st = proc.updater->state();
+        const bool hot = st == c8::Updater::Available || st == c8::Updater::Downloading || st == c8::Updater::Ready;
+        const bool hov = hover.kind == HitKind::Update;
+        g.setColour (hot ? kRedHot : (hov ? kRed : kGrey));
+        g.drawFittedText (updateLabel(), updateR, juce::Justification::centredRight, 1, 0.7f);
+    }
+   #endif
+    g.setFont (mono (10.f));
     g.setColour (showToast ? kRedHot : kGrey);
     g.drawFittedText (showToast ? toast : juce::String ("CLICK A SLOT, THEN PICK ROOT + CHORD  //  SPLIT BARS WITH 1 . 1/2 . 1/4"),
                       hintR, juce::Justification::centredLeft, 1, 0.7f);
@@ -2856,9 +2907,192 @@ void Crimson8Editor::drawTransitionIcons (juce::Graphics& g, const c8::Pattern& 
     }
 }
 
+// ---------------- update from inside the app (the standalone app) ----------------
+bool Crimson8Editor::hasUpdater() const
+{
+   #if NR_SYNTH
+    return proc.updater != nullptr;
+   #else
+    return false;
+   #endif
+}
+
+juce::String Crimson8Editor::updateLabel() const
+{
+   #if NR_SYNTH
+    if (proc.updater == nullptr) return {};
+    const auto& u = *proc.updater;
+    switch (u.state())
+    {
+        case c8::Updater::Checking:    return "CHECKING FOR UPDATES...";
+        case c8::Updater::Available:   return "UPDATE AVAILABLE: V" + u.info().version.toUpperCase() + "   -   CLICK TO UPDATE";
+        case c8::Updater::Downloading: return "DOWNLOADING THE UPDATE  " + juce::String (juce::roundToInt (u.progress() * 100.f)) + " %";
+        case c8::Updater::Ready:       return "OPENING THE INSTALLER...";
+        default:                       return u.versionIsKnown() ? "V" + u.currentVersion().toUpperCase() + "   -   CHECK FOR UPDATES" : juce::String ("DEVELOPMENT BUILD");
+    }
+   #else
+    return {};
+   #endif
+}
+
+void Crimson8Editor::clickUpdate()
+{
+   #if NR_SYNTH
+    if (proc.updater == nullptr) return;
+    auto& u = *proc.updater;
+    switch (u.state())
+    {
+        case c8::Updater::Available: showUpdateMenu(); break;
+        case c8::Updater::Checking:
+        case c8::Updater::Downloading: break;
+        case c8::Updater::Ready: finishUpdate(); break;
+        default:
+            if (! u.versionIsKnown()) { say ("THIS IS A DEVELOPMENT BUILD  //  IT DOES NOT CHECK FOR UPDATES"); break; }
+            updateManual = true;
+            u.check();
+            say ("CHECKING FOR UPDATES...");
+            break;
+    }
+   #endif
+}
+
+void Crimson8Editor::showUpdateMenu()
+{
+   #if NR_SYNTH
+    if (proc.updater == nullptr) return;
+    const auto i = proc.updater->info();
+    juce::PopupMenu m;
+    m.setLookAndFeel (menuLook.get());
+    m.addSectionHeader ("VERSION " + i.version.toUpperCase() + " IS OUT  (THIS IS " + proc.updater->currentVersion().toUpperCase() + ")");
+    if (i.assetUrl.isNotEmpty())
+        m.addItem (1, "UPDATE NOW   -   downloads the installer, opens it, and closes this app so it can be replaced");
+    else
+        m.addItem (1, "OPEN THE DOWNLOAD PAGE   -   this release has no Mac app installer");
+    m.addItem (2, "WHAT'S NEW   -   open the release notes in your browser");
+    m.addItem (3, "NOT NOW");
+    juce::Component::SafePointer<Crimson8Editor> safe (this);
+    m.showMenuAsync (menuOptionsFor (*this, juce::PopupMenu::Options().withTargetComponent (this)
+                                               .withTargetScreenArea (localAreaToGlobal (updateR))
+                                               .withMinimumWidth (updateR.getWidth())),
+                     [safe, i] (int result)
+                     {
+                         if (safe == nullptr || result <= 0 || safe->proc.updater == nullptr) return;
+                         if (result == 1 && i.assetUrl.isNotEmpty()) { safe->updateManual = true; safe->proc.updater->download(); safe->say ("DOWNLOADING THE UPDATE..."); }
+                         else if (result == 1 || result == 2) juce::URL (i.pageUrl).launchInDefaultBrowser();
+                     });
+   #endif
+}
+
+void Crimson8Editor::pollUpdater()
+{
+   #if NR_SYNTH
+    if (proc.updater == nullptr) return;
+    const int st = (int) proc.updater->state();
+    if (st == lastUpdateState) return;
+    const int before = lastUpdateState;
+    lastUpdateState = st;
+    switch (st)
+    {
+        case c8::Updater::UpToDate:
+            if (updateManual) say ("UP TO DATE  //  V" + proc.updater->currentVersion().toUpperCase() + " IS THE LATEST");
+            updateManual = false;
+            break;
+        case c8::Updater::Available:
+            if (updateManual) showUpdateMenu();
+            updateManual = false;
+            break;
+        case c8::Updater::Failed:
+            if (updateManual || before == (int) c8::Updater::Downloading) say (proc.updater->message());
+            updateManual = false;
+            break;
+        case c8::Updater::Ready: finishUpdate(); break;
+        default: break;
+    }
+   #endif
+}
+
+void Crimson8Editor::finishUpdate()
+{
+   #if NR_SYNTH
+    if (proc.updater == nullptr || installerLaunched) return;
+    installerLaunched = true;
+    say ("OPENING THE INSTALLER  //  THIS APP CLOSES SO IT CAN BE REPLACED. OPEN IT AGAIN WHEN THE INSTALLER IS DONE");
+    const auto pkg = proc.updater->downloaded();
+    juce::Timer::callAfterDelay (1200, [pkg]
+    {
+        c8::Updater::openInstaller (pkg);
+        juce::Timer::callAfterDelay (1500, [] { juce::JUCEApplicationBase::quit(); });
+    });
+   #endif
+}
+
+void Crimson8Editor::nudgeBpm (double delta)
+{
+    proc.setPreviewBpm (proc.getPreviewBpm() + delta);
+    repaint();
+}
+
+void Crimson8Editor::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
+{
+    if (fileMode && bpmNumR.expanded (30, 0).contains (e.getPosition()) && w.deltaY != 0.f)
+        nudgeBpm ((w.deltaY > 0.f ? 1.0 : -1.0) * (e.mods.isShiftDown() ? 10.0 : 1.0));
+    else
+        juce::Component::mouseWheelMove (e, w);
+}
+
+// double-click on the tempo: type a value
+struct BpmEntryPanel : juce::Component, juce::TextEditor::Listener
+{
+    BpmEntryPanel (Crimson8Processor& p, juce::Component::SafePointer<Crimson8Editor> ed) : proc (p), editor (ed)
+    {
+        setSize (150, 66);
+        edit.setFont (mono (20.f));
+        edit.setColour (juce::TextEditor::backgroundColourId, kBg);
+        edit.setColour (juce::TextEditor::textColourId, kInk);
+        edit.setColour (juce::TextEditor::highlightColourId, kRed);
+        edit.setColour (juce::TextEditor::highlightedTextColourId, kBg);
+        edit.setColour (juce::TextEditor::outlineColourId, kRedDim);
+        edit.setColour (juce::TextEditor::focusedOutlineColourId, kRed);
+        edit.setJustification (juce::Justification::centred);
+        edit.setInputRestrictions (6, "0123456789.");
+        edit.setText (juce::String (proc.getPreviewBpm(), 1), false);
+        edit.addListener (this);
+        addAndMakeVisible (edit);
+        edit.setBounds (12, 28, getWidth() - 24, 30);
+    }
+    void paint (juce::Graphics& g) override
+    {
+        g.setColour (kRed); g.fillRect (12, 8, 4, 14);
+        g.setColour (kInk); g.setFont (latin (13.f).withExtraKerningFactor (0.12f));
+        g.drawText ("TEMPO (BPM)", 22, 6, 120, 18, juce::Justification::centredLeft);
+    }
+    void textEditorReturnKeyPressed (juce::TextEditor& t) override
+    {
+        const double v = t.getText().getDoubleValue();
+        if (v >= 20.0) proc.setPreviewBpm (v);
+        if (editor != nullptr) editor->repaint();
+        if (auto* box = findParentComponentOfClass<juce::CallOutBox>()) box->dismiss();
+    }
+    void textEditorEscapeKeyPressed (juce::TextEditor&) override { if (auto* box = findParentComponentOfClass<juce::CallOutBox>()) box->dismiss(); }
+    void parentHierarchyChanged() override
+    {
+        juce::MessageManager::callAsync ([sp = juce::Component::SafePointer<BpmEntryPanel> (this)] { if (sp) { sp->edit.grabKeyboardFocus(); sp->edit.selectAll(); } });
+    }
+    Crimson8Processor& proc;
+    juce::Component::SafePointer<Crimson8Editor> editor;
+    juce::TextEditor edit;
+};
+
+void Crimson8Editor::showBpmEntry()
+{
+    auto& box = juce::CallOutBox::launchAsynchronously (std::make_unique<BpmEntryPanel> (proc, juce::Component::SafePointer<Crimson8Editor> (this)), bpmNumR, this);
+    box.setLookAndFeel (menuLook.get());
+}
+
 void Crimson8Editor::mouseDoubleClick (const juce::MouseEvent& e)
 {
     const auto h = hitTest (e.getPosition());
+    if (h.kind == HitKind::Bpm && h.a == 0) { showBpmEntry(); return; }
     if (h.kind != HitKind::Transition) return;
     for (const auto& ic : transitionIcons (proc.getPattern()))
         if (ic.cell == h.a) { showTransitionPopup (ic.cell, ic.centre); break; }

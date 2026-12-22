@@ -12,6 +12,7 @@
 #if NR_SYNTH
  #include "SynthEngine.h"
  #include "AudioExport.h"
+ #include "Updater.h"
 #endif
 
 class Crimson8Processor : public juce::AudioProcessor
@@ -181,12 +182,23 @@ public:
     std::atomic<int> uiPlayingCell { -1 };
     std::atomic<int> selectedCell { 0 };   // the editor's selected slot (used by Trigger while stopped)
     std::atomic<double> uiPpq { 0.0 }, uiBpm { 120.0 };
+    static juce::String appVersion();   // "1.2.0", or "dev" for a build that doesn't know its version
+    // The tempo the standalone app runs at. A host's tempo always wins; this only applies when there is no host (the standalone app).
+    std::atomic<double> previewBpm { 120.0 };
+    double getPreviewBpm() const { return previewBpm.load(); }
+    void setPreviewBpm (double bpm) { previewBpm.store (juce::jlimit (20.0, 300.0, std::round (bpm * 10.0) / 10.0)); }
     std::atomic<bool> uiPlaying { false };
     std::atomic<bool> uiInternal { false };
     std::atomic<bool> uiHostPlaying { false };
     std::atomic<bool> uiRecording { false };   // Logic is recording (needs the JUCE AU patch in cmake/patch_juce.cmake)
     std::atomic<int> uiTsNum { 4 }, uiTsDen { 4 };
 
+public:
+   #if NR_SYNTH
+    // "update from inside the app": only the standalone app has one (the plugins are updated by installing a new version)
+    std::unique_ptr<c8::Updater> updater;
+    void startUpdateCheckOnce() { if (updater != nullptr && updater->state() == c8::Updater::Idle) updater->check(); }
+   #endif
 private:
     // NEO // REDLINE as a VST3 is an instrument with a silent output (see makeBuses); every other format stays a MIDI effect
     const bool asVst3Instrument = juce::PluginHostType::getPluginLoadedAs() == juce::AudioProcessor::wrapperType_VST3;

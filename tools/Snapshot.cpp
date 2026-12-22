@@ -869,6 +869,56 @@ static bool checkTransitionState()
 }
 
 #if NR_SYNTH
+// "Update from inside the app", against the real GitHub release. Runs only when NR_TEST_UPDATE is set (it needs the internet).
+static bool checkUpdater()
+{
+    bool ok = true;
+    auto fail = [&] (const juce::String& msg) { std::fprintf (stderr, "updater check FAILED: %s\n", msg.toRawUTF8()); ok = false; };
+    auto wait = [] (c8::Updater& u, std::initializer_list<c8::Updater::State> done, int seconds)
+    {
+        for (int i = 0; i < seconds * 10; ++i)
+        {
+            for (auto s : done) if (u.state() == s) return true;
+            juce::Thread::sleep (100);
+        }
+        return false;
+    };
+    const auto tmp = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("redline_update_test");
+    tmp.deleteRecursively();
+
+    { c8::Updater u ("99.0.0"); u.check();
+      if (! wait (u, { c8::Updater::UpToDate, c8::Updater::Failed }, 30) || u.state() != c8::Updater::UpToDate) fail ("a newer app than the latest release must report up to date: " + u.message()); }
+    { c8::Updater u ("dev"); u.check(); juce::Thread::sleep (300); if (u.state() != c8::Updater::Idle) fail ("a development build must not check"); }
+    { c8::Updater u ("1.0.0", "MattMyles/NoSuchRepoAtAll"); u.check();
+      if (! wait (u, { c8::Updater::Failed, c8::Updater::Available }, 30) || u.state() != c8::Updater::Failed) fail ("an unreachable release must report a failure, not an update"); }
+    {
+        // an old app: the latest release is newer, the installer downloads, matches its checksum and is signed by us
+        c8::Updater u ("1.0.0", "MattMyles/NeoRedline", "REDLINE-SYNTH-macOS-Standalone.pkg", tmp);
+        u.check();
+        if (! wait (u, { c8::Updater::Available, c8::Updater::Failed }, 30) || u.state() != c8::Updater::Available) { fail ("an old app must be offered the latest release: " + u.message()); return false; }
+        const auto info = u.info();
+        std::printf ("update: latest is %s, %s, %lld bytes, sha256 %s\n", info.version.toRawUTF8(), info.assetName.toRawUTF8(), (long long) info.size, info.sha256.substring (0, 12).toRawUTF8());
+        if (info.assetUrl.isEmpty() || info.sha256.length() != 64) fail ("the release must name its installer and checksum");
+        u.download();
+        if (! wait (u, { c8::Updater::Ready, c8::Updater::Failed }, 180) || u.state() != c8::Updater::Ready) { fail ("the installer must download and verify: " + u.message()); return false; }
+        const auto f = u.downloaded();
+        if (! f.existsAsFile() || f.getSize() != info.size) fail ("the downloaded installer is missing or the wrong size");
+        std::printf ("update: downloaded %s (%lld bytes), checksum and signature verified\n", f.getFileName().toRawUTF8(), (long long) f.getSize());
+    }
+    {
+        // something that isn't our signed installer is refused and removed: a real asset (right checksum) that is a zip, not a signed package
+        c8::Updater u ("1.0.0", "MattMyles/NeoRedline", "NEO-REDLINE-macOS-VST3.zip", tmp);
+        u.check();
+        if (! wait (u, { c8::Updater::Available, c8::Updater::Failed }, 30) || u.state() != c8::Updater::Available) { fail ("could not look up the zip: " + u.message()); return false; }
+        u.download();
+        if (! wait (u, { c8::Updater::Ready, c8::Updater::Failed }, 180) || u.state() != c8::Updater::Failed) fail ("a download that isn't signed by us must be refused");
+        if (tmp.getChildFile ("NEO-REDLINE-macOS-VST3.zip").exists()) fail ("a refused download must be deleted");
+        std::printf ("update: unsigned file refused: %s\n", u.message().toRawUTF8());
+    }
+    tmp.deleteRecursively();
+    return ok;
+}
+
 // Every layer has its own sound
 static bool checkLayerSounds (Crimson8Editor& e, Crimson8Processor& live, const juce::String& out)
 {
@@ -1067,6 +1117,11 @@ int main (int argc, char** argv)
    #if NR_SYNTH
     if (! checkSynth()) return 1;
     std::puts ("synth smoke test passed");
+    if (std::getenv ("NR_TEST_UPDATE") != nullptr)
+    {
+        if (! checkUpdater()) return 1;
+        std::puts ("updater test passed");
+    }
    #else
     if (! checkTransport()) { std::fprintf (stderr, "transport/recording smoke test FAILED\n"); return 1; }
     std::puts ("transport/recording smoke test passed");
@@ -1111,7 +1166,31 @@ int main (int argc, char** argv)
     setParam ("scMode", 1.f); setParam ("scRate", 4.f); setParam ("scGate", 35.f);   // Gate, 1/8, 35%
     save (*e, out + "/redline_playing.png");
     e->setFileMode (true);
+    {
+        // the standalone app's own tempo: reaches the engine, is limited to 20 to 300, and survives the state round trip
+        auto fail = [&] (const juce::String& msg) { std::fprintf (stderr, "standalone tempo check FAILED: %s\n", msg.toRawUTF8()); std::exit (1); };
+        proc.setPreviewBpm (90.0);
+        juce::AudioBuffer<float> audio (2, 512); juce::MidiBuffer midi;
+        proc.prepareToPlay (48000.0, 512); proc.processBlock (audio, midi);
+        if (std::abs (proc.uiBpm.load() - 90.0) > 1e-6) fail ("the standalone tempo must reach the engine");
+        proc.setPreviewBpm (1000.0); if (proc.getPreviewBpm() != 300.0) fail ("the tempo must stop at 300 BPM");
+        proc.setPreviewBpm (3.0);    if (proc.getPreviewBpm() != 20.0)  fail ("the tempo must stop at 20 BPM");
+        proc.setPreviewBpm (133.46); if (proc.getPreviewBpm() != 133.5) fail ("the tempo is kept to one decimal");
+        juce::MemoryBlock st; proc.getStateInformation (st);
+        { Crimson8Processor b; b.setStateInformation (st.getData(), (int) st.getSize()); if (b.getPreviewBpm() != 133.5) fail ("the standalone tempo did not survive the state round trip"); }
+        const auto f = juce::File (out).getChildFile ("tempo_test.nrseq");
+        proc.saveSequence (f);
+        { Crimson8Processor b; b.loadSequence (f); if (b.getPreviewBpm() != 120.0) fail ("a sequence file must not carry a tempo"); }
+        f.deleteFile();
+        proc.setPreviewBpm (128.0);
+        proc.presetName = "INIT";
+    }
     save (*e, out + "/redline_filemode.png");
+   #if NR_SYNTH
+    proc.updater = std::make_unique<c8::Updater> ("1.2.0");   // the standalone app has one; this shows its link at the bottom right
+    save (*e, out + "/redline_update_link.png");
+    proc.updater.reset();
+   #endif
     e->setFileMode (false);
     setParam ("scMode", 7.f); setParam ("scRate", 7.f); setParam ("scGate", 60.f); setParam ("arpOct", 2.f);   // Arp Up/Down, 1/16, 60 %, 2 octaves
     save (*e, out + "/redline_arp.png");
