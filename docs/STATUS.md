@@ -1,12 +1,14 @@
 # Status — where things stand
 
-*Last updated: 20 December 2026.*
+*Last updated: 22 December 2026.*
 
 ## Released
 
-**v1.2.0**, published 20 Dec 2026: https://github.com/MattMyles/NeoRedline/releases/tag/v1.2.0 (four layers, a sound per layer, stacking transitions, MP3 export; signed and notarized Mac installers). Earlier: v1.1.5 (signed installers), v1.0.0 (11 Dec 2026).
+**v1.3.0**, published 22 Dec 2026: https://github.com/MattMyles/NeoRedline/releases/tag/v1.3.0 (ARP TRUE RANDOM with 99 variations, rolled-chord arp, standalone tempo and in-app update, NEO // REDLINE VST3 registered as an instrument for Live and Cubase, loop-point and strum fixes; signed and notarized Mac installers).
 
-## Features (the ones through 1.1.5 and in 1.2.0; "Verified in Logic" is still the open column)
+Previous: v1.2.0, published 20 Dec 2026: https://github.com/MattMyles/NeoRedline/releases/tag/v1.2.0 (four layers, a sound per layer, stacking transitions, MP3 export; signed and notarized Mac installers). Earlier: v1.1.5 (signed installers), v1.0.0 (11 Dec 2026).
+
+## Features (the ones through 1.1.5, in 1.2.0 and in 1.3.0; "Verified in Logic" is still the open column)
 
 | Feature | Engine tests | Built in CI | Verified in Logic |
 |---|---|---|---|

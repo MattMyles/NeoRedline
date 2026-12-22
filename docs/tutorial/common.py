@@ -118,7 +118,7 @@ def note(tag, text):
 
 
 
-def page(n, total, en, ja, inner, ghost="音", label="INSTRUCTIONS", version="1.2.0"):
+def page(n, total, en, ja, inner, ghost="音", label="INSTRUCTIONS", version="1.3.0"):
     return f"""
 <section class="page">
   <div class="grid"></div><div class="ghost jp">{ghost}</div>

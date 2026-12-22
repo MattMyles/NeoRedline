@@ -32,7 +32,7 @@ INSTALL_COMMON = """
 <h3>THE TWO PLUGINS</h3>
 <table>
   <tr><td>REDLINE SYNTH</td><td><span class="chip">INSTRUMENT</span> A synthesizer with the chord sequencer built in. It makes its own sound and answers MIDI notes. In every DAW this is the one to use.</td></tr>
-  <tr><td>NEO // REDLINE</td><td><span class="chip">MIDI EFFECT</span> The same sequencer with no sound of its own: it sends chords to an instrument. How well it works depends on the DAW (see page 2). Its VST3 is registered to hosts as an <b>effect</b>.</td></tr>
+  <tr><td>NEO // REDLINE</td><td><span class="chip">MIDI EFFECT</span> The same sequencer with no sound of its own: it sends chords to an instrument. How well it works depends on the DAW (see page 2). Its VST3 is registered to hosts as an <b>instrument</b> with a silent output (the VST3 format has no MIDI-effect type, and Ableton Live and Cubase only take MIDI from an instrument); its Audio Unit is a MIDI effect.</td></tr>
 </table>
 <h3>MAC, WINDOWS AND LINUX</h3>
 <ul>
@@ -58,7 +58,7 @@ def cover(name, ja, blurb):
     <div class="jpt jp">{ja}</div>
     <div class="sub">{blurb}</div>
   </div>
-  <div class="meta mono">FISHER DYNAMICS &nbsp;//&nbsp; VERSION 1.2.0 &nbsp;//&nbsp; DECEMBER 2026</div>
+  <div class="meta mono">FISHER DYNAMICS &nbsp;//&nbsp; VERSION 1.3.0 &nbsp;//&nbsp; DECEMBER 2026</div>
   <div class="bottomrule"></div><div class="bottomstripe hazard"></div>
 </section>"""
 
@@ -158,7 +158,7 @@ def ableton():
     p.append(page(2, "WHAT WORKS IN LIVE", "対応状況", f"""
 {status_rows([
  ("REDLINE SYNTH<br><span class='muted'>instrument</span>", "YES", "yes", "Live hosts VST3 and Audio Unit instruments. They go on a <b>MIDI track</b>, receive its notes and make sound (Live manual, chapter 25: Using Plug-Ins)."),
- ("NEO // REDLINE<br><span class='muted'>MIDI effect</span>", "NOT AS A LIVE EFFECT", "no", "Live's MIDI Effects category holds Live's own devices. Third-party VST3 and AU plug-ins are listed as instruments or audio effects only, and Live's manual doesn't describe one plug-in feeding MIDI to another; some plug-in makers' guides say it isn't possible (Ableton forum and plug-in makers' guides). You can still use NEO // REDLINE's sequencer inside REDLINE SYNTH, which has the same one."),
+ ("NEO // REDLINE<br><span class='muted'>MIDI effect</span>", "TRY IT (UNTESTED)", "maybe", "Live's MIDI Effects category holds Live's own devices, so a third-party plug-in can't sit there. Live can take MIDI from an instrument plug-in on another track, though, and from version 1.3.0 NEO // REDLINE's VST3 is an instrument with a silent output (earlier versions were refused: <i>This VST3 plug-in could not be opened</i>). Steps are on page 3. We haven't tried this in Live yet. REDLINE SYNTH has the same sequencer built in."),
  ("MIDI files<br><span class='muted'>export / import</span>", "YES", "yes", "Save the sequence with <b>EXPORT .MID</b> and drag the file from Explorer or Finder onto a MIDI track (Live manual: MIDI Files). The chords become a clip you can play with any Live instrument."),
 ])}
 <div class="cols" style="margin-top:14px">
@@ -181,7 +181,7 @@ def ableton():
       <li>In the browser's left column, click <b>Plug-Ins</b>. <b>REDLINE SYNTH</b> appears with a <b>keyboard</b> in its icon, which marks an instrument.</li>
     </ol>
     <div class="note"><span class="tag">MAC: TWO COPIES?</span>On a Mac, REDLINE SYNTH can show up twice, as an Audio Unit and as a VST3. Use either one, but not both in the same project.</div>
-    <div class="note"><span class="tag">WHAT YOU'LL SEE</span>NEO // REDLINE is registered as an effect, so it appears among the audio effects. On a MIDI track it can't do anything useful; leave it out.</div>
+    <div class="note"><span class="tag">NEO // REDLINE IN LIVE (UNTESTED)</span>From 1.3.0 NEO // REDLINE's VST3 is an instrument with a silent output, so it appears among the instruments. To hear its chords: put it on a MIDI track; put the instrument you want on a second MIDI track; on the second track set <b>MIDI From</b> to the first track and, in the box below it, choose <b>NEO // REDLINE</b>; press Play. We haven't tried this in Live. If you see <i>This VST3 plug-in could not be opened</i>, you have 1.2.0 or older: delete the old <code>NEO REDLINE.vst3</code> and install the new one.</div>
   </div>
 </div>""", "導", n))
     p.append(page(4, "THE BASICS", "基本", basics(n), "基", n))
@@ -233,7 +233,8 @@ def ableton():
         ("NOT IN THE BROWSER", "Settings → Plug-Ins: turn on the VST3 (and, on Mac, Audio Units) source and click <b>Rescan</b>. Check the files are in the folder on page 3."),
         ("NO SOUND", "The plugin must be on a <b>MIDI track</b>. Check the track isn't muted, the track's output goes to Main, and REDLINE SYNTH's <b>VOLUME</b> (SYNTH tab) is up. Press Play in Live."),
         ("CHORDS DON'T FOLLOW THE TRANSPORT", "Make sure Live is actually playing (not just previewing). The status box in the plugin says <b>PLAY</b> when it follows Live."),
-        ("NEO // REDLINE DOES NOTHING", "Live can't use a third-party MIDI effect. Use REDLINE SYNTH, or export the MIDI."),
+        ("NEO // REDLINE 'COULD NOT BE OPENED'", "That is version 1.2.0 or older. Delete the old NEO REDLINE.vst3, install 1.3.0 or newer and rescan (hold Alt while clicking Rescan). If it still fails, use REDLINE SYNTH or export the MIDI."),
+        ("NEO // REDLINE OPENS BUT NOTHING PLAYS", "Check the second track's MIDI From (page 3). If you can't get the routing working, use REDLINE SYNTH or export the MIDI."),
     ] + COMMON_TROUBLE, NOT_TESTED.format(daw="Ableton Live", extra=" (version 12 manual)") + """
 <div class="note"><span class="tag">SOURCES</span>Ableton Reference Manual, version 12: "Using Plug-Ins" and "MIDI Files". Whether Live accepts third-party MIDI effects comes from Ableton's own forum and plug-in makers' guides, not from the manual.</div>"""), "助", n))
     return n, p
@@ -289,7 +290,7 @@ def flstudio():
     <h3>B · NEO // REDLINE SENDING MIDI TO ANOTHER INSTRUMENT</h3>
     <p class="muted">This uses FL Studio's plugin wrapper ports, as described in the FL Studio manual and Image-Line's forum for other MIDI-generating plug-ins. We haven't tried it with NEO // REDLINE.</p>
     <ol>
-      <li>Load <b>NEO // REDLINE</b> in an effect slot of a Mixer track (it is registered as an effect).</li>
+      <li>Add <b>NEO // REDLINE</b> as a channel in the Channel Rack (from 1.3.0 its VST3 is registered as an instrument; older versions as an effect, in a Mixer slot).</li>
       <li>Click the plugin wrapper's <b>gear</b> icon, then the <b>Settings</b> tab. Set the <b>MIDI Output port</b> to a number, for example <b>1</b>. Any number works.</li>
       <li>Add your instrument (any VST) as a channel. In <i>its</i> wrapper settings set the <b>Input port</b> to the same number.</li>
       <li>Press Play. The chords NEO // REDLINE makes should play through your instrument.</li>
@@ -333,7 +334,7 @@ def cubase():
     p.append(page(2, "WHAT WORKS IN CUBASE", "対応状況", f"""
 {status_rows([
  ("REDLINE SYNTH<br><span class='muted'>instrument</span>", "YES", "yes", "Cubase hosts VST3 instruments on <b>Instrument tracks</b>. On a Mac Cubase uses VST3 only, not Audio Units, so the VST3 must be installed."),
- ("NEO // REDLINE<br><span class='muted'>MIDI effect</span>", "NOT LIVE", "no", "Cubase's MIDI inserts are for Steinberg's own MIDI modifiers, not third-party VST3 plug-ins. A third-party plug-in can send MIDI to another track only if it is an <b>instrument</b> with a MIDI output (Steinberg forum). NEO // REDLINE is registered as an effect, so Cubase can't use it that way."),
+ ("NEO // REDLINE<br><span class='muted'>MIDI effect</span>", "TRY IT (UNTESTED)", "maybe", "Cubase's MIDI inserts are for Steinberg's own MIDI modifiers, not third-party VST3 plug-ins. A third-party plug-in can send MIDI to another track only if it is an <b>instrument</b> with a MIDI output (Steinberg forum). From version 1.3.0 NEO // REDLINE's VST3 is exactly that. How you route an instrument's MIDI output to another track depends on your Cubase version, and we haven't tried it. REDLINE SYNTH and the MIDI file always work."),
  ("MIDI files<br><span class='muted'>export / import</span>", "YES", "yes", "Save with <b>EXPORT .MID</b> and import it (File → Import → MIDI File, or drag the file onto a track)."),
 ])}
 <div class="cols" style="margin-top:14px">
@@ -355,7 +356,7 @@ def cubase():
       <li>If it's missing, confirm the <code>.vst3</code> is in the folder for your system and that you are using the 64-bit Cubase.</li>
     </ol>
     <div class="note"><span class="tag">MAC: INSTALL THE VST3</span>Unzip the two VST3 zips (<b>NEO-REDLINE-macOS-VST3.zip</b>, <b>REDLINE-SYNTH-macOS-VST3.zip</b>) into <code>/Library/Audio/Plug-Ins/VST3</code>. Cubase ignores the Audio Units, so a copy of just the Audio Unit won't appear.</div>
-    <div class="note"><span class="tag">WHAT YOU'LL SEE</span>NEO // REDLINE is registered as an effect, so Cubase lists it among the effects. It can't generate chords there; leave it out and use REDLINE SYNTH.</div>
+    <div class="note"><span class="tag">WHAT YOU'LL SEE</span>From 1.3.0 NEO // REDLINE is registered as an instrument, so Cubase lists it with the instruments. We haven't tried routing its MIDI to another track. If you can't get that working, use REDLINE SYNTH. (Version 1.2.0 and older were registered as an effect, which Cubase can't use for this.)</div>
   </div>
 </div>""", "導", n))
     p.append(page(4, "THE BASICS", "基本", basics(n), "基", n))
@@ -403,7 +404,7 @@ def cubase():
         ("NOT LISTED", "Restart Cubase. On a Mac, make sure the <b>VST3</b> is installed (Cubase doesn't use Audio Units). Check <b>Studio → VST Plug-in Manager</b>."),
         ("NO SOUND", "It must be an <b>Instrument track</b>. Check the track isn't muted, its output goes to Stereo Out, and REDLINE SYNTH's <b>VOLUME</b> is up. Press Play."),
         ("CHORDS DON'T FOLLOW PLAY", "The plugin's status box says <b>PLAY</b> when it follows Cubase. If not, use its <b>SEQUENCE</b> button and use the MIDI file route."),
-        ("NEO // REDLINE DOES NOTHING", "Cubase can't use it live (page 2). Use REDLINE SYNTH or export the MIDI."),
+        ("NEO // REDLINE DOES NOTHING", "It needs its MIDI output routed to another track (page 2), and 1.2.0 and older can't do that at all. Use 1.3.0 or newer; if the routing won't work, use REDLINE SYNTH or export the MIDI."),
     ] + COMMON_TROUBLE, NOT_TESTED.format(daw="Cubase", extra="") + """
 <div class="note"><span class="tag">SOURCES</span>Steinberg forum threads on third-party MIDI plug-ins and on routing a VST instrument's MIDI output to another track. Menu names can differ between Cubase versions and between Cubase Elements, Artist and Pro.</div>"""), "助", n))
     return n, p
@@ -509,7 +510,7 @@ def generic():
     p.append(page(2, "WHAT TO EXPECT", "対応状況", f"""
 {status_rows([
  ("REDLINE SYNTH<br><span class='muted'>instrument</span>", "YES", "yes", "Any host that loads VST3 instruments: put it on an instrument or MIDI track and send it notes. It makes sound, and its sequencer follows the host's transport."),
- ("NEO // REDLINE<br><span class='muted'>MIDI effect</span>", "DEPENDS", "maybe", "Hosts that let a MIDI plug-in sit before an instrument on the same track can use it directly. REAPER is one (Steinberg forum: \"you can add VSTs pre-track\"). Hosts that don't will not offer it that way, and then REDLINE SYNTH or the MIDI file is the way to go."),
+ ("NEO // REDLINE<br><span class='muted'>MIDI effect</span>", "DEPENDS", "maybe", "Hosts that let a MIDI plug-in sit before an instrument on the same track can use it directly. REAPER is one (Steinberg forum: \"you can add VSTs pre-track\"). Hosts that don't will not offer it that way, and then REDLINE SYNTH or the MIDI file is the way to go. From 1.3.0 the VST3 is an instrument with a MIDI output, which also suits hosts that route an instrument's MIDI to other tracks (untested)."),
  ("MIDI files<br><span class='muted'>export / import</span>", "YES", "yes", "Every host can import a MIDI file. Save one with <b>EXPORT .MID</b>."),
 ])}
 <div class="cols" style="margin-top:14px">

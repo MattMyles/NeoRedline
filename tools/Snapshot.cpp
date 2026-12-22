@@ -1187,7 +1187,7 @@ int main (int argc, char** argv)
     }
     save (*e, out + "/redline_filemode.png");
    #if NR_SYNTH
-    proc.updater = std::make_unique<c8::Updater> ("1.2.0");   // the standalone app has one; this shows its link at the bottom right
+    proc.updater = std::make_unique<c8::Updater> ("1.3.0");   // the standalone app has one; this shows its link at the bottom right
     save (*e, out + "/redline_update_link.png");
     proc.updater.reset();
    #endif

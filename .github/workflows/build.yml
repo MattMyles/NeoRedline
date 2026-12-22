@@ -133,6 +133,7 @@ jobs:
       - uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ github.event.release.tag_name || github.ref_name }}
+          # only the zips: the Mac installers are signed and notarized on Matt's Mac (scripts/release_signed.sh) and uploaded by hand,
+          # so the unsigned ones built here must never replace them
           files: |
             dist/*.zip
-            dist/*.pkg

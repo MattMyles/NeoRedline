@@ -32,7 +32,7 @@ pages.append(f"""
     <div class="jpt jp">レッドライン・シンセ　使い方ガイド</div>
     <div class="sub">A chord sequencer with a synthesizer built in. Write a progression, pick a sound, and put it on your timeline. This guide covers the app, the Audio Unit and the standalone version.</div>
   </div>
-  <div class="meta mono">FISHER DYNAMICS &nbsp;//&nbsp; VERSION 1.2.0 &nbsp;//&nbsp; DECEMBER 2026</div>
+  <div class="meta mono">FISHER DYNAMICS &nbsp;//&nbsp; VERSION 1.3.0 &nbsp;//&nbsp; DECEMBER 2026</div>
   <div class="bottomrule"></div><div class="bottomstripe hazard"></div>
 </section>""")
 

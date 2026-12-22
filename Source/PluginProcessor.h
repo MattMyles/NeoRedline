@@ -182,7 +182,7 @@ public:
     std::atomic<int> uiPlayingCell { -1 };
     std::atomic<int> selectedCell { 0 };   // the editor's selected slot (used by Trigger while stopped)
     std::atomic<double> uiPpq { 0.0 }, uiBpm { 120.0 };
-    static juce::String appVersion();   // "1.2.0", or "dev" for a build that doesn't know its version
+    static juce::String appVersion();   // "1.3.0", or "dev" for a build that doesn't know its version
     // The tempo the standalone app runs at. A host's tempo always wins; this only applies when there is no host (the standalone app).
     std::atomic<double> previewBpm { 120.0 };
     double getPreviewBpm() const { return previewBpm.load(); }

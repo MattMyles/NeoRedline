@@ -93,7 +93,7 @@ td:first-child { color: #e87a8e; font-weight: 700; white-space: nowrap; letter-s
     <div class="jpt jp">FL Studio での使い方ガイド</div>
     <div class="sub">How to use REDLINE SYNTH, NEO // REDLINE and MIDI files from the sequencer in FL Studio 2026 on Windows and macOS.</div>
   </div>
-  <div class="meta mono">FISHER DYNAMICS &nbsp;//&nbsp; VERSION 1.2.0 &nbsp;//&nbsp; DECEMBER 2026</div>
+  <div class="meta mono">FISHER DYNAMICS &nbsp;//&nbsp; VERSION 1.3.0 &nbsp;//&nbsp; DECEMBER 2026</div>
   <div class="bottomrule"></div><div class="bottomstripe hazard"></div>
 </section>
 <section class="page">
@@ -111,7 +111,7 @@ td:first-child { color: #e87a8e; font-weight: 700; white-space: nowrap; letter-s
 
 <div class="note"><span class="tag">WHAT WE HAVEN'T TESTED</span>This guide was written from FL Studio's own documentation and Image-Line's published forum answers. Nobody on our side has run NEO // REDLINE or REDLINE SYNTH inside FL Studio yet, and the Windows and Linux builds have only passed automated builds. If a step doesn't match what you see, the menu names may have changed in your version. Tell us and we'll fix the guide.</div>
   </div>
-  <div class="foot mono"><span>REDLINE SYNTH 1.2.0</span><span>02</span></div>
+  <div class="foot mono"><span>REDLINE SYNTH 1.3.0</span><span>02</span></div>
 </section>
 <section class="page">
   <div class="grid"></div><div class="ghost jp">導</div>
@@ -134,7 +134,7 @@ td:first-child { color: #e87a8e; font-weight: 700; white-space: nowrap; letter-s
 <h3>THE TWO PLUGINS</h3>
 <table>
   <tr><td>REDLINE SYNTH</td><td><span class="chip">INSTRUMENT</span> A synthesizer with the chord sequencer built in. It makes its own sound and answers MIDI notes. In every DAW this is the one to use.</td></tr>
-  <tr><td>NEO // REDLINE</td><td><span class="chip">MIDI EFFECT</span> The same sequencer with no sound of its own: it sends chords to an instrument. How well it works depends on the DAW (see page 2). Its VST3 is registered to hosts as an <b>effect</b>.</td></tr>
+  <tr><td>NEO // REDLINE</td><td><span class="chip">MIDI EFFECT</span> The same sequencer with no sound of its own: it sends chords to an instrument. How well it works depends on the DAW (see page 2). Its VST3 is registered to hosts as an <b>instrument</b> with a silent output (the VST3 format has no MIDI-effect type, and Ableton Live and Cubase only take MIDI from an instrument); its Audio Unit is a MIDI effect.</td></tr>
 </table>
 <h3>MAC, WINDOWS AND LINUX</h3>
 <ul>
@@ -156,7 +156,7 @@ td:first-child { color: #e87a8e; font-weight: 700; white-space: nowrap; letter-s
   </div>
 </div>
   </div>
-  <div class="foot mono"><span>REDLINE SYNTH 1.2.0</span><span>03</span></div>
+  <div class="foot mono"><span>REDLINE SYNTH 1.3.0</span><span>03</span></div>
 </section>
 <section class="page">
   <div class="grid"></div><div class="ghost jp">基</div>
@@ -193,7 +193,7 @@ td:first-child { color: #e87a8e; font-weight: 700; white-space: nowrap; letter-s
   </div>
 </div>
   </div>
-  <div class="foot mono"><span>REDLINE SYNTH 1.2.0</span><span>04</span></div>
+  <div class="foot mono"><span>REDLINE SYNTH 1.3.0</span><span>04</span></div>
 </section>
 <section class="page">
   <div class="grid"></div><div class="ghost jp">設</div>
@@ -216,7 +216,7 @@ td:first-child { color: #e87a8e; font-weight: 700; white-space: nowrap; letter-s
     <h3>B · NEO // REDLINE SENDING MIDI TO ANOTHER INSTRUMENT</h3>
     <p class="muted">This uses FL Studio's plugin wrapper ports, as described in the FL Studio manual and Image-Line's forum for other MIDI-generating plug-ins. We haven't tried it with NEO // REDLINE.</p>
     <ol>
-      <li>Load <b>NEO // REDLINE</b> in an effect slot of a Mixer track (it is registered as an effect).</li>
+      <li>Add <b>NEO // REDLINE</b> as a channel in the Channel Rack (from 1.3.0 its VST3 is registered as an instrument; older versions as an effect, in a Mixer slot).</li>
       <li>Click the plugin wrapper's <b>gear</b> icon, then the <b>Settings</b> tab. Set the <b>MIDI Output port</b> to a number, for example <b>1</b>. Any number works.</li>
       <li>Add your instrument (any VST) as a channel. In <i>its</i> wrapper settings set the <b>Input port</b> to the same number.</li>
       <li>Press Play. The chords NEO // REDLINE makes should play through your instrument.</li>
@@ -225,7 +225,7 @@ td:first-child { color: #e87a8e; font-weight: 700; white-space: nowrap; letter-s
   </div>
 </div>
   </div>
-  <div class="foot mono"><span>REDLINE SYNTH 1.2.0</span><span>05</span></div>
+  <div class="foot mono"><span>REDLINE SYNTH 1.3.0</span><span>05</span></div>
 </section>
 <section class="page">
   <div class="grid"></div><div class="ghost jp">書</div>
@@ -266,7 +266,7 @@ td:first-child { color: #e87a8e; font-weight: 700; white-space: nowrap; letter-s
   </div>
 </div>
   </div>
-  <div class="foot mono"><span>REDLINE SYNTH 1.2.0</span><span>06</span></div>
+  <div class="foot mono"><span>REDLINE SYNTH 1.3.0</span><span>06</span></div>
 </section>
 <section class="page">
   <div class="grid"></div><div class="ghost jp">助</div>
@@ -282,5 +282,5 @@ td:first-child { color: #e87a8e; font-weight: 700; white-space: nowrap; letter-s
 <div class="note"><span class="tag">SOURCES</span>FL Studio online manual (MIDI Out, Installing Plugins) and Image-Line's release notes for FL Studio 2026.2.1. The port steps for an effect plug-in come from Image-Line forum answers.</div></div>
 </div>
   </div>
-  <div class="foot mono"><span>REDLINE SYNTH 1.2.0</span><span>07</span></div>
+  <div class="foot mono"><span>REDLINE SYNTH 1.3.0</span><span>07</span></div>
 </section></body></html>

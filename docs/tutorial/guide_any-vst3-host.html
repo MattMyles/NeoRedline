@@ -93,7 +93,7 @@ td:first-child { color: #e87a8e; font-weight: 700; white-space: nowrap; letter-s
     <div class="jpt jp">VST3 ホストでの使い方ガイド</div>
     <div class="sub">How to use REDLINE SYNTH and NEO // REDLINE in any program that hosts VST3 plug-ins: REAPER, Bitwig Studio, Ardour, Studio One and others, on Windows, macOS and Linux.</div>
   </div>
-  <div class="meta mono">FISHER DYNAMICS &nbsp;//&nbsp; VERSION 1.2.0 &nbsp;//&nbsp; DECEMBER 2026</div>
+  <div class="meta mono">FISHER DYNAMICS &nbsp;//&nbsp; VERSION 1.3.0 &nbsp;//&nbsp; DECEMBER 2026</div>
   <div class="bottomrule"></div><div class="bottomstripe hazard"></div>
 </section>
 <section class="page">
@@ -103,7 +103,7 @@ td:first-child { color: #e87a8e; font-weight: 700; white-space: nowrap; letter-s
   <div class="body">
     <div class="sh"><span class="bar"></span><h2 class="cond">WHAT TO EXPECT</h2><span class="ja jp">対応状況</span><span class="code mono">02 / 7</span></div>
     
-<table><tr><th style="width:190px">WHAT</th><th style="width:150px">IN THIS DAW</th><th>DETAILS</th></tr><tr><td>REDLINE SYNTH<br><span class='muted'>instrument</span></td><td><span class="chip" style="background:#d9506a">YES</span></td><td>Any host that loads VST3 instruments: put it on an instrument or MIDI track and send it notes. It makes sound, and its sequencer follows the host's transport.</td></tr><tr><td>NEO // REDLINE<br><span class='muted'>MIDI effect</span></td><td><span class="chip" style="background:#e87a8e">DEPENDS</span></td><td>Hosts that let a MIDI plug-in sit before an instrument on the same track can use it directly. REAPER is one (Steinberg forum: "you can add VSTs pre-track"). Hosts that don't will not offer it that way, and then REDLINE SYNTH or the MIDI file is the way to go.</td></tr><tr><td>MIDI files<br><span class='muted'>export / import</span></td><td><span class="chip" style="background:#d9506a">YES</span></td><td>Every host can import a MIDI file. Save one with <b>EXPORT .MID</b>.</td></tr></table>
+<table><tr><th style="width:190px">WHAT</th><th style="width:150px">IN THIS DAW</th><th>DETAILS</th></tr><tr><td>REDLINE SYNTH<br><span class='muted'>instrument</span></td><td><span class="chip" style="background:#d9506a">YES</span></td><td>Any host that loads VST3 instruments: put it on an instrument or MIDI track and send it notes. It makes sound, and its sequencer follows the host's transport.</td></tr><tr><td>NEO // REDLINE<br><span class='muted'>MIDI effect</span></td><td><span class="chip" style="background:#e87a8e">DEPENDS</span></td><td>Hosts that let a MIDI plug-in sit before an instrument on the same track can use it directly. REAPER is one (Steinberg forum: "you can add VSTs pre-track"). Hosts that don't will not offer it that way, and then REDLINE SYNTH or the MIDI file is the way to go. From 1.3.0 the VST3 is an instrument with a MIDI output, which also suits hosts that route an instrument's MIDI to other tracks (untested).</td></tr><tr><td>MIDI files<br><span class='muted'>export / import</span></td><td><span class="chip" style="background:#d9506a">YES</span></td><td>Every host can import a MIDI file. Save one with <b>EXPORT .MID</b>.</td></tr></table>
 <div class="cols" style="margin-top:14px">
   <div class="panel"><p><b>THE SHORT VERSION.</b> Install, rescan plug-ins in your host, load <b>REDLINE SYNTH</b> on an instrument track, press Play.</p></div>
   <div class="panel dim"><p><b>THERE'S A DAW-SPECIFIC GUIDE?</b> For Ableton Live, FL Studio, Cubase and Pro Tools see their own guides. This one is for everything else, including Linux.</p></div>
@@ -111,7 +111,7 @@ td:first-child { color: #e87a8e; font-weight: 700; white-space: nowrap; letter-s
 
 <div class="note"><span class="tag">WHAT WE HAVEN'T TESTED</span>This guide was written from your host's own documentation and the VST3 standard's installation folders. Nobody on our side has run NEO // REDLINE or REDLINE SYNTH inside your host yet, and the Windows and Linux builds have only passed automated builds. If a step doesn't match what you see, the menu names may have changed in your version. Tell us and we'll fix the guide.</div>
   </div>
-  <div class="foot mono"><span>REDLINE SYNTH 1.2.0</span><span>02</span></div>
+  <div class="foot mono"><span>REDLINE SYNTH 1.3.0</span><span>02</span></div>
 </section>
 <section class="page">
   <div class="grid"></div><div class="ghost jp">導</div>
@@ -134,7 +134,7 @@ td:first-child { color: #e87a8e; font-weight: 700; white-space: nowrap; letter-s
 <h3>THE TWO PLUGINS</h3>
 <table>
   <tr><td>REDLINE SYNTH</td><td><span class="chip">INSTRUMENT</span> A synthesizer with the chord sequencer built in. It makes its own sound and answers MIDI notes. In every DAW this is the one to use.</td></tr>
-  <tr><td>NEO // REDLINE</td><td><span class="chip">MIDI EFFECT</span> The same sequencer with no sound of its own: it sends chords to an instrument. How well it works depends on the DAW (see page 2). Its VST3 is registered to hosts as an <b>effect</b>.</td></tr>
+  <tr><td>NEO // REDLINE</td><td><span class="chip">MIDI EFFECT</span> The same sequencer with no sound of its own: it sends chords to an instrument. How well it works depends on the DAW (see page 2). Its VST3 is registered to hosts as an <b>instrument</b> with a silent output (the VST3 format has no MIDI-effect type, and Ableton Live and Cubase only take MIDI from an instrument); its Audio Unit is a MIDI effect.</td></tr>
 </table>
 <h3>MAC, WINDOWS AND LINUX</h3>
 <ul>
@@ -155,7 +155,7 @@ td:first-child { color: #e87a8e; font-weight: 700; white-space: nowrap; letter-s
   </div>
 </div>
   </div>
-  <div class="foot mono"><span>REDLINE SYNTH 1.2.0</span><span>03</span></div>
+  <div class="foot mono"><span>REDLINE SYNTH 1.3.0</span><span>03</span></div>
 </section>
 <section class="page">
   <div class="grid"></div><div class="ghost jp">基</div>
@@ -192,7 +192,7 @@ td:first-child { color: #e87a8e; font-weight: 700; white-space: nowrap; letter-s
   </div>
 </div>
   </div>
-  <div class="foot mono"><span>REDLINE SYNTH 1.2.0</span><span>04</span></div>
+  <div class="foot mono"><span>REDLINE SYNTH 1.3.0</span><span>04</span></div>
 </section>
 <section class="page">
   <div class="grid"></div><div class="ghost jp">設</div>
@@ -218,7 +218,7 @@ td:first-child { color: #e87a8e; font-weight: 700; white-space: nowrap; letter-s
   </div>
 </div>
   </div>
-  <div class="foot mono"><span>REDLINE SYNTH 1.2.0</span><span>05</span></div>
+  <div class="foot mono"><span>REDLINE SYNTH 1.3.0</span><span>05</span></div>
 </section>
 <section class="page">
   <div class="grid"></div><div class="ghost jp">書</div>
@@ -257,7 +257,7 @@ td:first-child { color: #e87a8e; font-weight: 700; white-space: nowrap; letter-s
   </div>
 </div>
   </div>
-  <div class="foot mono"><span>REDLINE SYNTH 1.2.0</span><span>06</span></div>
+  <div class="foot mono"><span>REDLINE SYNTH 1.3.0</span><span>06</span></div>
 </section>
 <section class="page">
   <div class="grid"></div><div class="ghost jp">助</div>
@@ -272,5 +272,5 @@ td:first-child { color: #e87a8e; font-weight: 700; white-space: nowrap; letter-s
 <div class="note"><span class="tag">WHAT WE HAVEN'T TESTED</span>This guide was written from your host's own documentation. Nobody on our side has run NEO // REDLINE or REDLINE SYNTH inside your host yet, and the Windows and Linux builds have only passed automated builds. If a step doesn't match what you see, the menu names may have changed in your version. Tell us and we'll fix the guide.</div></div>
 </div>
   </div>
-  <div class="foot mono"><span>REDLINE SYNTH 1.2.0</span><span>07</span></div>
+  <div class="foot mono"><span>REDLINE SYNTH 1.3.0</span><span>07</span></div>
 </section></body></html>

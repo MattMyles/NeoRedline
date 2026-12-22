@@ -93,7 +93,7 @@ td:first-child { color: #e87a8e; font-weight: 700; white-space: nowrap; letter-s
     <div class="jpt jp">Cubase での使い方ガイド</div>
     <div class="sub">How to use REDLINE SYNTH, and the MIDI files from the sequencer, in Steinberg Cubase on Windows and macOS.</div>
   </div>
-  <div class="meta mono">FISHER DYNAMICS &nbsp;//&nbsp; VERSION 1.2.0 &nbsp;//&nbsp; DECEMBER 2026</div>
+  <div class="meta mono">FISHER DYNAMICS &nbsp;//&nbsp; VERSION 1.3.0 &nbsp;//&nbsp; DECEMBER 2026</div>
   <div class="bottomrule"></div><div class="bottomstripe hazard"></div>
 </section>
 <section class="page">
@@ -103,7 +103,7 @@ td:first-child { color: #e87a8e; font-weight: 700; white-space: nowrap; letter-s
   <div class="body">
     <div class="sh"><span class="bar"></span><h2 class="cond">WHAT WORKS IN CUBASE</h2><span class="ja jp">対応状況</span><span class="code mono">02 / 7</span></div>
     
-<table><tr><th style="width:190px">WHAT</th><th style="width:150px">IN THIS DAW</th><th>DETAILS</th></tr><tr><td>REDLINE SYNTH<br><span class='muted'>instrument</span></td><td><span class="chip" style="background:#d9506a">YES</span></td><td>Cubase hosts VST3 instruments on <b>Instrument tracks</b>. On a Mac Cubase uses VST3 only, not Audio Units, so the VST3 must be installed.</td></tr><tr><td>NEO // REDLINE<br><span class='muted'>MIDI effect</span></td><td><span class="chip" style="background:#77736d">NOT LIVE</span></td><td>Cubase's MIDI inserts are for Steinberg's own MIDI modifiers, not third-party VST3 plug-ins. A third-party plug-in can send MIDI to another track only if it is an <b>instrument</b> with a MIDI output (Steinberg forum). NEO // REDLINE is registered as an effect, so Cubase can't use it that way.</td></tr><tr><td>MIDI files<br><span class='muted'>export / import</span></td><td><span class="chip" style="background:#d9506a">YES</span></td><td>Save with <b>EXPORT .MID</b> and import it (File → Import → MIDI File, or drag the file onto a track).</td></tr></table>
+<table><tr><th style="width:190px">WHAT</th><th style="width:150px">IN THIS DAW</th><th>DETAILS</th></tr><tr><td>REDLINE SYNTH<br><span class='muted'>instrument</span></td><td><span class="chip" style="background:#d9506a">YES</span></td><td>Cubase hosts VST3 instruments on <b>Instrument tracks</b>. On a Mac Cubase uses VST3 only, not Audio Units, so the VST3 must be installed.</td></tr><tr><td>NEO // REDLINE<br><span class='muted'>MIDI effect</span></td><td><span class="chip" style="background:#e87a8e">TRY IT (UNTESTED)</span></td><td>Cubase's MIDI inserts are for Steinberg's own MIDI modifiers, not third-party VST3 plug-ins. A third-party plug-in can send MIDI to another track only if it is an <b>instrument</b> with a MIDI output (Steinberg forum). From version 1.3.0 NEO // REDLINE's VST3 is exactly that. How you route an instrument's MIDI output to another track depends on your Cubase version, and we haven't tried it. REDLINE SYNTH and the MIDI file always work.</td></tr><tr><td>MIDI files<br><span class='muted'>export / import</span></td><td><span class="chip" style="background:#d9506a">YES</span></td><td>Save with <b>EXPORT .MID</b> and import it (File → Import → MIDI File, or drag the file onto a track).</td></tr></table>
 <div class="cols" style="margin-top:14px">
   <div class="panel"><p><b>THE SHORT VERSION.</b> Add <b>REDLINE SYNTH</b> on an Instrument track and press Play. To play the chords on other instruments, <b>EXPORT .MID</b> and import it.</p></div>
   <div class="panel dim"><p><b>REQUIREMENTS.</b> A Cubase version with VST3 support (all current ones) on 64-bit Windows or macOS. Cubase doesn't run on Linux.</p></div>
@@ -111,7 +111,7 @@ td:first-child { color: #e87a8e; font-weight: 700; white-space: nowrap; letter-s
 
 <div class="note"><span class="tag">WHAT WE HAVEN'T TESTED</span>This guide was written from Cubase's own documentation and Steinberg's forum. Nobody on our side has run NEO // REDLINE or REDLINE SYNTH inside Cubase yet, and the Windows and Linux builds have only passed automated builds. If a step doesn't match what you see, the menu names may have changed in your version. Tell us and we'll fix the guide.</div>
   </div>
-  <div class="foot mono"><span>REDLINE SYNTH 1.2.0</span><span>02</span></div>
+  <div class="foot mono"><span>REDLINE SYNTH 1.3.0</span><span>02</span></div>
 </section>
 <section class="page">
   <div class="grid"></div><div class="ghost jp">導</div>
@@ -134,7 +134,7 @@ td:first-child { color: #e87a8e; font-weight: 700; white-space: nowrap; letter-s
 <h3>THE TWO PLUGINS</h3>
 <table>
   <tr><td>REDLINE SYNTH</td><td><span class="chip">INSTRUMENT</span> A synthesizer with the chord sequencer built in. It makes its own sound and answers MIDI notes. In every DAW this is the one to use.</td></tr>
-  <tr><td>NEO // REDLINE</td><td><span class="chip">MIDI EFFECT</span> The same sequencer with no sound of its own: it sends chords to an instrument. How well it works depends on the DAW (see page 2). Its VST3 is registered to hosts as an <b>effect</b>.</td></tr>
+  <tr><td>NEO // REDLINE</td><td><span class="chip">MIDI EFFECT</span> The same sequencer with no sound of its own: it sends chords to an instrument. How well it works depends on the DAW (see page 2). Its VST3 is registered to hosts as an <b>instrument</b> with a silent output (the VST3 format has no MIDI-effect type, and Ableton Live and Cubase only take MIDI from an instrument); its Audio Unit is a MIDI effect.</td></tr>
 </table>
 <h3>MAC, WINDOWS AND LINUX</h3>
 <ul>
@@ -150,11 +150,11 @@ td:first-child { color: #e87a8e; font-weight: 700; white-space: nowrap; letter-s
       <li>If it's missing, confirm the <code>.vst3</code> is in the folder for your system and that you are using the 64-bit Cubase.</li>
     </ol>
     <div class="note"><span class="tag">MAC: INSTALL THE VST3</span>Unzip the two VST3 zips (<b>NEO-REDLINE-macOS-VST3.zip</b>, <b>REDLINE-SYNTH-macOS-VST3.zip</b>) into <code>/Library/Audio/Plug-Ins/VST3</code>. Cubase ignores the Audio Units, so a copy of just the Audio Unit won't appear.</div>
-    <div class="note"><span class="tag">WHAT YOU'LL SEE</span>NEO // REDLINE is registered as an effect, so Cubase lists it among the effects. It can't generate chords there; leave it out and use REDLINE SYNTH.</div>
+    <div class="note"><span class="tag">WHAT YOU'LL SEE</span>From 1.3.0 NEO // REDLINE is registered as an instrument, so Cubase lists it with the instruments. We haven't tried routing its MIDI to another track. If you can't get that working, use REDLINE SYNTH. (Version 1.2.0 and older were registered as an effect, which Cubase can't use for this.)</div>
   </div>
 </div>
   </div>
-  <div class="foot mono"><span>REDLINE SYNTH 1.2.0</span><span>03</span></div>
+  <div class="foot mono"><span>REDLINE SYNTH 1.3.0</span><span>03</span></div>
 </section>
 <section class="page">
   <div class="grid"></div><div class="ghost jp">基</div>
@@ -191,7 +191,7 @@ td:first-child { color: #e87a8e; font-weight: 700; white-space: nowrap; letter-s
   </div>
 </div>
   </div>
-  <div class="foot mono"><span>REDLINE SYNTH 1.2.0</span><span>04</span></div>
+  <div class="foot mono"><span>REDLINE SYNTH 1.3.0</span><span>04</span></div>
 </section>
 <section class="page">
   <div class="grid"></div><div class="ghost jp">設</div>
@@ -224,7 +224,7 @@ td:first-child { color: #e87a8e; font-weight: 700; white-space: nowrap; letter-s
   </div>
 </div>
   </div>
-  <div class="foot mono"><span>REDLINE SYNTH 1.2.0</span><span>05</span></div>
+  <div class="foot mono"><span>REDLINE SYNTH 1.3.0</span><span>05</span></div>
 </section>
 <section class="page">
   <div class="grid"></div><div class="ghost jp">書</div>
@@ -263,7 +263,7 @@ td:first-child { color: #e87a8e; font-weight: 700; white-space: nowrap; letter-s
   </div>
 </div>
   </div>
-  <div class="foot mono"><span>REDLINE SYNTH 1.2.0</span><span>06</span></div>
+  <div class="foot mono"><span>REDLINE SYNTH 1.3.0</span><span>06</span></div>
 </section>
 <section class="page">
   <div class="grid"></div><div class="ghost jp">助</div>
@@ -273,11 +273,11 @@ td:first-child { color: #e87a8e; font-weight: 700; white-space: nowrap; letter-s
     <div class="sh"><span class="bar"></span><h2 class="cond">TROUBLESHOOTING</h2><span class="ja jp">困った時</span><span class="code mono">07 / 7</span></div>
     
 <div class="cols">
-  <div><h3>IF SOMETHING'S WRONG</h3><table><tr><td>NOT LISTED</td><td>Restart Cubase. On a Mac, make sure the <b>VST3</b> is installed (Cubase doesn't use Audio Units). Check <b>Studio → VST Plug-in Manager</b>.</td></tr><tr><td>NO SOUND</td><td>It must be an <b>Instrument track</b>. Check the track isn't muted, its output goes to Stereo Out, and REDLINE SYNTH's <b>VOLUME</b> is up. Press Play.</td></tr><tr><td>CHORDS DON'T FOLLOW PLAY</td><td>The plugin's status box says <b>PLAY</b> when it follows Cubase. If not, use its <b>SEQUENCE</b> button and use the MIDI file route.</td></tr><tr><td>NEO // REDLINE DOES NOTHING</td><td>Cubase can't use it live (page 2). Use REDLINE SYNTH or export the MIDI.</td></tr><tr><td>WINDOW TOO BIG</td><td>The plugin window is <b>1280 × 900</b> pixels and can't be resized. On a small screen part of it can fall off the edge. Use a bigger display or lower the display's scaling.</td></tr><tr><td>SPACE DOES NOTHING</td><td>The DAW keeps the space bar. Click inside the plugin, or use the <b>SEQUENCE</b> button.</td></tr><tr><td>SAVED, BUT ON THE NEXT OPEN IT'S GONE</td><td>Chords and sound are stored inside the project. If a project was opened without the plugin installed, they can't load.</td></tr></table></div>
+  <div><h3>IF SOMETHING'S WRONG</h3><table><tr><td>NOT LISTED</td><td>Restart Cubase. On a Mac, make sure the <b>VST3</b> is installed (Cubase doesn't use Audio Units). Check <b>Studio → VST Plug-in Manager</b>.</td></tr><tr><td>NO SOUND</td><td>It must be an <b>Instrument track</b>. Check the track isn't muted, its output goes to Stereo Out, and REDLINE SYNTH's <b>VOLUME</b> is up. Press Play.</td></tr><tr><td>CHORDS DON'T FOLLOW PLAY</td><td>The plugin's status box says <b>PLAY</b> when it follows Cubase. If not, use its <b>SEQUENCE</b> button and use the MIDI file route.</td></tr><tr><td>NEO // REDLINE DOES NOTHING</td><td>It needs its MIDI output routed to another track (page 2), and 1.2.0 and older can't do that at all. Use 1.3.0 or newer; if the routing won't work, use REDLINE SYNTH or export the MIDI.</td></tr><tr><td>WINDOW TOO BIG</td><td>The plugin window is <b>1280 × 900</b> pixels and can't be resized. On a small screen part of it can fall off the edge. Use a bigger display or lower the display's scaling.</td></tr><tr><td>SPACE DOES NOTHING</td><td>The DAW keeps the space bar. Click inside the plugin, or use the <b>SEQUENCE</b> button.</td></tr><tr><td>SAVED, BUT ON THE NEXT OPEN IT'S GONE</td><td>Chords and sound are stored inside the project. If a project was opened without the plugin installed, they can't load.</td></tr></table></div>
   <div>
 <div class="note"><span class="tag">WHAT WE HAVEN'T TESTED</span>This guide was written from Cubase's own documentation. Nobody on our side has run NEO // REDLINE or REDLINE SYNTH inside Cubase yet, and the Windows and Linux builds have only passed automated builds. If a step doesn't match what you see, the menu names may have changed in your version. Tell us and we'll fix the guide.</div>
 <div class="note"><span class="tag">SOURCES</span>Steinberg forum threads on third-party MIDI plug-ins and on routing a VST instrument's MIDI output to another track. Menu names can differ between Cubase versions and between Cubase Elements, Artist and Pro.</div></div>
 </div>
   </div>
-  <div class="foot mono"><span>REDLINE SYNTH 1.2.0</span><span>07</span></div>
+  <div class="foot mono"><span>REDLINE SYNTH 1.3.0</span><span>07</span></div>
 </section></body></html>

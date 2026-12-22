@@ -4,10 +4,13 @@ All notable changes to NEO // REDLINE. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-22
+
+Three new arpeggiator modes, a tempo control and an update link in the standalone app, NEO // REDLINE's VST3 changed so Ableton Live and Cubase can open it, and two timing fixes. The Mac installers are signed and notarized, as in 1.2.0. None of it has been tried inside a DAW.
+
 ### Added
 - **ARP TRUE RANDOM**, a new arpeggiator mode in both plugins and the standalone app. Every step picks a random note; the **VARIATION** control (< and > arrows, 1 to 99) chooses which random pattern plays. One number is always the same pattern, so a groove you like comes back on every loop and in the MIDI you drop or export. Each layer has its own variation number. The old ARP RANDOM is unchanged.
 - **ARP ROLL UP and ARP ROLL DOWN**, rolled chords (arpeggiando), in both plugins and the standalone app. On every step the notes start one after another, low to high or high to low, and all of them keep ringing until the gate ends. The **ROLL** control sets how much of the step the roll takes (never longer than the gate). Each layer has its own ROLL.
-
 - **Tempo in the standalone app.** The BPM in the status box can be changed: click `<` or `>` under it (Shift for 10), turn the mouse wheel over it, or double-click and type (20 to 300). The app remembers it and EXPORT .MP3 uses it. The plugins are not affected: a DAW's tempo always wins.
 - **Update from inside the standalone app.** A **CHECK FOR UPDATES** link at the bottom right (and a quiet check at start-up that turns it red when a newer release is out). UPDATE NOW downloads the signed installer, checks GitHub's checksum and that Apple's signature on it is ours, opens it, and closes the app. It updates the app only, not the plugins.
 
