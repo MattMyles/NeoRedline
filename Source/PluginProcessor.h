@@ -27,6 +27,8 @@ public:
        #if NR_SYNTH
         return layouts.getMainInputChannelSet().isDisabled() && layouts.getMainOutputChannelSet() == juce::AudioChannelSet::stereo();
        #else
+        if (asVst3Instrument)
+            return layouts.getMainInputChannelSet().isDisabled() && layouts.getMainOutputChannelSet() == juce::AudioChannelSet::stereo();
         juce::ignoreUnused (layouts);
         return true;
        #endif
@@ -47,7 +49,7 @@ public:
     const juce::String getName() const override { return "NEO // REDLINE"; }
     bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return true; }
-    bool isMidiEffect() const override { return true; }
+    bool isMidiEffect() const override { return ! asVst3Instrument; }
     double getTailLengthSeconds() const override { return 0.0; }
    #endif
 
@@ -186,6 +188,8 @@ public:
     std::atomic<int> uiTsNum { 4 }, uiTsDen { 4 };
 
 private:
+    // NEO // REDLINE as a VST3 is an instrument with a silent output (see makeBuses); every other format stays a MIDI effect
+    const bool asVst3Instrument = juce::PluginHostType::getPluginLoadedAs() == juce::AudioProcessor::wrapperType_VST3;
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
     static BusesProperties makeBuses();
     juce::ValueTree buildState();

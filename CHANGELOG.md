@@ -4,6 +4,9 @@ All notable changes to NEO // REDLINE. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Changed
+- NEO // REDLINE as a **VST3** is now registered as an instrument with a silent stereo output (it still sends MIDI out). Ableton Live refused it before ("This VST3 plug-in could not be opened"), because the VST3 format has no MIDI-effect type and Live and Cubase only take MIDI from an instrument. The Audio Unit for Logic Pro is unchanged. Not yet tried inside Live.
+
 ## [1.2.0] - 2026-12-20
 
 Layers, a sound for each layer, stacking transitions and MP3 export. The Mac installers are signed and notarized, as in 1.1.5, and there are now three: **Audio Units only**, **standalone app only**, and the **Full Suite (Logic Pro)** (Audio Units, standalone app and all the guides). Each installer brings the guide that fits it: the Audio Unit installer the Logic Pro instructions, the standalone installer the app guide, the full suite both (and the DAW guides). The VST3 versions are no longer inside an installer; they are the separate VST3 zips.

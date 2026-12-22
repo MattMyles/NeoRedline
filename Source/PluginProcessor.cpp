@@ -13,7 +13,11 @@ juce::AudioProcessor::BusesProperties Crimson8Processor::makeBuses()
    #if NR_SYNTH
     return BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true);
    #else
-    return BusesProperties();   // MIDI effect: no audio buses
+    // MIDI effect: no audio buses. The VST3 has no MIDI-effect type, and hosts such as Ableton Live and Cubase refuse an
+    // effect without audio and can only take MIDI from an instrument, so the VST3 is an instrument with a silent stereo output.
+    if (juce::PluginHostType::getPluginLoadedAs() == juce::AudioProcessor::wrapperType_VST3)
+        return BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true);
+    return BusesProperties();
    #endif
 }
 
