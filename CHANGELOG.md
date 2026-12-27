@@ -4,6 +4,9 @@ All notable changes to NEO // REDLINE. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added
+- **Type the root note on your computer keyboard.** **A** to **G** set the selected slot's root, **Shift** makes it sharp (Shift+C is C#; Shift+E is F and Shift+B is C). It does the same as clicking the ROOT column, so an empty slot also gets a chord. It works on the SEQUENCER page of both plugins and the standalone app when the window has keyboard focus (click inside it first); Command, Control and Option shortcuts are left to the DAW. Not yet tried inside Logic.
+
 ## [1.3.0] - 2026-12-22
 
 A random arp with 99 variations and rolled-chord arps, a tempo control and an update link in the standalone app, NEO // REDLINE's VST3 changed so Ableton Live and Cubase can open it, an MP3 export that ends at the last bar, and two timing fixes. The Mac installers are signed and notarized, as in 1.2.0. None of it has been tried inside a DAW.

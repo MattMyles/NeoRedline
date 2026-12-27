@@ -330,7 +330,7 @@ td:first-child { color: #e87a8e; font-weight: 700; white-space: nowrap; letter-s
     <ol>
       <li>Click the <b>SEQUENCER</b> tab. The <b>SEQUENCE</b> timeline at the bottom has up to 8 bars; each box is one chord. <b>Slot 1</b> is selected.</li>
       <li>Click the root <b>A</b> on the left, then <b>min</b> in the CHORD grid. You hear <b>A minor</b> right away. The box shows <b>A min</b>.</li>
-      <li>Click the second box. Choose root <b>F</b>, then <b>maj</b>.</li>
+      <li>Click the second box. Choose root <b>F</b> (click it, or type <span class="kbd">F</span>), then <b>maj</b>.</li>
       <li>Third box: root <b>C</b>, chord <b>maj</b>. Fourth box: root <b>G</b>, chord <b>maj</b>.</li>
       <li>Press <b>SEQUENCE</b> (or <span class="kbd">SPACE</span>). The four chords loop in your sound. Press it again to stop.</li>
     </ol>
@@ -572,6 +572,7 @@ td:first-child { color: #e87a8e; font-weight: 700; white-space: nowrap; letter-s
   <div>
     <h3>KEYS AND CLICKS</h3>
     <table>
+      <tr><td>A TO G</td><td>Set the box's root (SHIFT for a sharp; SEQUENCER tab)</td></tr>
       <tr><td>SPACE</td><td>Start or stop the loop (click inside the window first)</td></tr>
       <tr><td>CTRL / SHIFT + SPACE</td><td>Restart the loop from the top</td></tr>
       <tr><td>CLICK + HOLD a key</td><td>Hear the sound (SYNTH tab, PLAY)</td></tr>
@@ -588,7 +589,9 @@ td:first-child { color: #e87a8e; font-weight: 700; white-space: nowrap; letter-s
       <li>Choose your <b>sound first</b>, then build chords. Sounds and chords are independent: change either any time.</li>
       <li>Save a sequence you like before you <b>import</b> a file, because import replaces it.</li>
       <li>Keep <b>VOLUME</b> below the top and use <b>LEVEL</b> to balance.</li>
+      <li>If two layers share a note and it cuts out, turn <b>COMBINE NOTES</b> on.</li>
     </ul>
+    <div class="note"><span class="tag">FISHER DYNAMICS</span>NEO // REDLINE and REDLINE SYNTH. Free and open source (AGPL-3.0): github.com/MattMyles/NeoRedline</div>
   </div>
   <div>
     <h3>IF SOMETHING'S WRONG</h3>
@@ -602,10 +605,8 @@ td:first-child { color: #e87a8e; font-weight: 700; white-space: nowrap; letter-s
       <tr><td>SLIDES SOUND WRONG</td><td>The bend ranges differ. Set BEND RANGE (glide box) and BEND (SYNTH tab) to the same number.</td></tr>
       <tr><td>SPACE DOES NOTHING</td><td>Click inside the window first, or use the SEQUENCE button.</td></tr>
       <tr><td>I WANT ANOTHER TEMPO</td><td>Click <b>&lt;</b> or <b>&gt;</b> under the BPM number in the status box (or double-click the number and type one). The MP3 export uses it too. In a DAW the plugin always follows the DAW's tempo instead.</td></tr>
-      <tr><td>IS THERE A NEWER VERSION?</td><td>Click <b>CHECK FOR UPDATES</b> at the bottom right of the window. If one is out, choose <b>UPDATE NOW</b>: the app downloads the installer, checks it is signed by Fisher Dynamics, opens it and closes itself. Type your Mac password in the installer, then open the app again. This updates the app only; the Audio Unit plugins in Logic come from the Audio Unit or Full Suite installer on the release page. The app also looks once when it starts, and turns the link red if there is a newer version.</td></tr>
-      <tr><td>A NOTE CUTS OUT</td><td>Two layers play the same note and COMBINE NOTES is off, so one layer letting go ends both. Turn COMBINE NOTES on, or give the layers different octaves.</td></tr>
+      <tr><td>IS THERE A NEWER VERSION?</td><td>Click <b>CHECK FOR UPDATES</b> (bottom right), then <b>UPDATE NOW</b>, and type your Mac password in the installer. This updates the app only, not the plugins in Logic. A red link means a newer version is out.</td></tr>
     </table>
-    <div class="note"><span class="tag">FISHER DYNAMICS</span>NEO // REDLINE and REDLINE SYNTH. Free and open source (AGPL-3.0): github.com/MattMyles/NeoRedline</div>
   </div>
 </div>
   </div>

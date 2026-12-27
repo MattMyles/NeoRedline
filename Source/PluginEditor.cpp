@@ -525,6 +525,9 @@ void Crimson8Editor::drawRoots (juce::Graphics& g, const c8::Cell& cell)
         g.setColour (on ? kBg.withAlpha (0.8f) : kGrey);
         g.drawText (juce::String::fromUTF8 (kRootJp[i]), r.withTrimmedRight (8.f), juce::Justification::centredRight);
     }
+    g.setColour (kGrey);
+    g.setFont (mono (8.5f));
+    g.drawText ("TYPE A-G, SHIFT = #", rootsR.withTop (rootsR.getBottom() - 8).withHeight (16), juce::Justification::centred);
 }
 
 void Crimson8Editor::drawChords (juce::Graphics& g, const c8::Cell& cell)
@@ -1418,10 +1421,10 @@ void Crimson8Editor::drawKeyboard (juce::Graphics& g, const c8::Cell& cell)
         }
 }
 
-// ---------------- space bar ----------------
+// ---------------- computer keyboard: A to G pick the root, space bar plays ----------------
 bool Crimson8Editor::keyPressed (const juce::KeyPress& k)
 {
-    if (k.getKeyCode() != juce::KeyPress::spaceKey) return false;
+    if (k.getKeyCode() != juce::KeyPress::spaceKey) return rootKeyPressed (k);
     if (proc.uiHostPlaying.load()) return false; // let the host handle its own transport
     const auto mods = k.getModifiers();
     if (mods.isCommandDown() && ! mods.isCtrlDown()) return false;
@@ -1432,6 +1435,22 @@ bool Crimson8Editor::keyPressed (const juce::KeyPress& k)
         proc.restartSequencePreview();
     else
         proc.toggleSequencePreview();
+    repaint();
+    return true;
+}
+
+// A to G set the selected slot's root, like clicking the ROOT column; Shift makes it sharp (E# is F, B# is C).
+bool Crimson8Editor::rootKeyPressed (const juce::KeyPress& k)
+{
+    const auto mods = k.getModifiers();
+    if (mods.isCommandDown() || mods.isCtrlDown() || mods.isAltDown()) return false;   // the host's shortcuts
+   #if NR_SYNTH
+    if (page != 0) return false;   // the SYNTH page has no ROOT column
+   #endif
+    const auto letter = juce::CharacterFunctions::toUpperCase ((juce::juce_wchar) k.getKeyCode());
+    if (letter < 'A' || letter > 'G') return false;
+    static const int semis[] = { 9, 11, 0, 2, 4, 5, 7 };   // A B C D E F G
+    applyRoot ((semis[letter - 'A'] + (mods.isShiftDown() ? 1 : 0)) % 12);
     repaint();
     return true;
 }

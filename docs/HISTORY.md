@@ -79,6 +79,7 @@ NEO now records its own live MIDI with REC TAKE, following host playback instead
 - **Layers and MP3 export** (Matt, 20 Dec). Four layers, each with its own chords and bar splits, playing together; they share the settings and the MIDI channel. MP3 export only in REDLINE SYNTH, because NEO // REDLINE has no sound (the 12 Dec decision stands). macOS has no MP3 encoder, so LAME 3.100 (LGPL) is bundled rather than the smaller Shine, because Matt wanted the higher quality and a working result.
 - **AGPL-3.0 licence**, to match JUCE's open-source licence.
 - **Other platforms come later.** VST3 builds for Windows and Linux are already in CI, but Logic is the primary target.
+- **Computer keys pick the root** (Matt, 27 Dec). Letter names (A to G, Shift for sharps) rather than a piano-style Musical Typing layout, so there is nothing to memorise.
 
 ## The "no sound" investigation
 

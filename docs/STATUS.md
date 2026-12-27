@@ -1,6 +1,6 @@
 # Status — where things stand
 
-*Last updated: 22 December 2026.*
+*Last updated: 27 December 2026.*
 
 ## Released
 
@@ -53,6 +53,7 @@ Previous: v1.2.0, published 20 Dec 2026: https://github.com/MattMyles/NeoRedline
 
 ## Known issues and gotchas
 
+- **Typing the root (27 Dec, unreleased): tested in code, not in a DAW.** A to G (Shift = sharp) set the selected slot's root on the SEQUENCER page. Logic may keep some letters for its own shortcuts or for Musical Typing; if the plugin does get them, Logic doesn't while the plugin window has focus (for example C would not toggle Cycle). Not in any release or installed build yet.
 - **Standalone tempo and in-app update (22 Dec): checked in code and tests, not by hand.** The tempo reaches the engine, is limited to 20 to 300, is saved, and is not carried by `.nrseq` files (headless checks). The updater was run against the real v1.2.0 release: it found it, downloaded the 9.5 MB installer, matched GitHub's checksum and Apple's signature (Team 69XC9VDMF2), refused an unsigned file, and reported up to date, development build and unreachable correctly (`NR_TEST_UPDATE=1 C8SnapshotSynth`). Not tried: clicking it in the app, the menu, the installer opening and the app closing, or an update to a release that is actually newer. The update replaces the app only, not the Audio Units.
 - **LEVEL is MIDI-only.** NEO only outputs MIDI, so LEVEL can't change audio volume directly. It works through the VIA switch:
   - VEL (default) scales note velocity. Some sounds also get darker, and patches with velocity turned off (organs, some pads) don't respond.

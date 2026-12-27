@@ -76,7 +76,7 @@ def basics(name, extra_note=""):
     pins = [(735, 27), (136, 127), (300, 127), (160, 547), (200, 685), (1122, 684)]
     leg = [
         "<b>SYNTH tab</b>: choose one of 36 sounds with <b>◀ ▶</b>, and shape it with the knobs.",
-        "<b>ROOT</b>: pick the note a chord is built on.",
+        "<b>ROOT</b>: pick the note a chord is built on. Or type <b>A</b> to <b>G</b> (<b>SHIFT</b> for a sharp) if your DAW lets the plugin have those keys.",
         "<b>CHORD</b>: pick the chord (52 types). <b>SHIFT</b>+click stacks chords.",
         "<b>KEYBOARD</b>: on the SYNTH tab, click and hold a key to hear the sound (<b>PLAY</b>). On the SEQUENCER tab it edits the chord's notes (<b>EDIT NOTES</b>).",
         "<b>SEQUENCE timeline</b>: each box is a chord, up to 8 bars. Click a box, then pick a root and a chord.",

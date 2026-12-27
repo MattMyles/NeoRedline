@@ -1415,6 +1415,34 @@ int main (int argc, char** argv)
         if (! ok) return 1;
         std::puts ("glide editor drag test passed");
     }
+    {
+        // computer keyboard: A to G set the selected slot's root, Shift makes it sharp; shortcuts and other letters pass through
+        const auto before = proc.getPattern();
+        auto fail = [] (const char* msg) { std::fprintf (stderr, "root key check FAILED: %s\n", msg); std::exit (1); };
+        auto press = [&] (int code, int mods = 0) { return e->keyPressed (juce::KeyPress (code, juce::ModifierKeys (mods), 0)); };
+        auto root = [&] { return proc.getPattern().cells[0].root; };
+        proc.setPattern (c8::Pattern {});
+        e->selectCell (0);
+        const char letters[] = "ABCDEFG";
+        const int semis[] = { 9, 11, 0, 2, 4, 5, 7 };
+        for (int i = 0; i < 7; ++i)
+        {
+            if (! press (letters[i]) || root() != semis[i]) fail ("a letter should set its root");
+            if (! press (letters[i], juce::ModifierKeys::shiftModifier) || root() != (semis[i] + 1) % 12) fail ("Shift + letter should set the sharp");
+            if (! press (letters[i] - 'A' + 'a') || root() != semis[i]) fail ("a lower-case letter should work too");
+        }
+        if (proc.getPattern().cells[0].isRest()) fail ("a root typed into an empty slot should give it a chord");
+        press ('C');
+        if (press ('H') || press ('1') || press ('D', juce::ModifierKeys::commandModifier) || press ('D', juce::ModifierKeys::ctrlModifier)
+            || press ('D', juce::ModifierKeys::altModifier) || root() != 0) fail ("other keys and shortcuts must be left alone");
+       #if NR_SYNTH
+        e->showSynthPage (true);
+        if (press ('D') || root() != 0) fail ("the SYNTH page must not change the chord from the keyboard");
+        e->showSynthPage (false);
+       #endif
+        proc.setPattern (before);
+        std::puts ("root key test passed");
+    }
     if (! checkTransitionState()) return 1;
     std::puts ("transition state test passed");
     if (! checkLayers (*e, proc, out)) return 1;

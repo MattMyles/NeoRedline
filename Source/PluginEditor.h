@@ -57,6 +57,7 @@ private:
     void step (const juce::String& paramId, int delta);
     juce::uint64 uiTicks = 0;
     bool seqKeyDown = false;
+    bool rootKeyPressed (const juce::KeyPress&);
     void toggleKey (int note);
     // APPLY TO: the octave / velocity / voicing / inversion controls edit the whole sequence or just the selected slot
     bool slotScope = false;

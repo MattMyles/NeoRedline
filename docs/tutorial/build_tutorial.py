@@ -130,7 +130,7 @@ pages.append(page(5, "BUILDING A PROGRESSION", "和音を作る", f"""
   <div>
     <h3>CHORDS</h3>
     <ul>
-      <li><b>Click a slot</b> in the SEQUENCE timeline, then a <b>ROOT</b> and a <b>chord</b>. Slots start empty (a rest).</li>
+      <li><b>Click a slot</b> in the SEQUENCE timeline, then a <b>ROOT</b> and a <b>chord</b>. Slots start empty (a rest). You can also type the root: <span class="kbd">A</span> to <span class="kbd">G</span>, with <span class="kbd">SHIFT</span> for a sharp.</li>
       <li><b>Stack</b> chord types on one root: hold <span class="kbd">SHIFT</span> while clicking, or turn on <b>STACK</b>. Example: C maj + sus4.</li>
       <li><b>Edit notes</b> on the KEYBOARD (on the SYNTH page, first switch the keyboard to <b>EDIT NOTES</b>): click a key to add a note (a ring), click a lit key to remove it (an ✕). Edits follow the root if you change it. In an empty slot, the first key you click becomes the root.</li>
       <li><b>CLEAR</b> or <b>right-click</b> a slot to empty it. <b>COPY</b> and <b>PASTE</b> move a chord to another slot.</li>
@@ -481,6 +481,8 @@ pages.append(page(16, "REFERENCE", "早見表", """
   <div>
     <h3>KEYS</h3>
     <table>
+      <tr><td>A TO G</td><td>Set the selected slot's root (SEQUENCER tab)</td></tr>
+      <tr><td>SHIFT + A TO G</td><td>The sharp: C#, D# and so on</td></tr>
       <tr><td>SPACE</td><td>Start or stop the loop (Logic stopped, window focused)</td></tr>
       <tr><td>CTRL / SHIFT + SPACE</td><td>Restart the loop from the top</td></tr>
       <tr><td>SHIFT + CLICK a chord</td><td>Stack it onto the slot's chord</td></tr>
