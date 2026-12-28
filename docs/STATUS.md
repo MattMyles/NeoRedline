@@ -6,6 +6,8 @@
 
 **v1.4.0**, published 27 Dec 2026: https://github.com/MattMyles/NeoRedline/releases/tag/v1.4.0 (type the root note with the computer keys A to G; signed and notarized Mac installers).
 
+The tag is at `e1d2aeb`. GitHub's macOS job for that commit was cancelled (no runner), so the Mac files were built, signed and notarized on Matt's Mac, and `auval` passed there for both Audio Units (temporary copies with test codes, removed afterwards). Windows and Linux zips come from CI.
+
 Previous: v1.3.0, published 22 Dec 2026: https://github.com/MattMyles/NeoRedline/releases/tag/v1.3.0 (ARP RANDOM with 99 variations, rolled-chord arp, standalone tempo and in-app update, NEO // REDLINE VST3 registered as an instrument for Live and Cubase, loop-point and strum fixes; signed and notarized Mac installers).
 
 The v1.3.0 tag points at `1e440a8`, but the files on the release were rebuilt later the same day from `c711b9e` (one random arp with VARIATION, MP3 export that ends at the last bar), signed and notarized again, at Matt's request (no new version number). Anyone who installed 1.3.0 in the first hours has the earlier build; the app's update check can't tell them apart.
