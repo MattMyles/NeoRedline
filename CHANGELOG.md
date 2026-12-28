@@ -4,8 +4,15 @@ All notable changes to NEO // REDLINE. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-27
+
+Type the root note on your computer keyboard. The Mac installers are signed and notarized, as before. Not yet tried inside a DAW.
+
 ### Added
 - **Type the root note on your computer keyboard.** **A** to **G** set the selected slot's root, **Shift** makes it sharp (Shift+C is C#; Shift+E is F and Shift+B is C). It does the same as clicking the ROOT column, so an empty slot also gets a chord. It works on the SEQUENCER page of both plugins and the standalone app when the window has keyboard focus (click inside it first); Command, Control and Option shortcuts are left to the DAW. Not yet tried inside Logic.
+
+### Fixed
+- The last page of the App Guide ran off the bottom of the page.
 
 ## [1.3.0] - 2026-12-22
 
@@ -185,7 +192,10 @@ First public release: [GitHub release v1.0.0](https://github.com/MattMyles/NeoRe
 - The installer's welcome page showed garbled Japanese; fixed by declaring UTF-8.
 - CI moved to `macos-latest` after the `macos-14` runners were retired.
 
-[Unreleased]: https://github.com/MattMyles/NeoRedline/compare/v1.1.5...HEAD
+[Unreleased]: https://github.com/MattMyles/NeoRedline/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/MattMyles/NeoRedline/compare/v1.3.0...v1.4.0
+[1.3.0]: https://github.com/MattMyles/NeoRedline/compare/v1.2.0...v1.3.0
+[1.2.0]: https://github.com/MattMyles/NeoRedline/compare/v1.1.5...v1.2.0
 [1.1.5]: https://github.com/MattMyles/NeoRedline/compare/v1.1.4...v1.1.5
 [1.1.4]: https://github.com/MattMyles/NeoRedline/compare/v1.1.3...v1.1.4
 [1.1.3]: https://github.com/MattMyles/NeoRedline/compare/v1.1.2...v1.1.3

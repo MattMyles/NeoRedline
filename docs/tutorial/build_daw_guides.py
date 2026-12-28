@@ -58,7 +58,7 @@ def cover(name, ja, blurb):
     <div class="jpt jp">{ja}</div>
     <div class="sub">{blurb}</div>
   </div>
-  <div class="meta mono">FISHER DYNAMICS &nbsp;//&nbsp; VERSION 1.3.0 &nbsp;//&nbsp; DECEMBER 2026</div>
+  <div class="meta mono">FISHER DYNAMICS &nbsp;//&nbsp; VERSION 1.4.0 &nbsp;//&nbsp; DECEMBER 2026</div>
   <div class="bottomrule"></div><div class="bottomstripe hazard"></div>
 </section>"""
 

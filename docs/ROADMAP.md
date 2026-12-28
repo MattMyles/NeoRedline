@@ -28,6 +28,20 @@ Also in v1.1.0: SAVE / LOAD of `.nrseq` sequence files, DRAG MIDI / EXPORT .MID 
 - Chord-name entry by typing (e.g. `Am7`).
 - Drag and drop slots on the timeline.
 
+## Option, not scheduled: take Claude off the contributors list
+
+Looked at on 27 Dec 2026. Matt wants it kept as an option and **not run without a new go-ahead**. It rewrites the Git history (no file changes): commits authored by Claude get Matt's name, and the `Co-Authored-By: Claude` lines are removed (56 of 81 commits on `main` at the time). Every commit ID and every `v*` tag changes.
+
+If it is ever run:
+
+1. Back up first (`git clone --mirror`, or a `git bundle` of all refs), so it can be undone.
+2. **Switch the `build` workflow off before pushing the tags** (`gh workflow disable build`), and on again afterwards. A pushed `v*` tag runs the build, and the workflow files at tags v1.0.0 to v1.2.0 upload `dist/*.pkg`: they would replace the signed installers on those releases with unsigned ones.
+3. Rewrite every local branch too (including `ipad-archive`), and re-clone or reset the other copies (`~/Documents/DEV/NeoRed*` and the other worktrees), saving any unpushed work first. Otherwise a later push can bring the old history back.
+4. Check that the files are identical before and after, and that the release downloads are unchanged.
+5. Update the commit IDs quoted in `STATUS.md`. GitHub's contributors list can lag, and old commits can stay reachable by ID for a while.
+
+The downside to weigh: the history no longer records which work Claude helped write.
+
 ## Later
 
 - A signed and notarized Mac installer (`.pkg`) for the VST3 versions (Ableton Live, FL Studio, Cubase, REAPER). For now they are the zips `NEO-REDLINE-macOS-VST3.zip` and `REDLINE-SYNTH-macOS-VST3.zip` (kept on the release on purpose, copied by hand into `/Library/Audio/Plug-Ins/VST3`). Decided 21 Dec: consider a VST3 installer later; it would be built like the other three by `scripts/make_installer.sh` and `scripts/release_signed.sh`.
