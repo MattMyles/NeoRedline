@@ -481,6 +481,7 @@ pages.append(page(16, "REFERENCE", "早見表", """
   <div>
     <h3>KEYS</h3>
     <table>
+      <tr><td>⌘Z / ⇧⌘Z</td><td>Undo / redo, 10 steps (or the UNDO and REDO buttons)</td></tr>
       <tr><td>A TO G</td><td>Set the selected slot's root (SEQUENCER tab)</td></tr>
       <tr><td>SHIFT + A TO G</td><td>The sharp: C#, D# and so on</td></tr>
       <tr><td>SPACE</td><td>Start or stop the loop (Logic stopped, window focused)</td></tr>

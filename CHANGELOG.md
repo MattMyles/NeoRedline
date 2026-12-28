@@ -4,6 +4,9 @@ All notable changes to NEO // REDLINE. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added
+- **Undo and redo, 10 steps each**, in both plugins and the standalone app. Click **UNDO** or **REDO** at the top (right of the preset bar), or press **⌘Z** and **⇧⌘Z** (Control on Windows and Linux) with the window focused. A step is one action: a chord or note change, a slot or layer edit, a transition, a setting or fader, a loaded sequence or imported MIDI file, and in REDLINE SYNTH a sound knob or factory sound. Host automation, standby (ON TIMELINE) and the standalone app's tempo are not recorded. The history is kept while the project is open, including when the plugin window is closed; loading a project or a host preset clears it. Not yet tried inside a DAW.
+
 ## [1.4.0] - 2026-12-27
 
 Type the root note on your computer keyboard. The Mac installers are signed and notarized, as before. Not yet tried inside a DAW.

@@ -408,6 +408,7 @@ pages.append(page(14, "REFERENCE", "早見表", """
   <div>
     <h3>KEYS AND CLICKS</h3>
     <table>
+      <tr><td>⌘Z / ⇧⌘Z</td><td>Undo / redo, 10 steps (or the buttons at the top)</td></tr>
       <tr><td>A TO G</td><td>Set the box's root (SHIFT for a sharp; SEQUENCER tab)</td></tr>
       <tr><td>SPACE</td><td>Start or stop the loop (click inside the window first)</td></tr>
       <tr><td>CTRL / SHIFT + SPACE</td><td>Restart the loop from the top</td></tr>

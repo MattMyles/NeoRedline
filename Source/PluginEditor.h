@@ -43,7 +43,7 @@ public:
 private:
     void timerCallback() override;
 
-    enum class HitKind { None, Root, Chord, Cell, Division, Button, Step, Key, SlotOct, PlaySeq, Take, Tab, ScMenu, ScStep, SeqFile, DragMidi, PresetPrev, PresetNext, PresetMenu, Lamp, Transition, DropInfo, Fader, LevelMode, KeyMode, Layer, LayerLamp, LayerClear, Mp3, LinkSettings, LinkChords, Combine, Bpm, Update };
+    enum class HitKind { None, Root, Chord, Cell, Division, Button, Step, Key, SlotOct, PlaySeq, Take, Tab, ScMenu, ScStep, SeqFile, DragMidi, PresetPrev, PresetNext, PresetMenu, Lamp, Transition, DropInfo, Fader, LevelMode, KeyMode, Layer, LayerLamp, LayerClear, Mp3, LinkSettings, LinkChords, Combine, Bpm, Update, Undo };
     struct Hit { HitKind kind = HitKind::None; int a = 0; int b = 0; };
     Hit hitTest (juce::Point<int>) const;
 
@@ -58,6 +58,8 @@ private:
     juce::uint64 uiTicks = 0;
     bool seqKeyDown = false;
     bool rootKeyPressed (const juce::KeyPress&);
+    juce::Rectangle<int> undoR[2];   // UNDO, REDO
+    void undoStep (bool backwards);
     void toggleKey (int note);
     // APPLY TO: the octave / velocity / voicing / inversion controls edit the whole sequence or just the selected slot
     bool slotScope = false;

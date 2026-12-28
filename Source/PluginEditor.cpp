@@ -37,11 +37,13 @@ Crimson8Editor::Crimson8Editor (Crimson8Processor& p) : AudioProcessorEditor (p)
     addChildComponent (*synthPanel);
     synthPanel->setBounds (0, 98, getWidth(), 432);   // setSize() above ran before the panel existed
    #endif
+    proc.commitUndo();   // what happened while the window was closed
     startTimerHz (30);
 }
 
 Crimson8Editor::~Crimson8Editor()
 {
+    proc.commitUndo();
    #if NR_SYNTH
     stopTestNote();
    #endif
@@ -65,9 +67,12 @@ void Crimson8Editor::resized()
         tabR[0] = { px + 210, 14, 104, 26 };
         tabR[1] = { px + 320, 14, 84, 26 };
        #endif
+        const int barW = pw - 128;   // UNDO and REDO sit at the right of the preset bar
         presetPrevR = { px, 53, 24, 27 };
-        presetNextR = { px + pw - 24, 53, 24, 27 };
-        presetNameR = { px + 27, 53, pw - 54, 27 };
+        presetNextR = { px + barW - 24, 53, 24, 27 };
+        presetNameR = { px + 27, 53, barW - 54, 27 };
+        undoR[0] = { px + pw - 120, 53, 58, 27 };
+        undoR[1] = { px + pw - 58, 53, 58, 27 };
     }
     rootsR    = { 24, 114, 120, 404 };
     chordsR   = { 160, 114, 676, 354 };
@@ -260,7 +265,15 @@ void Crimson8Editor::resized()
 }
 
 // =====================================================================
-void Crimson8Editor::timerCallback() { ++uiTicks; proc.selectedCell.store (selected); pollUpdater(); repaint(); }
+void Crimson8Editor::timerCallback()
+{
+    ++uiTicks;
+    // close an undo step about four times a second, but never in the middle of a drag
+    if (uiTicks % 8 == 0 && ! juce::ModifierKeys::getCurrentModifiers().isAnyMouseButtonDown()) proc.commitUndoWhenSettled();
+    proc.selectedCell.store (selected);
+    pollUpdater();
+    repaint();
+}
 
 void Crimson8Editor::paint (juce::Graphics& g)
 {
@@ -377,6 +390,18 @@ void Crimson8Editor::drawHeader (juce::Graphics& g)
     g.drawText ("MIDI CHORD SEQUENCER  //  PRESET", juce::Rectangle<float> (tx, 38.f, 240.f, 13.f), juce::Justification::centredLeft);
    #endif
     drawPresetBar (g);
+    for (int i = 0; i < 2; ++i)
+    {
+        const bool can = (i == 0 ? proc.undoCount() : proc.redoCount()) > 0;
+        const bool hov = can && hover.kind == HitKind::Undo && hover.a == i;
+        g.setColour (hov ? kPanel2.brighter (0.25f) : kPanel2);
+        g.fillRect (undoR[i]);
+        g.setColour (kGreyDim);
+        g.drawRect (undoR[i], 1);
+        g.setColour (can ? kInk : kGreyDim);
+        g.setFont (latin (12.f).withExtraKerningFactor (0.1f));
+        g.drawText (i == 0 ? "UNDO" : "REDO", undoR[i], juce::Justification::centred);
+    }
 
     // transport status block
     auto st = juce::Rectangle<float> (r.getRight() - 372.f, 18.f, 348.f, 62.f);
@@ -878,6 +903,7 @@ Crimson8Editor::Hit Crimson8Editor::hitTest (juce::Point<int> p) const
         if (bpmNumR.contains (p))   return { HitKind::Bpm, 0, 0 };
     }
     if (playSeqR.contains (p))   return { HitKind::PlaySeq, 0, 0 };
+    for (int i = 0; i < 2; ++i) if (undoR[i].contains (p)) return { HitKind::Undo, i, 0 };
     if (takeR.contains (p)) return { HitKind::Take, 0, 0 };
    #if NR_SYNTH
     for (int i = 0; i < 2; ++i) if (tabR[i].contains (p)) return { HitKind::Tab, i, 0 };
@@ -953,10 +979,12 @@ void Crimson8Editor::mouseExit (const juce::MouseEvent&) { hover = {}; repaint()
 void Crimson8Editor::mouseDown (const juce::MouseEvent& e)
 {
     grabKeyboardFocus();
+    proc.commitUndo();   // the previous action is finished; this click starts a new one
     const auto h = hitTest (e.getPosition());
     switch (h.kind)
     {
         case HitKind::PlaySeq: proc.toggleSequencePreview(); break;
+        case HitKind::Undo: undoStep (h.a == 0); break;
         case HitKind::Update: clickUpdate(); break;
         case HitKind::Bpm: if (h.a != 0) nudgeBpm (h.a * (e.mods.isShiftDown() ? 10.0 : 1.0)); break;
         case HitKind::Take: clickTake(); break;
@@ -1281,7 +1309,11 @@ void Crimson8Editor::setDivision (int m, int div)
     // extend the loop if the user is working past its end
     if (m + 1 > proc.getLength())
         if (auto* prm = proc.params.getParameter ("length"))
+        {
+            prm->beginChangeGesture();
             prm->setValueNotifyingHost (prm->convertTo0to1 ((float) (m + 1)));
+            prm->endChangeGesture();
+        }
 }
 
 juce::String Crimson8Editor::paramFor (const juce::String& id) const
@@ -1424,6 +1456,18 @@ void Crimson8Editor::drawKeyboard (juce::Graphics& g, const c8::Cell& cell)
 // ---------------- computer keyboard: A to G pick the root, space bar plays ----------------
 bool Crimson8Editor::keyPressed (const juce::KeyPress& k)
 {
+    {
+        // Command-Z / Shift-Command-Z (Control on Windows and Linux)
+        const auto m = k.getModifiers();
+        if (m.isCommandDown() && ! m.isAltDown() && juce::CharacterFunctions::toUpperCase ((juce::juce_wchar) k.getKeyCode()) == 'Z')
+        {
+            proc.commitUndo();
+            // with nothing of NEO's to undo or redo, the key belongs to the host
+            if (proc.undoCount() == 0 && proc.redoCount() == 0) return false;
+            undoStep (! m.isShiftDown());
+            return true;
+        }
+    }
     if (k.getKeyCode() != juce::KeyPress::spaceKey) return rootKeyPressed (k);
     if (proc.uiHostPlaying.load()) return false; // let the host handle its own transport
     const auto mods = k.getModifiers();
@@ -1450,6 +1494,7 @@ bool Crimson8Editor::rootKeyPressed (const juce::KeyPress& k)
     const auto letter = juce::CharacterFunctions::toUpperCase ((juce::juce_wchar) k.getKeyCode());
     if (letter < 'A' || letter > 'G') return false;
     static const int semis[] = { 9, 11, 0, 2, 4, 5, 7 };   // A B C D E F G
+    proc.commitUndo();
     applyRoot ((semis[letter - 'A'] + (mods.isShiftDown() ? 1 : 0)) % 12);
     repaint();
     return true;
@@ -1468,6 +1513,28 @@ void Crimson8Editor::focusLost (FocusChangeType)
     seqKeyDown = false;
 }
 
+
+// ---------------- undo / redo ----------------
+void Crimson8Editor::undoStep (bool backwards)
+{
+    // a popup shows the values from before the step, so close it
+    for (int i = getNumChildComponents() - 1; i >= 0; --i)
+        if (auto* box = dynamic_cast<juce::CallOutBox*> (getChildComponent (i))) box->dismiss();
+
+    const int layers = backwards ? proc.undo() : proc.redo();
+    if (layers < 0) { say (backwards ? "NOTHING MORE TO UNDO" : "NOTHING TO REDO"); return; }
+
+    // show the layer that changed, if the one on screen didn't
+    if (layers != 0 && (layers & (1 << proc.activeLayer.load())) == 0)
+        for (int l = 0; l < c8::kLayers; ++l)
+            if ((layers & (1 << l)) != 0) { selectLayer (l); break; }
+    selected = proc.getPattern().cellFor (selected / 4, selected % 4);   // the bar may be split differently now
+    proc.selectedCell.store (selected);
+    if (layers != 0) wake();
+    const int left = backwards ? proc.undoCount() : proc.redoCount();
+    say (juce::String (backwards ? "UNDONE" : "REDONE") + "  //  " + juce::String (left) + " MORE TO " + (backwards ? "UNDO" : "REDO"));
+    repaint();
+}
 
 // ---------------- sidechain ----------------
 int Crimson8Editor::layerScMode() const
@@ -1814,7 +1881,10 @@ void Crimson8Editor::loadSequenceFrom()
                               if (safe == nullptr) return;
                               auto f = fc.getResult();
                               if (! f.existsAsFile()) return;
-                              if (safe->proc.loadSequence (f)) { safe->wake(); safe->selected = 0; safe->say ("LOADED  " + f.getFileName().toUpperCase()); }
+                              safe->proc.captureForUndo();
+                              const bool loaded = safe->proc.loadSequence (f);
+                              safe->proc.commitUndo();
+                              if (loaded) { safe->wake(); safe->selected = 0; safe->say ("LOADED  " + f.getFileName().toUpperCase()); }
                               else safe->say ("NOT A NEO // REDLINE SEQUENCE");
                           });
 }
@@ -1830,7 +1900,10 @@ void Crimson8Editor::importMidiFrom()
                               const auto f = fc.getResult();
                               if (! f.existsAsFile()) return;
                               juce::String msg;
-                              if (safe->proc.importMidi (f, msg)) { safe->wake(); safe->selected = 0; }
+                              safe->proc.captureForUndo();
+                              const bool imported = safe->proc.importMidi (f, msg);
+                              safe->proc.commitUndo();
+                              if (imported) { safe->wake(); safe->selected = 0; }
                               safe->say (msg);
                               safe->repaint();
                           });
@@ -2202,7 +2275,9 @@ std::vector<Crimson8Editor::PresetEntry> Crimson8Editor::presetList() const
 
 void Crimson8Editor::loadPresetEntry (const PresetEntry& e)
 {
+    proc.captureForUndo();
     const bool ok = e.factory >= 0 ? proc.loadFactoryPreset (e.factory) : proc.loadSequence (e.file);
+    proc.commitUndo();
     if (ok) wake();
     if (ok) { selected = 0; say ("LOADED  " + e.name.toUpperCase()); }
     else say ("COULD NOT LOAD " + e.name.toUpperCase());

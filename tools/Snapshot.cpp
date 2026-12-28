@@ -1126,6 +1126,139 @@ static bool checkLayerSounds (Crimson8Editor& e, Crimson8Processor& live, const 
 }
 #endif
 
+// UNDO / REDO: ten steps each way, through the editor's own clicks and keys
+static bool checkUndo()
+{
+    bool ok = true;
+    auto fail = [&] (const juce::String& msg) { std::fprintf (stderr, "undo check FAILED: %s\n", msg.toRawUTF8()); ok = false; };
+
+    Crimson8Processor proc;
+    std::unique_ptr<juce::AudioProcessorEditor> ed (proc.createEditor());
+    auto& e = *dynamic_cast<Crimson8Editor*> (ed.get());
+    auto key = [&] (int code, int mods = 0) { return e.keyPressed (juce::KeyPress (code, juce::ModifierKeys (mods), 0)); };
+    const int cmd = juce::ModifierKeys::commandModifier, shift = juce::ModifierKeys::shiftModifier;
+    auto undoKey = [&] { return key ('Z', cmd); };
+    auto redoKey = [&] { return key ('Z', cmd | shift); };
+    auto root = [&] { return proc.getPattern (0).cells[0].root; };
+    auto raw = [&] (const char* id) { return proc.params.getRawParameterValue (id)->load(); };
+    auto gesture = [&] (const juce::String& id, float v)
+    {
+        if (auto* p = proc.params.getParameter (id)) { p->beginChangeGesture(); p->setValueNotifyingHost (p->convertTo0to1 (v)); p->endChangeGesture(); }
+        else fail ("no parameter " + id);
+        proc.commitUndo();
+    };
+    auto click = [&] (juce::Point<float> at)
+    {
+        auto ev = [&] { return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), at, juce::ModifierKeys::leftButtonModifier, 1.f, 0.f, 0.f, 0.f, 0.f,
+                                                 &e, &e, juce::Time::getCurrentTime(), at, juce::Time::getCurrentTime(), 1, false); };
+        e.mouseDown (ev()); e.mouseUp (ev());
+    };
+
+    if (undoKey() || redoKey()) fail ("with nothing to undo or redo, Command-Z belongs to the host");
+
+    // twelve changes, ten can be taken back
+    e.selectCell (0);
+    const char* typed = "CDEFGABCDEFG";
+    const int semis[] = { 0, 2, 4, 5, 7, 9, 11, 0, 2, 4, 5, 7 };
+    for (int i = 0; i < 12; ++i) key (typed[i]);
+    proc.commitUndo();
+    if (proc.undoCount() != 10) fail ("there should be 10 undo steps, got " + juce::String (proc.undoCount()));
+    for (int i = 10; i >= 1; --i)
+        if (! undoKey() || root() != semis[i]) fail ("undo should step back one root at a time");
+    if (proc.undoCount() != 0 || proc.redoCount() != 10) fail ("ten undos should leave ten redos");
+    if (! undoKey() || root() != semis[1]) fail ("an eleventh undo does nothing (and keeps the key from the host)");
+    for (int i = 2; i <= 11; ++i)
+        if (! redoKey() || root() != semis[i]) fail ("redo should step forward again");
+
+    // a new change after undo drops what could be redone
+    undoKey(); undoKey();
+    key ('A');
+    proc.commitUndo();
+    if (proc.redoCount() != 0) fail ("a new change should clear the redo steps");
+
+    // the mouse: a chord button, then taken back and put back
+    const auto before = proc.getPattern (0).cells[0].mask;
+    click ({ 400.f, 166.f });    // a chord in the top row
+    proc.commitUndo();
+    const auto after = proc.getPattern (0).cells[0].mask;
+    if (after == before) fail ("the test's chord click changed nothing");
+    if (! undoKey() || proc.getPattern (0).cells[0].mask != before) fail ("undo should take back a chord click");
+    if (! redoKey() || proc.getPattern (0).cells[0].mask != after) fail ("redo should put the chord back");
+
+    // the UNDO and REDO buttons at the top, right of the preset bar
+    click ({ 692.f, 66.f });
+    if (proc.getPattern (0).cells[0].mask != before) fail ("the UNDO button should take back the last change");
+    click ({ 754.f, 66.f });
+    if (proc.getPattern (0).cells[0].mask != after) fail ("the REDO button should put it back");
+
+    // settings
+    const float octave = raw ("octave");
+    gesture ("octave", octave + 1.f);
+    undoKey();
+    if (raw ("octave") != octave) fail ("undo should put the octave back");
+
+    // automation makes no gesture: it is not a step, and undo leaves it alone
+    const int steps = proc.undoCount();
+    if (auto* p = proc.params.getParameter ("mix")) p->setValueNotifyingHost (p->convertTo0to1 (80.f));
+    proc.commitUndo();
+    if (proc.undoCount() != steps) fail ("automation must not become an undo step");
+
+    // standby switches itself on and off, so it is not a step either
+    gesture ("printed", 1.f);
+    if (proc.undoCount() != steps) fail ("standby must not become an undo step");
+    gesture ("printed", 0.f);
+
+    // CLEAR LAYER, and LINK CHORDS (which copies layer 1 over the others)
+    c8::Pattern one; one.cells[0] = { 0, 1 };
+    c8::Pattern two; two.cells[4] = { 7, 1 };
+    proc.setPattern (0, one); proc.setPattern (1, two); proc.commitUndo();
+    e.selectLayer (0);
+    proc.clearLayer (0); proc.commitUndo();
+    undoKey();
+    if (proc.getPattern (0).cells[0].isRest()) fail ("undo should bring a cleared layer back");
+    proc.setChordsLinked (true); proc.commitUndo();
+    if (proc.getPattern (1).cells[0].isRest()) fail ("the test's link did not copy the chords");
+    undoKey();
+    if (proc.isChordsLinked() || proc.getPattern (1).cells[4].root != 7 || ! proc.getPattern (1).cells[0].isRest() || proc.getPattern (0).cells[0].isRest())
+        fail ("undo should unlink and give every layer its own chords back");
+
+    // loading a demo moves chords and settings together: one step
+    const auto rootBefore = proc.getPattern (0).cells[0].root;
+    const auto nameBefore = proc.presetName;
+    gesture ("length", 7.f);
+    proc.captureForUndo(); proc.loadFactoryPreset (0); proc.commitUndo();
+    const auto loadedName = proc.presetName;
+    undoKey();
+    if (raw ("length") != 7.f || proc.getPattern (0).cells[0].root != rootBefore || proc.presetName != nameBefore) fail ("undo should take back a loaded sequence, settings and name included");
+    redoKey();
+    if (proc.presetName != loadedName) fail ("redo should load it again");
+
+   #if NR_SYNTH
+    // sounds: a knob, a factory sound, and choosing a layer (which copies layer 1's sound by itself)
+    const float cutoff = raw ("s_cutoff");
+    gesture ("s_cutoff", cutoff > 0.5f ? 0.2f : 0.8f);
+    undoKey();
+    if (std::abs (raw ("s_cutoff") - cutoff) > 1e-4f) fail ("undo should put a sound knob back");
+    const int sound = proc.currentSynthPreset (0);
+    proc.applySynthPreset (0, 5); proc.commitUndo();
+    undoKey();
+    if (proc.currentSynthPreset (0) != sound || std::abs (raw ("s_cutoff") - cutoff) > 1e-4f) fail ("undo should take back a factory sound");
+    proc.setPattern (1, c8::Pattern {}); proc.commitUndo();
+    const int count = proc.undoCount();
+    e.selectLayer (2);
+    proc.commitUndo();
+    if (proc.undoCount() != count) fail ("just choosing a layer must not become an undo step");
+    e.selectLayer (0);
+   #endif
+
+    // a project loaded by the host: the old steps no longer apply
+    juce::MemoryBlock state; proc.getStateInformation (state);
+    proc.setStateInformation (state.getData(), (int) state.getSize());
+    proc.commitUndo();
+    if (proc.undoCount() != 0 || proc.redoCount() != 0) fail ("loading a project should clear undo and redo");
+    return ok;
+}
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI init;
@@ -1443,6 +1576,8 @@ int main (int argc, char** argv)
         proc.setPattern (before);
         std::puts ("root key test passed");
     }
+    if (! checkUndo()) return 1;
+    std::puts ("undo / redo test passed");
     if (! checkTransitionState()) return 1;
     std::puts ("transition state test passed");
     if (! checkLayers (*e, proc, out)) return 1;

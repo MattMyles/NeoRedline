@@ -53,6 +53,14 @@ Crimson8Processor::Crimson8Processor()
     p.cells[8]  = { 0, bit ("maj") };
     p.cells[12] = { 7, bit ("maj") };
     layerData[0].write (p);
+
+    for (auto* prm : getParameters()) prm->addListener (this);
+    takeUndoBaseline();
+}
+
+Crimson8Processor::~Crimson8Processor()
+{
+    for (auto* prm : getParameters()) prm->removeListener (this);
 }
 
 juce::AudioProcessorValueTreeState::ParameterLayout Crimson8Processor::createLayout()
@@ -556,6 +564,11 @@ void Crimson8Processor::seedLayerSound (int layer)
         if (auto* to = params.getParameter (synthParamId (i, layer)))
             if (auto* from = params.getParameter (synthParamId (i, 0))) { to->beginChangeGesture(); to->setValueNotifyingHost (from->getValue()); to->endChangeGesture(); }
     synthPresetIndex[layer] = synthPresetIndex[0];
+
+    // this happens by itself (choosing a layer is enough), so it is not something to undo
+    for (int i = 0; i < c8::syn::NumParams; ++i)
+        if (auto* to = params.getParameter (synthParamId (i, layer))) touched.erase (to->getParameterIndex());
+    baseSound[(size_t) layer] = synthPresetIndex[layer];
 }
 
 bool Crimson8Processor::synthEdited (int layer) const
@@ -712,6 +725,7 @@ void Crimson8Processor::setStateInformation (const void* data, int sizeInBytes)
     auto xml = getXmlFromBinary (data, sizeInBytes);
     if (xml == nullptr) return;
     applyState (juce::ValueTree::fromXml (*xml));
+    stateReplaced.store (true);
     mp3RingOut.store (xml->getBoolAttribute ("mp3RingOut", false));
     if (xml->hasAttribute ("previewBpm")) setPreviewBpm (xml->getDoubleAttribute ("previewBpm", 120.0));
 }
@@ -771,6 +785,121 @@ void Crimson8Processor::clearLayer (int layer)
     auto p = layerData[layer].read();
     for (auto& c : p.cells) c = {};
     setPattern (layer, p);   // with the chords linked, every layer is cleared
+}
+
+// ---------------- undo / redo ----------------
+bool Crimson8Processor::isUndoable (int index) const
+{
+    // "printed" (standby) switches itself on and off around DROP MIDI and REC TAKE
+    auto* prm = dynamic_cast<juce::AudioProcessorParameterWithID*> (getParameters()[index]);
+    return prm != nullptr && prm->paramID != "printed";
+}
+
+void Crimson8Processor::parameterGestureChanged (int index, bool starting)
+{
+    if (restoringStep) return;
+    lastGestureMs = juce::Time::getMillisecondCounter();
+    if (starting && isUndoable (index)) touched.emplace (index, getParameters()[index]->getValue());   // the first value wins
+}
+
+std::array<int, c8::kLayers> Crimson8Processor::soundIndices() const
+{
+    std::array<int, c8::kLayers> a {};
+   #if NR_SYNTH
+    for (int l = 0; l < c8::kLayers; ++l) a[(size_t) l] = synthPresetIndex[l];
+   #endif
+    return a;
+}
+
+void Crimson8Processor::takeUndoBaseline()
+{
+    for (int l = 0; l < c8::kLayers; ++l) baseLayers[l] = seqToTree ("SEQ", layerData[l].read());
+    baseName = presetName;
+    baseSound = soundIndices();
+    touched.clear();
+}
+
+void Crimson8Processor::resetUndo()
+{
+    undoSteps.clear();
+    redoSteps.clear();
+    takeUndoBaseline();
+}
+
+void Crimson8Processor::commitUndo()
+{
+    if (stateReplaced.exchange (false)) { resetUndo(); return; }
+
+    UndoStep step;
+    for (const auto& [index, before] : touched)
+    {
+        const float after = getParameters()[index]->getValue();
+        if (std::abs (after - before) > 1e-6f) step.params.push_back ({ index, before, after });
+    }
+    for (int l = 0; l < c8::kLayers; ++l)
+    {
+        const auto now = seqToTree ("SEQ", layerData[l].read());
+        if (! now.isEquivalentTo (baseLayers[l])) step.layers.push_back ({ l, baseLayers[l], now });
+    }
+    step.nameBefore = baseName;           step.nameAfter = presetName;
+    step.soundBefore = baseSound;         step.soundAfter = soundIndices();
+    takeUndoBaseline();
+
+    // a new name alone (saving the sequence) is not a step
+    if (step.params.empty() && step.layers.empty() && step.soundBefore == step.soundAfter) return;
+    undoSteps.push_back (std::move (step));
+    if ((int) undoSteps.size() > kUndoSteps) undoSteps.erase (undoSteps.begin());
+    redoSteps.clear();
+}
+
+void Crimson8Processor::commitUndoWhenSettled()
+{
+    if (stateReplaced.load() || juce::Time::getMillisecondCounter() - lastGestureMs >= 400) commitUndo();
+}
+
+void Crimson8Processor::captureForUndo()
+{
+    commitUndo();
+    for (int i = 0; i < getParameters().size(); ++i)
+        if (isUndoable (i)) touched.emplace (i, getParameters()[i]->getValue());
+}
+
+int Crimson8Processor::stepHistory (bool backwards)
+{
+    commitUndo();   // anything not yet closed is the newest step
+    auto& from = backwards ? undoSteps : redoSteps;
+    auto& to   = backwards ? redoSteps : undoSteps;
+    if (from.empty()) return -1;
+    auto step = std::move (from.back());
+    from.pop_back();
+
+    int changedLayers = 0;
+    restoringStep = true;
+    for (const auto& l : step.layers)
+    {
+        c8::Pattern p;
+        treeToSeq (backwards ? l.before : l.after, p);
+        layerData[l.layer].write (p);   // not setPattern(): with the chords linked, that would copy one layer onto all
+        changedLayers |= 1 << l.layer;
+    }
+    for (const auto& x : step.params)
+    {
+        auto* prm = getParameters()[x.index];
+        prm->beginChangeGesture();
+        prm->setValueNotifyingHost (backwards ? x.before : x.after);
+        prm->endChangeGesture();
+    }
+   #if NR_SYNTH
+    for (int l = 0; l < c8::kLayers; ++l)
+        if (step.soundBefore[(size_t) l] != step.soundAfter[(size_t) l])
+            synthPresetIndex[l] = (backwards ? step.soundBefore : step.soundAfter)[(size_t) l];
+   #endif
+    if (step.nameBefore != step.nameAfter) presetName = backwards ? step.nameBefore : step.nameAfter;
+    restoringStep = false;
+
+    takeUndoBaseline();
+    to.push_back (std::move (step));
+    return changedLayers;
 }
 
 // ---------------- sequence files ----------------
@@ -869,7 +998,7 @@ const juce::String Crimson8Processor::getProgramName (int i)
 void Crimson8Processor::setCurrentProgram (int i)
 {
     currentProgram = i;
-    if (i >= 1) loadFactoryPreset (i - 1);
+    if (i >= 1 && loadFactoryPreset (i - 1)) stateReplaced.store (true);
 }
 
 bool Crimson8Processor::loadFactoryPreset (int index)

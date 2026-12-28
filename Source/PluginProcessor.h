@@ -1,5 +1,6 @@
 #pragma once
 #include <juce_audio_processors/juce_audio_processors.h>
+#include <map>
 #include "SeqEngine.h"
 #include "LiveTake.h"
 #include "FactoryPresets.h"
@@ -15,11 +16,11 @@
  #include "Updater.h"
 #endif
 
-class Crimson8Processor : public juce::AudioProcessor
+class Crimson8Processor : public juce::AudioProcessor, private juce::AudioProcessorParameter::Listener
 {
 public:
     Crimson8Processor();
-    ~Crimson8Processor() override = default;
+    ~Crimson8Processor() override;
 
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override {}
@@ -132,6 +133,18 @@ public:
         }
     }
 
+    // UNDO / REDO of the last kUndoSteps things the user changed: chords, settings and sounds. Message thread only.
+    // A step is whatever changed between two calls of commitUndo(): the chords of any layer, and every parameter the
+    // user moved (a "gesture"). Host automation makes no gesture, so it is never recorded or undone.
+    static constexpr int kUndoSteps = 10;
+    void commitUndo();              // close the current action: what it changed becomes one step
+    void commitUndoWhenSettled();   // the same, but not while a knob is still being turned or scrolled
+    void captureForUndo();          // before a change that moves parameters without a gesture (loading a sequence or a MIDI file)
+    int undo() { return stepHistory (true); }    // the layers whose chords changed, as bits; -1 = there was nothing to undo
+    int redo() { return stepHistory (false); }
+    int undoCount() const { return (int) undoSteps.size(); }
+    int redoCount() const { return (int) redoSteps.size(); }
+
     // sequence files (.nrseq) and MIDI export
     bool saveSequence (const juce::File&);
     bool loadSequence (const juce::File&);
@@ -207,6 +220,32 @@ private:
     const bool asVst3Instrument = juce::PluginHostType::getPluginLoadedAs() == juce::AudioProcessor::wrapperType_VST3;
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
     static BusesProperties makeBuses();
+
+    struct UndoStep
+    {
+        struct Param { int index; float before, after; };
+        struct Layer { int layer; juce::ValueTree before, after; };
+        std::vector<Param> params;
+        std::vector<Layer> layers;
+        juce::String nameBefore, nameAfter;
+        std::array<int, c8::kLayers> soundBefore {}, soundAfter {};
+    };
+    std::vector<UndoStep> undoSteps, redoSteps;
+    std::map<int, float> touched;                  // parameters moved in the current action: index -> the value before
+    juce::ValueTree baseLayers[c8::kLayers];       // the chords as the last step left them
+    juce::String baseName;
+    std::array<int, c8::kLayers> baseSound {};
+    juce::uint32 lastGestureMs = 0;
+    bool restoringStep = false;
+    std::atomic<bool> stateReplaced { false };     // the host loaded a project or preset: the old steps no longer apply
+    void parameterValueChanged (int, float) override {}
+    void parameterGestureChanged (int index, bool starting) override;
+    bool isUndoable (int index) const;
+    std::array<int, c8::kLayers> soundIndices() const;
+    void takeUndoBaseline();
+    void resetUndo();
+    int stepHistory (bool backwards);
+
     juce::ValueTree buildState();
     void applyState (juce::ValueTree);
 

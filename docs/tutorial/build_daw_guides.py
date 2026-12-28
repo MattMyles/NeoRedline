@@ -80,7 +80,7 @@ def basics(name, extra_note=""):
         "<b>CHORD</b>: pick the chord (52 types). <b>SHIFT</b>+click stacks chords.",
         "<b>KEYBOARD</b>: on the SYNTH tab, click and hold a key to hear the sound (<b>PLAY</b>). On the SEQUENCER tab it edits the chord's notes (<b>EDIT NOTES</b>).",
         "<b>SEQUENCE timeline</b>: each box is a chord, up to 8 bars. Click a box, then pick a root and a chord.",
-        "<b>EXPORT .MID</b> saves the sequence as a MIDI file. <b>EXPORT .MP3</b> (next to it) saves it as sound.",
+        "<b>EXPORT .MID</b> saves the sequence as a MIDI file. <b>EXPORT .MP3</b> (next to it) saves it as sound. <b>UNDO</b> and <b>REDO</b> at the top cover your last 10 changes.",
     ]
     return f"""
 <div class="cols">
