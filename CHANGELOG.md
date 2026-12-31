@@ -4,6 +4,10 @@ All notable changes to NEO // REDLINE. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-30
+
+Undo and redo. The Mac installers are signed and notarized, as before. Not yet tried inside a DAW.
+
 ### Added
 - **Undo and redo, 10 steps each**, in both plugins and the standalone app. Click **UNDO** or **REDO** at the top (right of the preset bar), or press **⌘Z** and **⇧⌘Z** (Control on Windows and Linux) with the window focused. A step is one action: a chord or note change, a slot or layer edit, a transition, a setting or fader, a loaded sequence or imported MIDI file, and in REDLINE SYNTH a sound knob or factory sound. Host automation, standby (ON TIMELINE) and the standalone app's tempo are not recorded. The history is kept while the project is open, including when the plugin window is closed; loading a project or a host preset clears it. Not yet tried inside a DAW.
 
@@ -195,7 +199,8 @@ First public release: [GitHub release v1.0.0](https://github.com/MattMyles/NeoRe
 - The installer's welcome page showed garbled Japanese; fixed by declaring UTF-8.
 - CI moved to `macos-latest` after the `macos-14` runners were retired.
 
-[Unreleased]: https://github.com/MattMyles/NeoRedline/compare/v1.4.0...HEAD
+[Unreleased]: https://github.com/MattMyles/NeoRedline/compare/v1.5.0...HEAD
+[1.5.0]: https://github.com/MattMyles/NeoRedline/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/MattMyles/NeoRedline/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/MattMyles/NeoRedline/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/MattMyles/NeoRedline/compare/v1.1.5...v1.2.0
