@@ -6,6 +6,8 @@
 
 **v1.5.0**, published 30 Dec 2026: https://github.com/MattMyles/NeoRedline/releases/tag/v1.5.0 (undo and redo, 10 steps each, with ⌘Z and ⇧⌘Z; signed and notarized Mac installers).
 
+The tag is at `913e66e`. As with 1.4.0, GitHub's macOS job was cancelled (no runner), so the Mac files were built, signed and notarized on Matt's Mac, and `auval` passed there for both Audio Units (temporary copies with test codes, removed afterwards). Windows and Linux zips come from CI.
+
 Previous: v1.4.0, published 27 Dec 2026: https://github.com/MattMyles/NeoRedline/releases/tag/v1.4.0 (type the root note with the computer keys A to G; signed and notarized Mac installers).
 
 The tag is at `e1d2aeb`. GitHub's macOS job for that commit was cancelled (no runner), so the Mac files were built, signed and notarized on Matt's Mac, and `auval` passed there for both Audio Units (temporary copies with test codes, removed afterwards). Windows and Linux zips come from CI.
